@@ -86,7 +86,7 @@ export function workoutDraftHref(key: string, userId: number): string | null {
       const separator = part.indexOf(":");
       const name = part.slice(0, separator), value = part.slice(separator + 1);
       if (name === "date" && isDateKey(value)) params.set("date", value);
-      else if ((name === "tpl" || name === "plan") && /^[1-9]\d*$/.test(value)) params.set(name === "tpl" ? "template" : name, value);
+      else if ((name === "tpl" || name === "plan" || name === "repeat") && /^[1-9]\d*$/.test(value)) params.set(name === "tpl" ? "template" : name, value);
       else if (name === "session" && /^[a-f0-9-]{36}$/.test(value)) params.set("session", value);
       else return null;
     }

@@ -1,10 +1,22 @@
 import "server-only";
-import { and, asc, eq, gte, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lt } from "drizzle-orm";
 import { db } from "@/db";
-import { bodyMetrics, exercises, sets, workouts } from "@/db/schema";
-import { epley1RM, lisbonDateKey } from "./format";
-import { calculateWeeklyReport } from "./weekly-report";
-import { getCalorieData } from "./calorie-queries";
+import {
+  bodyMetrics,
+  calorieGoals,
+  exercises,
+  foodDays,
+  foodEntries,
+  sets,
+  workouts,
+} from "@/db/schema";
+import { lisbonDateKey } from "./format";
+import { productSchema } from "./nutrition";
+import {
+  calculateWeeklyReport,
+  type TrainingSetRow,
+  type WeeklyReport,
+} from "./weekly-report";
 import { addUtcDays, dateFromKey, dateKey, startOfUtcWeek } from "./workout-calendar";
 
 /** Previous Lisbon week (Monday-to-Monday), for the weekly report. */
@@ -17,108 +29,133 @@ export function previousLisbonWeekRange(instant: Date = new Date()): {
   return { from, to: addUtcDays(from, 7) };
 }
 
-type WeeklyReportData = Parameters<typeof calculateWeeklyReport>[0];
-
-/** Assembles everything the weekly report calculates, from real rows. */
-export async function getWeeklyReportData(
+/**
+ * The week's sets plus the whole past of the exercises trained in it, which is
+ * what `summarizeTrainingWeek` needs to tell a record from a normal session.
+ */
+export async function getTrainingSets(
   userId: number,
   from: Date,
   to: Date,
-): Promise<WeeklyReportData> {
-  // `from`/`to` já são datas-só à meia-noite UTC (convenção da base de dados).
+): Promise<TrainingSetRow[]> {
+  const trainedThisWeek = db
+    .select({ exerciseId: sets.exerciseId })
+    .from(sets)
+    .innerJoin(workouts, eq(sets.workoutId, workouts.id))
+    .where(
+      and(
+        eq(workouts.userId, userId),
+        gte(workouts.date, from),
+        lt(workouts.date, to),
+      ),
+    );
+  const rows = await db
+    .select({
+      workoutId: workouts.id,
+      date: workouts.date,
+      exerciseId: sets.exerciseId,
+      exercise: exercises.name,
+      muscleGroup: exercises.muscleGroup,
+      kind: sets.kind,
+      reps: sets.reps,
+      weight: sets.weight,
+    })
+    .from(sets)
+    .innerJoin(workouts, eq(sets.workoutId, workouts.id))
+    .innerJoin(exercises, eq(sets.exerciseId, exercises.id))
+    .where(
+      and(
+        eq(workouts.userId, userId),
+        lt(workouts.date, to),
+        inArray(sets.exerciseId, trainedThisWeek),
+      ),
+    )
+    .all();
+  return rows.map(({ date, ...row }) => ({ ...row, dateKey: dateKey(date) }));
+}
+
+/** The weekly report of one account, for the page and for the email. */
+export async function getWeeklyReport(
+  userId: number,
+  from: Date,
+  to: Date,
+): Promise<WeeklyReport> {
+  // `from`/`to` are already date-only values at UTC midnight.
   const fromKey = dateKey(from);
   const toKey = dateKey(to);
 
-  // Quatro leituras independentes: o cron semanal repete-as por conta.
-  const [weekRows, beforeRows, weightRows, { entries, goals, days }] =
-    await Promise.all([
-      db
-        .select({
-          workoutId: workouts.id,
-          date: workouts.date,
-          exercise: exercises.name,
-          reps: sets.reps,
-          weight: sets.weight,
-        })
-        .from(workouts)
-        .innerJoin(sets, eq(sets.workoutId, workouts.id))
-        .innerJoin(exercises, eq(sets.exerciseId, exercises.id))
-        .where(
-          and(
-            eq(workouts.userId, userId),
-            gte(workouts.date, from),
-            lt(workouts.date, to),
-          ),
-        )
-        .orderBy(asc(workouts.date))
-        .all(),
-      db
-        .select({
-          exercise: exercises.name,
-          reps: sets.reps,
-          weight: sets.weight,
-        })
-        .from(workouts)
-        .innerJoin(sets, eq(sets.workoutId, workouts.id))
-        .innerJoin(exercises, eq(sets.exerciseId, exercises.id))
-        .where(
-          and(
-            eq(workouts.userId, userId),
-            lt(workouts.date, from),
-            gte(sets.reps, 1),
-            gte(sets.weight, 0),
-          ),
-        )
-        .all(),
-      db
-        .select({ date: bodyMetrics.date, kg: bodyMetrics.weightKg })
-        .from(bodyMetrics)
-        .where(
-          and(
-            eq(bodyMetrics.userId, userId),
-            gte(bodyMetrics.date, addUtcDays(from, -365)),
-          ),
-        )
-        .orderBy(asc(bodyMetrics.date))
-        .all(),
-      getCalorieData(userId, fromKey, toKey),
-    ]);
+  const [trainingSets, weights, entries, days, goals] = await Promise.all([
+    getTrainingSets(userId, from, to),
+    db
+      .select({ date: bodyMetrics.date, kg: bodyMetrics.weightKg })
+      .from(bodyMetrics)
+      .where(
+        and(
+          eq(bodyMetrics.userId, userId),
+          isNotNull(bodyMetrics.weightKg),
+          gte(bodyMetrics.date, addUtcDays(from, -7)),
+          lt(bodyMetrics.date, to),
+        ),
+      )
+      .all(),
+    db
+      .select({
+        date: foodEntries.date,
+        quantity: foodEntries.quantity,
+        snapshot: foodEntries.snapshot,
+      })
+      .from(foodEntries)
+      .where(
+        and(
+          eq(foodEntries.userId, userId),
+          gte(foodEntries.date, fromKey),
+          lt(foodEntries.date, toKey),
+        ),
+      )
+      .all(),
+    db
+      .select({ date: foodDays.date })
+      .from(foodDays)
+      .where(
+        and(
+          eq(foodDays.userId, userId),
+          eq(foodDays.completed, true),
+          gte(foodDays.date, fromKey),
+          lt(foodDays.date, toKey),
+        ),
+      )
+      .all(),
+    db
+      .select({
+        effectiveFrom: calorieGoals.effectiveFrom,
+        kcal: calorieGoals.kcal,
+        tolerance: calorieGoals.tolerance,
+        proteinG: calorieGoals.proteinG,
+      })
+      .from(calorieGoals)
+      .where(eq(calorieGoals.userId, userId))
+      .orderBy(asc(calorieGoals.effectiveFrom))
+      .all(),
+  ]);
 
-  const previousBests: WeeklyReportData["previousBests"] = {};
-  for (const row of beforeRows) {
-    if (row.reps == null || row.weight == null) continue;
-    const oneRm = epley1RM(row.weight, row.reps);
-    const current = previousBests[row.exercise];
-    if (!current || oneRm > current.epley) {
-      previousBests[row.exercise] = {
-        epley: oneRm,
-        weight: row.weight,
-      };
-    }
-  }
-
-  return {
+  return calculateWeeklyReport({
     fromKey,
     toKey,
-    sets: weekRows.map((row) => ({
-      workoutId: row.workoutId,
-      dateKey: dateKey(row.date),
-      exercise: row.exercise,
-      reps: row.reps,
-      weight: row.weight,
-    })),
-    previousBests,
-    weights: weightRows
-      .filter((row) => row.kg != null)
-      .map((row) => ({ dateKey: dateKey(row.date), kg: row.kg as number })),
-    // Uma linha por consumo; o relatório agrega por dia civil.
-    calories: entries.map((entry) => ({
-      dateKey: entry.date,
-      kcal: ((entry.snapshot.nutrients.kcal ?? 0) * entry.quantity) / 100,
-    })),
-    completedDays: days
-      .filter((day) => day.completed)
-      .map((day) => day.date),
+    sets: trainingSets,
+    weighIns: weights.flatMap(({ date, kg }) =>
+      kg == null ? [] : { dateKey: dateKey(date), kg },
+    ),
+    intake: entries.map(({ date, quantity, snapshot }) => {
+      const { kcal, protein } = productSchema.parse(
+        JSON.parse(snapshot),
+      ).nutrients;
+      return {
+        dateKey: date,
+        kcal: (kcal * quantity) / 100,
+        proteinG: protein == null ? null : (protein * quantity) / 100,
+      };
+    }),
+    completedDays: days.map((day) => day.date),
     goals,
-  };
+  });
 }

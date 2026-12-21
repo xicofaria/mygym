@@ -127,7 +127,12 @@ export function ExerciseCatalog({
                 )}
                 <p className="mt-1 text-xs text-zinc-500">
                   {ex.lastPerformed
-                    ? `Última sessão: ${fmtShortDate(ex.lastPerformed)} · ${ex.lastPerformance}`
+                    ? [
+                        `Última sessão: ${fmtShortDate(ex.lastPerformed)}`,
+                        ex.lastPerformance,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
                     : "Ainda não treinado"}
                 </p>
                 {ex.bestWeight != null && (

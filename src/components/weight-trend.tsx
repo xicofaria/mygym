@@ -4,7 +4,7 @@ import {
   type WeeklyWeightChange,
   type WeightTrend,
 } from "@/lib/body-progress";
-import { weightTicks } from "@/lib/chart-ticks";
+import { roundTicks } from "@/lib/chart-ticks";
 import { fmtDate, fmtKgChange, fmtNumber } from "@/lib/format";
 
 const COLOR = "var(--chart-trend)";
@@ -49,7 +49,7 @@ export function WeightTrendCard({
       <ProgressChart
         data={points}
         timeScale
-        yTicks={weightTicks(points.map((point) => point.weightKg))}
+        yTicks={roundTicks(points.map((point) => point.weightKg))}
         lines={
           span
             ? [

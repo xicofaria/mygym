@@ -92,6 +92,12 @@ report passes its Monday. Texts and card live in `weight-trend.tsx`; the countin
 rules are in [DOMAIN_RULES](DOMAIN_RULES.md#body-metric-input). In `ProgressChart`,
 `timeScale` spaces points by date and is opt-in: exercise charts stay per session.
 
+**Repeating a workout.** `/workouts/new?repeat=last` or `?repeat=<id>` (the "Repetir"
+link on every `WorkoutCard`) prefills the form through `getWorkoutForRepeat`, scoped
+to the session user; an unknown or foreign ID opens the blank form. Warm-ups are kept
+and RIR is dropped. The draft scope carries the ID (`repeat:<id>`), so drafts of two
+repeated workouts never overwrite each other.
+
 **Workout templates.** `workoutTemplates` + `workoutTemplateExercises` (schema)
 are per-user, ordered lists of exercises with no reps/weight (e.g. "Treino de
 Pernas" → Agachamento com barra, Prensa de pernas). `getWorkoutTemplates`/`getWorkoutTemplate` in
@@ -158,7 +164,7 @@ meta nem aceita um dono fornecido no URL. A verificação de email continua inta
 para separar a última sessão do máximo histórico. Os nomes em `WorkoutCard`
 ligam aos gráficos existentes: a linha do nome é tocável (mínimo 44 px), sem
 sublinhado, com chevron decorativo e foco visível por teclado. As séries ficam
-fora da ligação; o cartão inteiro não é clicável. Peso corporal no dashboard mostra a variação da média semanal, em tom neutro.
+fora da ligação, com os aquecimentos numa linha própria; o cartão inteiro não é clicável. Peso corporal no dashboard mostra a variação da média semanal, em tom neutro.
 `WorkoutForm` mantém o rascunho durante a submissão e bloqueia os controlos com
 um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
 como exercício persistido. Campos, séries e estado do rascunho vivem num único
@@ -197,6 +203,13 @@ O relatório no ecrã continua disponível sem subscrição de email.
 sem cantos arredondados (`rx`), que o sistema recorta. Ícones novos têm de ficar fora do
 matcher de `src/proxy.ts`. Com `viewportFit: "cover"`, tudo o que é fixo no topo ou no
 fundo soma `env(safe-area-inset-*)`.
+
+**Relatório semanal.** `getWeeklyReport` (`report-queries.ts`) lê os dados de uma conta
+e `calculateWeeklyReport` (`weekly-report.ts`, puro) calcula-os. A página, o cartão
+«A tua semana» (`week-card.tsx`, no Início) e o email usam os mesmos cálculos e a
+mesma redação (`weekly-report-text.ts`): alterar um texto ou uma métrica muda os três.
+A tendência de peso vem de `weeklyWeightChange` (`body-progress.ts`). Regras em
+[DOMAIN_RULES](DOMAIN_RULES.md#training-metrics-and-weekly-report).
 
 ## Convenções técnicas
 

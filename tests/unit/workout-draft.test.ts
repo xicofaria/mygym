@@ -7,6 +7,7 @@ test("retoma aceita apenas rotas internas da conta e conserva o contexto", () =>
   assert.equal(workoutDraftHref(`${prefix}new`, 7), "/workouts/new");
   assert.equal(workoutDraftHref(`${prefix}24`, 7), "/workouts/24/edit");
   assert.equal(workoutDraftHref(`${prefix}new:date:2026-01-05|plan:3|tpl:2|repeat`, 7), "/workouts/new?date=2026-01-05&plan=3&template=2&repeat=last");
+  assert.equal(workoutDraftHref(`${prefix}new:repeat:12`, 7), "/workouts/new?repeat=12");
   assert.equal(workoutDraftHref(`${prefix}new`, 70), null);
   assert.equal(workoutDraftHref(`${prefix}new:https://example.com`, 7), null);
   assert.equal(workoutDraftHref(`${prefix}new:date:2026-02-30`, 7), null);
