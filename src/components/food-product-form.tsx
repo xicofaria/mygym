@@ -66,7 +66,7 @@ export function FoodProductForm({
   const formRef = useRef<HTMLFormElement>(null);
   const dirtyRef = useRef(false);
   const { pending, error, setError, run } = useAction(
-    "Sem ligação. Mantivemos os dados neste formulário; tenta guardar novamente.",
+    "Mantivemos os dados neste formulário; tenta guardar novamente.",
   );
   useUnsavedGuard(dirtyRef, "Sair e descartar as alterações deste produto?");
 

@@ -45,7 +45,7 @@ export function CaloriesTracker({
   const router = useRouter();
   const [tab, setTab] = useState("diary");
   const { pending, error, setError, run } = useAction(
-    "Não foi possível guardar. Tenta novamente; os campos foram mantidos.",
+    "Os campos foram mantidos; tenta novamente.",
   );
   const [editor, setEditor] = useState<Partial<FoodProduct> | null>(null);
   const [editorOrigin, setEditorOrigin] = useState("products");

@@ -1,10 +1,12 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import {
   applyRoutineToMonth,
   saveRoutineDay,
 } from "@/app/(app)/workouts/routine/actions";
+import { failureMessage } from "@/lib/action-failure";
 import { WEEKDAYS, type RoutineDay } from "@/lib/routine";
 import { formatGroupNames } from "@/lib/muscle-groups";
 import { GroupPicker } from "./group-picker";
@@ -61,12 +63,13 @@ export function RoutineEditor({
             [weekday]: res.groups,
           }));
         }
-      } catch {
+      } catch (cause) {
+        unstable_rethrow(cause);
         setRoutine((current) => ({
           ...current,
           [weekday]: previousGroups,
         }));
-        setError("Sem ligação ao servidor. A rotina não ficou guardada.");
+        setError(failureMessage(cause, "A rotina não ficou guardada."));
       } finally {
         saveInFlight.current = false;
         setSavingDay(null);
@@ -91,8 +94,9 @@ export function RoutineEditor({
             ? "Nada a criar: os dias que faltam neste mês são de descanso ou já têm plano."
             : `${res.created} ${res.created === 1 ? "treino planeado" : "treinos planeados"}.`,
         );
-      } catch {
-        setError("Sem ligação ao servidor. Tenta novamente.");
+      } catch (cause) {
+        unstable_rethrow(cause);
+        setError(failureMessage(cause));
       } finally {
         applyInFlight.current = false;
       }

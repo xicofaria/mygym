@@ -1,15 +1,17 @@
 "use client";
 import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
+import { failureMessage } from "./action-failure";
 
 type ActionResult = { error?: string | null } | void | undefined;
 
 /**
  * Single place where a client component calls a Server Action.
  * `unstable_rethrow` matters: `redirect()` throws, and a bare catch would show
- * a network error instead of navigating.
+ * an error instead of navigating. `detail` completes the message shown when the
+ * action throws (see `failureMessage`), e.g. that the fields were kept.
  */
-export function useAction(fallback: string) {
+export function useAction(detail?: string) {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   function run(action: () => Promise<ActionResult>, onSuccess?: () => void) {
@@ -24,7 +26,7 @@ export function useAction(fallback: string) {
         onSuccess?.();
       } catch (cause) {
         unstable_rethrow(cause);
-        setError(fallback);
+        setError(failureMessage(cause, detail));
       }
     });
   }
@@ -39,7 +41,7 @@ export function useAction(fallback: string) {
 export function useFormAction<S>(
   action: (prev: S, formData: FormData) => Promise<S>,
   initial: S,
-  offline: S,
+  onFailure: (error: string) => S,
 ) {
   const [state, setState] = useState<S>(initial);
   const [pending, setPending] = useState(false);
@@ -52,9 +54,9 @@ export function useFormAction<S>(
       if (result) setState(result);
     } catch (cause) {
       // A successful action that ends in `redirect()` would otherwise paint
-      // "no connection" over the page an instant before navigating.
+      // an error over the page an instant before navigating.
       unstable_rethrow(cause);
-      setState(offline);
+      setState(onFailure(failureMessage(cause)));
     }
     // Skipped on redirect: the button stays disabled while navigating.
     setPending(false);

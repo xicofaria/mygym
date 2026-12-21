@@ -9,7 +9,7 @@ export function RegisterForm() {
   const { state, submit: handleSubmit, pending } = useFormAction(
     register,
     initialState,
-    { error: "Sem ligação ao servidor. Tenta novamente." },
+    (error) => ({ error }),
   );
 
   return (

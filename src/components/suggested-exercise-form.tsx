@@ -27,7 +27,7 @@ export function SuggestedExerciseForm({
     aliases: suggestion.aliases,
     equipment: suggestion.equipment,
   });
-  const { pending, error, run } = useAction("Sem ligação. Tenta novamente.");
+  const { pending, error, run } = useAction();
 
   function create() {
     if (pending || disabled) return;

@@ -9,7 +9,7 @@ export function LoginForm() {
   const { state, submit: handleSubmit, pending } = useFormAction(
     login,
     initialState,
-    { error: "Sem ligação ao servidor. Tenta novamente." },
+    (error) => ({ error }),
   );
 
   return (

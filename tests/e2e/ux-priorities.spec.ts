@@ -170,11 +170,35 @@ test("eliminação aguarda o servidor, apresenta falha e permite repetir", async
   await remove.click();
   await expect(remove).toBeDisabled();
   release();
-  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível eliminar" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Sem ligação ao servidor. Tenta novamente." })).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   page.once("dialog", dialog => dialog.accept());
   await remove.click();
   await expect(page.getByRole("link", { name: "Barbell Row — ver evolução" })).toHaveCount(0);
+});
+
+test("falha ao guardar distingue falta de rede de erro do servidor e mantém o rascunho", async ({ page }) => {
+  await register(page);
+  await newWorkout(page, "2026-01-05", "20");
+  const save = page.getByRole("button", { name: "Guardar treino", exact: true });
+
+  await page.route("**/workouts/new", route => route.abort());
+  await save.click();
+  await expect(page.getByText("Sem ligação ao servidor. O rascunho ficou guardado neste dispositivo.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+
+  // The payload Next sends when a Server Action throws in production.
+  await page.route("**/workouts/new", route => route.fulfill({
+    status: 500,
+    contentType: "text/x-component",
+    body: '0:{"a":"$@1","q":"","i":false,"b":"e2e"}\n1:E{"digest":"1"}\n',
+  }));
+  await save.click();
+  await expect(page.getByText("Não foi possível concluir. O rascunho ficou guardado neste dispositivo.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+
+  await save.click();
+  await expect(page).toHaveURL(/\/workouts$/);
 });
 
 test("retoma encontra o contexto e distingue continuar de começar hoje sem perder o anterior", async ({ page }) => {

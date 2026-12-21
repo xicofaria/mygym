@@ -13,11 +13,7 @@ export function RecoverForm({ unavailable }: { unavailable: boolean }) {
   const { state, submit: handleSubmit, pending } = useFormAction(
     requestReset,
     initialState,
-    {
-      error: "Sem ligação ao servidor. Tenta novamente.",
-      notice: null,
-      unavailable,
-    },
+    (error) => ({ error, notice: null, unavailable }),
   );
 
   return (
