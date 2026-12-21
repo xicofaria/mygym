@@ -23,6 +23,10 @@ in plain JS). Writes are **server actions colocated in each feature's
 directly with **typed objects** for structured data (e.g. `createWorkout({ date,
 entries })`) through `useAction`; the login, registration, recovery, reset and
 `/conta` forms post `FormData` through `useFormAction`, both in `src/lib/use-action.ts`.
+When a call throws, `src/lib/action-failure.ts` chooses the wording: "no connection"
+only if the request got no answer (`TypeError` from `fetch`, or `navigator.onLine`
+false), otherwise that the operation could not be completed. A `digest` on the error
+proves the server answered. Components never write their own connection message.
 Multi-step writes must use a database transaction. Update and delete actions
 must re-read ownership from the signed-in user instead of trusting client data.
 

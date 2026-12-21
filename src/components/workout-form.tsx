@@ -15,7 +15,7 @@ import { toDateInputValue } from "@/lib/format";
 import {
   DRAFT_NOT_KEPT_ON_LEAVE,
   DRAFT_RESTORED,
-  offlineDraftMessage,
+  draftFailureMessage,
 } from "@/lib/draft-messages";
 import {
   readLocalDraft,
@@ -198,7 +198,7 @@ export function WorkoutForm({
         submittingRef.current = false;
         const saved = writeLocalDraft(localStorage, draftKey, draft);
         setDraftSaved(saved);
-        setError(offlineDraftMessage(saved));
+        setError(draftFailureMessage(cause, saved));
       }
     });
   }

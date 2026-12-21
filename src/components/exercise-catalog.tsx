@@ -25,9 +25,7 @@ export function ExerciseCatalog({
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  const { pending, error, run } = useAction(
-    "Não foi possível atualizar o favorito. Tenta novamente.",
-  );
+  const { pending, error, run } = useAction();
   const favorites = new Set(favoriteIds);
   const visible = exercises
     .filter(

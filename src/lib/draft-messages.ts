@@ -1,12 +1,17 @@
+import { failureMessage } from "./action-failure";
+
 /**
  * Wording shared by the forms that keep a local draft (workout, body metric).
- * The offline message has to say whether the draft survived, which is why
- * those forms do not use `useAction`'s single fallback.
+ * The failure message has to say whether the draft survived, which is only
+ * known after the failure, so those forms do not use `useAction`.
  */
-export function offlineDraftMessage(saved: boolean): string {
-  return saved
-    ? "Sem ligação ao servidor. O rascunho ficou guardado neste dispositivo."
-    : "Sem ligação ao servidor. Não foi possível guardar o rascunho neste dispositivo. Mantém este formulário aberto e tenta novamente.";
+export function draftFailureMessage(cause: unknown, saved: boolean): string {
+  return failureMessage(
+    cause,
+    saved
+      ? "O rascunho ficou guardado neste dispositivo."
+      : "O rascunho não ficou guardado neste dispositivo. Mantém este formulário aberto e tenta novamente.",
+  );
 }
 
 export const DRAFT_NOT_KEPT_ON_LEAVE =

@@ -12,9 +12,7 @@ import {
 } from "./actions";
 
 const initial: AccountState = { error: null };
-const offline: AccountState = {
-  error: "Sem ligação ao servidor. Tenta novamente.",
-};
+const onFailure = (error: string): AccountState => ({ error });
 
 function Feedback({ state }: { state: AccountState }) {
   if (state.error)
@@ -43,11 +41,11 @@ export function AccountForms({
   emailVerified: boolean;
   weeklyReport: boolean;
 }) {
-  const nameForm = useFormAction(updateName, initial, offline);
-  const pwForm = useFormAction(changePassword, initial, offline);
-  const emailForm = useFormAction(changeEmail, initial, offline);
-  const reportForm = useFormAction(setWeeklyReport, initial, offline);
-  const deleteForm = useFormAction(deleteAccount, initial, offline);
+  const nameForm = useFormAction(updateName, initial, onFailure);
+  const pwForm = useFormAction(changePassword, initial, onFailure);
+  const emailForm = useFormAction(changeEmail, initial, onFailure);
+  const reportForm = useFormAction(setWeeklyReport, initial, onFailure);
+  const deleteForm = useFormAction(deleteAccount, initial, onFailure);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (

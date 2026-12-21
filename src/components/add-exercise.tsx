@@ -15,9 +15,7 @@ export function AddExercise({ exercise }: { exercise?: SearchableExercise }) {
   const [muscleGroup, setMuscleGroup] = useState(exercise?.muscleGroup ?? "");
   const [aliases, setAliases] = useState(exercise?.aliases ?? "");
   const [equipment, setEquipment] = useState(exercise?.equipment ?? "");
-  const { pending, error, setError, run } = useAction(
-    "Não foi possível guardar. Tenta novamente.",
-  );
+  const { pending, error, setError, run } = useAction();
 
   if (!open)
     return (

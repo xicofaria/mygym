@@ -10,9 +10,7 @@ export function TemplateForm({ exercises }: { exercises: Ex[] }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
-  const { pending, error, setError, run } = useAction(
-    "Sem ligação ao servidor. Tenta novamente.",
-  );
+  const { pending, error, setError, run } = useAction();
 
   if (!open) {
     return (

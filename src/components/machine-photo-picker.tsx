@@ -2,6 +2,7 @@
 
 import type { AIProvider } from "@/lib/ai-config";
 import { useEffect, useRef, useState } from "react";
+import { requestErrorMessage } from "@/lib/action-failure";
 import { preparePhoto } from "@/lib/prepare-photo";
 import { AIThinking } from "./ai-thinking";
 import { AIPhotoPrompt, photoRecipient } from "./ai-photo-prompt";
@@ -139,9 +140,7 @@ export function MachinePhotoPicker({
         setError(
           controller.signal.aborted
             ? "A análise demorou demasiado. Tenta novamente ou escolhe na lista."
-            : e instanceof Error
-              ? e.message
-              : "Sem ligação ao servidor. Tenta novamente.",
+            : requestErrorMessage(e),
         );
     } finally {
       clearTimeout(timeout);

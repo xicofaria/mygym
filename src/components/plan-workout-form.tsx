@@ -17,9 +17,7 @@ export function PlanWorkoutForm({
   const [groups, setGroups] = useState<string[]>([]);
   const [templateId, setTemplateId] = useState("");
   const [notes, setNotes] = useState("");
-  const { pending, error, run } = useAction(
-    "Sem ligação ao servidor. Tenta novamente.",
-  );
+  const { pending, error, run } = useAction();
 
   function submit(e: React.FormEvent) {
     e.preventDefault();

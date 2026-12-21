@@ -11,7 +11,7 @@ import { toDateInputValue } from "@/lib/format";
 import {
   DRAFT_NOT_KEPT_ON_LEAVE,
   DRAFT_RESTORED,
-  offlineDraftMessage,
+  draftFailureMessage,
 } from "@/lib/draft-messages";
 import {
   readLocalDraft,
@@ -153,7 +153,7 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
         unstable_rethrow(cause);
         submittingRef.current = false;
         const saved = writeLocalDraft(localStorage, draftKey, draft);
-        setError(offlineDraftMessage(saved));
+        setError(draftFailureMessage(cause, saved));
       }
     });
   }

@@ -15,9 +15,7 @@ export function DeleteButton({
   id: number;
   confirmText?: string;
 }) {
-  const { pending, error, run } = useAction(
-    "Não foi possível eliminar. Tenta novamente.",
-  );
+  const { pending, error, run } = useAction();
 
   return (
     <span className="inline-flex flex-col items-end gap-1">

@@ -9,7 +9,7 @@ export function ResetForm({ token, email }: { token: string; email: string }) {
   const { state, submit: handleSubmit, pending } = useFormAction(
     performReset,
     initialState,
-    { error: "Sem ligação ao servidor. Tenta novamente." },
+    (error) => ({ error }),
   );
 
   return (
