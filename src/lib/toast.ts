@@ -1,6 +1,14 @@
-type Toast = { id: number; message: string };
+export type ToastAction = {
+  label: string;
+  run: () => Promise<{ error?: string | null } | void>;
+  /** Replaces the toast once `run` succeeds; without it the toast just closes. */
+  done?: string;
+};
+type Toast = { id: number; message: string; action?: ToastAction };
 
 const VISIBLE_MS = 5000;
+/** Reading the message and deciding takes longer than reading it. */
+const ACTION_VISIBLE_MS = 10_000;
 
 // Module state, not a URL parameter or storage: it survives a client
 // navigation (the protected layout stays mounted) but cannot come back on
@@ -15,11 +23,32 @@ function publish(toast: Toast | null) {
   for (const listener of listeners) listener();
 }
 
-/** Confirms a finished write. Client only; call it before or after navigating. */
-export function showToast(message: string) {
+/**
+ * Confirms a finished write. Client only; call it before or after navigating.
+ * An action must be a shortcut for something still possible elsewhere, because
+ * the toast leaves on its own.
+ */
+export function showToast(message: string, action?: ToastAction) {
+  publish({ id: nextId++, message, action });
+  releaseToast();
+}
+
+export function dismissToast() {
   clearTimeout(timer);
-  publish({ id: nextId++, message });
-  timer = setTimeout(() => publish(null), VISIBLE_MS);
+  publish(null);
+}
+
+/** Keeps the toast while its action runs, so a failure has where to appear. */
+export function holdToast() {
+  clearTimeout(timer);
+}
+
+export function releaseToast() {
+  clearTimeout(timer);
+  timer = setTimeout(
+    () => publish(null),
+    current?.action ? ACTION_VISIBLE_MS : VISIBLE_MS,
+  );
 }
 
 export function subscribeToast(listener: () => void) {

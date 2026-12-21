@@ -5,10 +5,11 @@ import {
   productSchema,
   type FoodProduct,
 } from "./nutrition";
+import { round } from "./format";
 import { tokenSimilarity } from "./text-match";
 
 const fields =
-  "code,product_name,product_name_pt,brands,nutriments,image_front_small_url,product_quantity,product_quantity_unit,nutrition_data_per";
+  "code,product_name,product_name_pt,brands,nutriments,image_front_small_url,product_quantity,product_quantity_unit,serving_quantity_unit,nutrition_data_per";
 export type FoodCandidate = Omit<FoodProduct, "id" | "hasPhoto">;
 
 export function parseOpenFoodProduct(
@@ -24,23 +25,28 @@ export function parseOpenFoodProduct(
       image_front_small_url: z.string().optional(),
       product_quantity_unit: z.string().optional(),
       product_quantity: z.number().optional(),
+      serving_quantity_unit: z.string().optional(),
       nutrition_data_per: z.string().optional(),
     })
     .safeParse(value);
   if (!parsed.success) return null;
   const p = parsed.data;
-  const number = (key: string) =>
+  // Contributors' unit conversions leave tails like 535.71428571429.
+  const number = (key: string, digits = 2) =>
     typeof p.nutriments[key] === "number" && Number.isFinite(p.nutriments[key])
-      ? (p.nutriments[key] as number)
+      ? round(p.nutriments[key] as number, digits)
       : null;
   const kcal =
-    number("energy-kcal_100g") ??
+    number("energy-kcal_100g", 0) ??
     (number("energy-kj_100g") !== null
-      ? number("energy-kj_100g")! / 4.184
+      ? round(number("energy-kj_100g")! / 4.184, 0)
       : null);
   if (kcal === null) return null;
+  // "100g" is what Open Food Facts stores by default, drinks included, so only
+  // the other fields can tell that a product is measured by volume.
   const unit =
-    p.product_quantity_unit === "ml" || p.nutrition_data_per === "100ml"
+    p.nutrition_data_per === "100ml" ||
+    (p.product_quantity_unit ?? p.serving_quantity_unit) === "ml"
       ? "ml"
       : "g";
   const result = productSchema.safeParse({
@@ -77,6 +83,26 @@ export function parseOpenFoodProduct(
   });
   return result.success ? result.data : null;
 }
+/**
+ * One row per barcode. The same package appears both as UPC-12 and as EAN-13
+ * with a leading zero; different barcodes stay, since pack sizes differ.
+ */
+function uniqueByBarcode(products: FoodCandidate[]): FoodCandidate[] {
+  const seen = new Set<string>();
+  return products.filter(({ sourceUrl }) => {
+    const code = sourceUrl.split("/").at(-1)!.replace(/^0+/, "");
+    if (!code || seen.has(code)) return false;
+    seen.add(code);
+    return true;
+  });
+}
+
+function parseProducts(list: unknown[]): FoodCandidate[] {
+  return uniqueByBarcode(
+    list.map(parseOpenFoodProduct).filter((product) => product !== null),
+  );
+}
+
 export async function lookupFood({
   barcode,
   store,
@@ -119,9 +145,7 @@ export async function lookupFood({
     : Array.isArray(body.products)
       ? body.products.slice(0, 12)
       : [];
-  return list
-    .map(parseOpenFoodProduct)
-    .filter((p: FoodCandidate | null): p is FoodCandidate => p !== null);
+  return parseProducts(list);
 }
 
 export async function resolveFoodCandidates({
@@ -203,9 +227,7 @@ export async function searchFoodByText({
       if (response.ok) {
         const body = await response.json();
         const list = Array.isArray(body?.products) ? body.products : [];
-        return list
-          .map(parseOpenFoodProduct)
-          .filter((p: FoodCandidate | null): p is FoodCandidate => p !== null);
+        return parseProducts(list);
       }
     } catch {
       // O catálogo externo é contexto opcional: indisponibilidade nunca falha a análise.
@@ -221,15 +243,8 @@ export function rankFoodCandidates(
   products: FoodCandidate[],
   limit = 3,
 ): FoodCandidate[] {
-  const seen = new Set<string>();
-  const deduped: FoodCandidate[] = [];
-  for (const product of products) {
-    if (!product.sourceUrl || seen.has(product.sourceUrl)) continue;
-    seen.add(product.sourceUrl);
-    deduped.push(product);
-  }
   const identificationBrand = identification.brand || identification.name;
-  return deduped
+  return uniqueByBarcode(products)
     .map((product) => ({
       product,
       score:

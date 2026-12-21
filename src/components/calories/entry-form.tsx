@@ -1,44 +1,73 @@
 "use client";
 import type { AIProvider } from "@/lib/ai-config";
 import type { Dispatch, RefObject } from "react";
-import { meals, nutrientKeys, nutrientLabels } from "@/lib/nutrition";
+import { nutrientKeys, nutrientLabels, servingQuantity } from "@/lib/nutrition";
 import { DiaryPortion } from "../diary-portion";
-import { fmtDate, fmtKcal, fmtUnit } from "@/lib/format";
+import { fmtKcal, fmtUnit } from "@/lib/format";
+import { MealPicker } from "./meal-picker";
+import { countLabel } from "./portion-label";
 import type {
-  CalorieData,
   DraftAction,
   EntryDraft,
   QuantityMode,
   deriveEntry,
 } from "./entry-draft";
 
+const shortcuts = {
+  package: [
+    ["0,25", "¼ embalagem"],
+    ["0,5", "½ embalagem"],
+    ["1", "1 embalagem"],
+  ],
+  serving: [
+    ["0,5", "½ porção"],
+    ["1", "1 porção"],
+    ["2", "2 porções"],
+  ],
+  pieces: [],
+  weight: [],
+};
+const quantityHint = {
+  package: "Ex.: 0,5 = metade",
+  serving: "Ex.: 1",
+  pieces: "Ex.: 20 amendoins",
+  weight: "Ex.: 150",
+};
+
+/** Second step of the add sheet, also used to edit an entry. */
 export function EntryForm({
-  products,
   draft,
   dispatch,
   derived,
-  date,
   provider,
   pending,
-  entryHeadingRef,
+  error,
+  quantityRef,
+  onMeal,
   onSubmit,
-  onCancel,
-  onCreateProduct,
+  onSwap,
 }: {
-  products: CalorieData["products"];
   draft: EntryDraft;
   dispatch: Dispatch<DraftAction>;
   derived: ReturnType<typeof deriveEntry>;
-  date: string;
   provider: AIProvider;
   pending: boolean;
-  entryHeadingRef: RefObject<HTMLHeadingElement | null>;
+  error: string;
+  quantityRef: RefObject<HTMLInputElement | null>;
+  onMeal: (meal: string) => void;
   onSubmit: () => void;
-  onCancel: () => void;
-  onCreateProduct: (trigger: HTMLElement) => void;
+  onSwap: () => void;
 }) {
-  const { editing, repeating, productId, quantity, quantityMode, meal } = draft;
-  const { snapshotEntry, chosen, portionKey, amount, preview } = derived;
+  const { editing, productId, quantity, quantityMode, meal } = draft;
+  const { chosen, portionKey, amount, preview } = derived;
+  // Just created: its row only arrives with the refreshed page.
+  if (!chosen)
+    return (
+      <p role="status" className="pb-8 text-sm text-zinc-500">
+        A abrir o produto…
+      </p>
+    );
+  const serving = servingQuantity(chosen.details);
   return (
     <form
       aria-label={
@@ -52,60 +81,30 @@ export function EntryForm({
         onSubmit();
       }}
     >
-      <h2
-        ref={entryHeadingRef}
-        tabIndex={-1}
-        className="font-semibold focus-visible:outline-2 focus-visible:outline-indigo-500"
-      >
-        {editing
-          ? `Editar consumo: ${editing.snapshot.name}`
-          : repeating
-            ? `Repetir consumo: ${repeating.snapshot.name}`
-            : "Adicionar ao diário"}
-      </h2>
-      {repeating && (
-        <p
-          role="status"
-          className="text-sm text-indigo-700 dark:text-indigo-300"
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium break-words">{chosen.name}</p>
+          <p className="text-xs text-zinc-500">
+            {[
+              chosen.brand,
+              `${fmtKcal(chosen.nutrients.kcal)} / 100 ${chosen.unit}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Escolher outro alimento"
+          className="btn-ghost min-h-11 shrink-0"
+          disabled={pending}
+          onClick={onSwap}
         >
-          Valores do registo de {fmtDate(repeating.date)}. Confirma a quantidade e a
-          refeição para {fmtDate(date)}; ainda não foi registado.
-        </p>
-      )}
-      <label className="label">
-        Alimento
-        <select
-          aria-label="Alimento"
-          className="input"
-          required
-          disabled={Boolean(repeating) || pending}
-          value={productId}
-          onChange={(e) =>
-            dispatch({
-              type: "choose",
-              productId: e.target.value,
-              packaged:
-                products.find((p) => p.id === Number(e.target.value))?.details
-                  .packageQuantity != null,
-            })
-          }
-        >
-          <option value="">Escolher produto</option>
-          {snapshotEntry?.productId &&
-            !products.some((p) => p.id === snapshotEntry.productId) && (
-              <option value={snapshotEntry.productId}>
-                {snapshotEntry.snapshot.name} (arquivado)
-              </option>
-            )}
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-              {p.brand ? " · " + p.brand : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-      {chosen && (
+          Trocar
+        </button>
+      </div>
+      <MealPicker value={meal} onChange={onMeal} />
+      <div className="grid grid-cols-[3fr_2fr] gap-3">
         <label className="label">
           Como queres registar?
           <select
@@ -117,60 +116,43 @@ export function EntryForm({
             }
           >
             <option value="weight">Peso / volume ({chosen.unit})</option>
+            {serving !== null && <option value="serving">Porções</option>}
             <option value="package">Embalagens</option>
             <option value="pieces">Unidades</option>
           </select>
         </label>
-      )}
-      <div className="grid grid-cols-2 gap-3">
         <label className="label">
-          {quantityMode === "weight"
-            ? `Quantidade (${chosen?.unit ?? "g/ml"})`
-            : quantityMode === "package"
-              ? "N.º de embalagens"
-              : "N.º de unidades"}
+          {
+            {
+              weight: `Quantidade (${chosen.unit})`,
+              serving: "N.º de porções",
+              package: "N.º de embalagens",
+              pieces: "N.º de unidades",
+            }[quantityMode]
+          }
           <input
+            ref={quantityRef}
             className="input"
             aria-label="Quantidade consumida"
             inputMode="decimal"
+            enterKeyHint="done"
+            autoComplete="off"
             maxLength={12}
             required
             value={quantity}
             onChange={(e) =>
               dispatch({ type: "quantity", value: e.target.value })
             }
-            placeholder={
-              quantityMode === "package"
-                ? "Ex.: 0,5 = metade"
-                : quantityMode === "pieces"
-                  ? "Ex.: 20 amendoins"
-                  : "Ex.: 150"
-            }
+            placeholder={quantityHint[quantityMode]}
           />
         </label>
-        <label className="label">
-          Refeição
-          <select
-            className="input"
-            value={meal}
-            onChange={(e) => dispatch({ type: "meal", value: e.target.value })}
-          >
-            {meals.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </select>
-        </label>
       </div>
-      {quantityMode === "package" && (
-        <div className="flex flex-wrap gap-2">
-          {[
-            ["0,25", "¼ embalagem"],
-            ["0,5", "½ embalagem"],
-            ["1", "1 embalagem"],
-          ].map(([value, label]) => (
+      {shortcuts[quantityMode].length > 0 && (
+        <div className="flex gap-2">
+          {shortcuts[quantityMode].map(([value, label]) => (
             <button
               type="button"
-              className="btn-ghost"
+              className="btn-ghost min-h-11 flex-1 px-1 text-[13px]"
               key={value}
               onClick={() => dispatch({ type: "quantity", value })}
             >
@@ -179,7 +161,13 @@ export function EntryForm({
           ))}
         </div>
       )}
-      {chosen && quantityMode !== "weight" && (
+      {quantityMode === "serving" && serving !== null && (
+        <p className="text-sm text-zinc-500">
+          {countLabel("serving", 1)} = {fmtUnit(serving, chosen.unit, 3)}, como no
+          rótulo.
+        </p>
+      )}
+      {(quantityMode === "pieces" || quantityMode === "package") && (
         <DiaryPortion
           key={portionKey}
           productId={Number(productId)}
@@ -202,14 +190,8 @@ export function EntryForm({
         />
       )}
       {preview && (
-        <p role="status" className="text-sm text-indigo-700 dark:text-indigo-300">
-          {fmtKcal(preview.kcal)} para {fmtUnit(amount, chosen!.unit)}
-          {chosen!.source === "estimate-ai" ? " · estimativa" : ""}
-        </p>
-      )}
-      {preview && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-zinc-500">
+          <summary className="cursor-pointer py-1 text-zinc-500">
             Nutrientes desta quantidade
           </summary>
           <dl className="mt-2 grid grid-cols-2 gap-2">
@@ -230,33 +212,33 @@ export function EntryForm({
           </dl>
         </details>
       )}
-      <button
-        className="btn-primary"
-        disabled={pending || !productId || !Number.isFinite(amount)}
-      >
-        {editing
-          ? "Guardar consumo"
-          : repeating
-            ? "Confirmar repetição"
-            : "Registar consumo"}
-      </button>
-      {(editing || repeating) && (
-        <button
-          type="button"
-          className="btn-ghost"
-          disabled={pending}
-          onClick={onCancel}
+      <div className="sticky bottom-0 -mx-4 border-t border-black/10 bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+1rem)] dark:border-white/10">
+        <p
+          role="status"
+          className="mb-2 min-h-5 text-sm font-medium text-indigo-700 dark:text-indigo-300"
         >
-          {repeating ? "Cancelar repetição" : "Cancelar edição"}
+          {preview &&
+            `${fmtKcal(preview.kcal)} para ${fmtUnit(amount, chosen.unit)}${chosen.source === "estimate-ai" ? " · estimativa" : ""}`}
+        </p>
+        {error && (
+          <p
+            role="alert"
+            className="mb-2 text-sm text-red-700 dark:text-red-400"
+          >
+            {error}
+          </p>
+        )}
+        <button
+          className="btn-primary min-h-12 w-full"
+          disabled={pending || !Number.isFinite(amount)}
+        >
+          {pending
+            ? "A guardar…"
+            : editing
+              ? "Guardar consumo"
+              : "Registar consumo"}
         </button>
-      )}
-      <button
-        type="button"
-        className="btn-ghost"
-        onClick={(event) => onCreateProduct(event.currentTarget)}
-      >
-        + Criar produto / fotografia
-      </button>
+      </div>
     </form>
   );
 }

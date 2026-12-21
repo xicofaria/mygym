@@ -9,6 +9,7 @@ import { WeightTrendCard, weeklyWeightText } from "@/components/weight-trend";
 import { WeekCard } from "@/components/week-card";
 import { WorkoutCalendar } from "@/components/workout-calendar";
 import { GettingStarted } from "@/components/getting-started";
+import { TodayNutrition } from "@/components/today-nutrition";
 import { ResumeWorkout } from "@/components/resume-workout";
 
 export const metadata = { title: "Início" };
@@ -42,6 +43,7 @@ export default async function DashboardPage() {
       <ResumeWorkout userId={me.id} />
       {showSetup && <GettingStarted hasWeight={hasWeight} />}
 
+      <TodayNutrition userId={me.id} />
       <WeekCard week={data.week} />
 
       <div className="grid grid-cols-2 gap-3">

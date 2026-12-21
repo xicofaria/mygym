@@ -176,9 +176,17 @@ a data, `useLastPerformance` volta a pedi-la. O temporizador (`rest-timer.tsx`, 
 em `src/lib/rest-timer.ts`) vive na barra fixa e tem os seus próprios ticks. A chave do rascunho e a limpeza
 dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação e trata falhas locais.
 
+**Folhas.** `BottomSheet` (`src/components/bottom-sheet.tsx`) é um `<dialog>` nativo:
+prende o foco, trata Escape e bloqueia o scroll do fundo. `useSheetHistory` dá-lhe uma
+entrada no histórico para o gesto de voltar a fechar; esperar por `leave()` antes de
+`router.refresh()`. Parâmetros que abrem uma folha (`/calories?add=1`) retiram-se com
+`router.replace`: com `history.replaceState` o refresh seguinte recarrega a página.
+
 **Confirmação de gravação.** `showToast("Treino guardado.")` (`src/lib/toast.ts`)
 mostra 5 s de `role="status"` no `Toaster` do layout protegido: chamar só depois de o
 servidor confirmar; sobrevive à navegação e não reaparece ao recarregar ou recuar.
+Com uma ação opcional (`{ label, run, done }`, ex.: «Anular») fica 10 s; tem de ser um
+atalho para algo que também se faz noutro sítio, porque desaparece sozinha.
 
 No calendário mensal, o ponto marca hoje e o fundo contrastante o dia selecionado;
 o contorno mantém a indicação de treinado ou planeado.

@@ -13,6 +13,8 @@ export function ProductPhotoSection({
   photoExpanded,
   mode,
   provider,
+  consented,
+  onAskAgain,
   onMode,
   onExpand,
   onFile,
@@ -28,6 +30,9 @@ export function ProductPhotoSection({
   photoExpanded: boolean;
   mode: string;
   provider: AIProvider;
+  /** The person already read the notice: new photos are analysed at once. */
+  consented: boolean;
+  onAskAgain: () => void;
   onMode: (mode: string) => void;
   onExpand: () => void;
   onFile: (file?: File) => void;
@@ -35,6 +40,14 @@ export function ProductPhotoSection({
   onRemove: () => void;
   onCancel: () => void;
 }) {
+  const privacy = (
+    <>
+      Ao analisar, envias esta imagem {photoRecipient(provider)}, e o nome,
+      marca e código de barras identificados seguem para o Open Food Facts à
+      procura de correspondências. Evita incluir pessoas. A foto reduzida só
+      fica no teu catálogo quando guardares o produto.
+    </>
+  );
   return (
     <>
       <AIPhotoPrompt
@@ -52,6 +65,22 @@ export function ProductPhotoSection({
           O rótulo dá os valores mais fiáveis. Podes ignorar a IA e preencher a
           tabela à mão nos campos abaixo.
         </p>
+        {consented && (
+          <details className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+            <summary className="cursor-pointer py-2">
+              A fotografia é enviada {photoRecipient(provider)} logo que a
+              escolheres. <span className="underline">Saber mais</span>
+            </summary>
+            <p>{privacy}</p>
+            <button
+              type="button"
+              className="btn-ghost mt-2 min-h-11"
+              onClick={onAskAgain}
+            >
+              Perguntar antes de enviar
+            </button>
+          </details>
+        )}
         {preview && !photoExpanded && (
           <div className="mt-3 flex items-center gap-3">
             <img
@@ -107,17 +136,15 @@ export function ProductPhotoSection({
                 <option value="label">Só valores legíveis do rótulo</option>
               </select>
             </label>
-            <p className="my-2 text-xs text-zinc-600 dark:text-zinc-400">
-              Ao analisar, envias esta imagem{" "}
-              {photoRecipient(provider)}
-              , e o nome, marca e código de barras identificados seguem para o
-              Open Food Facts à procura de correspondências. Evita incluir
-              pessoas. A foto reduzida só fica no teu catálogo quando guardares
-              o produto.
-            </p>
+            {!consented && (
+              <p className="my-2 text-xs text-zinc-600 dark:text-zinc-400">
+                {privacy} Só perguntamos na primeira vez: depois, cada foto é
+                analisada logo que a escolheres.
+              </p>
+            )}
             <button
               type="button"
-              className="btn-primary min-h-12 w-full"
+              className="btn-primary mt-2 min-h-12 w-full"
               disabled={busy || pending}
               onClick={onAnalyze}
             >

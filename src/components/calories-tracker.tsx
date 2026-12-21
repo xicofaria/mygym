@@ -1,64 +1,119 @@
 "use client";
 import type { AIProvider } from "@/lib/ai-config";
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  useEffect,
+  useEffectEvent,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   archiveFoodProduct,
   deleteFoodEntry,
+  logFrequentFood,
   saveCalorieGoal,
   saveFoodEntry,
   setFoodDayComplete,
+  undoFoodEntry,
 } from "@/app/(app)/calories/actions";
+import type { FrequentFood } from "@/lib/frequent-foods";
 import {
+  firstEmptyMeal,
   goalForDate,
+  mealForHour,
   nutritionTotal,
   type FoodEntry,
   type FoodProduct,
+  type Meal,
 } from "@/lib/nutrition";
-import { parseWeight } from "@/lib/decimal";
+import {
+  fmtDate,
+  fmtKcal,
+  fmtNumber,
+  lisbonDateKey,
+  lisbonHour,
+} from "@/lib/format";
+import type { ReferenceWeight } from "@/lib/protein-goal";
+import { showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
 import { FoodProductForm } from "./food-product-form";
+import { AddFoodSheet, type SheetStep } from "./calories/add-food-sheet";
+import { DayNav } from "./calories/day-nav";
 import { DaySummary } from "./calories/day-summary";
-import { EntryForm } from "./calories/entry-form";
+import {
+  deriveEntry,
+  draftPortion,
+  useEntryDraft,
+  type CalorieData,
+} from "./calories/entry-draft";
 import { GoalForm } from "./calories/goal-form";
 import { MealList } from "./calories/meal-list";
 import { OverviewTab } from "./calories/overview-tab";
 import { ProductCatalogue } from "./calories/product-catalogue";
-import { RepeatRecent } from "./calories/repeat-recent";
-import { deriveEntry, useEntryDraft, type CalorieData } from "./calories/entry-draft";
+import { useSheetHistory } from "./calories/use-sheet-history";
+import { useUnsavedGuard } from "./calories/use-unsaved-guard";
 
 export function CaloriesTracker({
+  userId,
   data,
+  frequent,
   date,
   today,
   period,
   provider,
+  weight,
   openGoal = false,
 }: {
+  userId: number;
   data: CalorieData;
+  frequent: FrequentFood[];
   date: string;
   today: string;
   period: "day" | "week" | "month";
   provider: AIProvider;
+  weight: ReferenceWeight | null;
   openGoal?: boolean;
 }) {
   const router = useRouter();
+  const addRequested = useSearchParams().get("add") === "1";
   const [tab, setTab] = useState("diary");
   const { pending, error, setError, run } = useAction(
     "Os campos foram mantidos; tenta novamente.",
   );
+  const [navigating, startNavigation] = useTransition();
+  // Shown ahead of the data so that quick taps on the arrows add up.
+  const [shownDate, showDate] = useOptimistic(date);
   const [editor, setEditor] = useState<Partial<FoodProduct> | null>(null);
   const [editorOrigin, setEditorOrigin] = useState("products");
   const editorTriggerRef = useRef<HTMLElement | null>(null);
   const catalogueButtonRef = useRef<HTMLButtonElement>(null);
   const barcodeFieldRef = useRef<HTMLInputElement>(null);
+  /** A product looked up from the sheet goes back to it, not to the catalogue. */
+  const lookupForDiaryRef = useRef(false);
   const [draft, dispatch] = useEntryDraft();
+  const [sheet, setSheet] = useState<SheetStep | null>(null);
   const goalDetailsRef = useRef<HTMLDetailsElement>(null);
   const goalFieldRef = useRef<HTMLInputElement>(null);
-  const entryHeadingRef = useRef<HTMLHeadingElement>(null);
-  const editOriginRef = useRef<HTMLButtonElement | null>(null);
-  const restoreEntryFocusRef = useRef(false);
-  const { editing, repeating } = draft;
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  /** `pending` arrives a render late: a double tap would write twice. */
+  const writingRef = useRef(false);
+  const awaitingEntryRef = useRef(false);
+  const mealMemoryRef = useRef<{ basis: string; meal: Meal } | null>(null);
+  const dirtyRef = useRef(false);
+  const { editing } = draft;
+  const history = useSheetHistory(() => requestCloseSheet(true));
+
+  useEffect(() => {
+    if (!pending) writingRef.current = false;
+  }, [pending]);
+  useEffect(() => {
+    dirtyRef.current = sheet !== null && draft.touched;
+  }, [sheet, draft.touched]);
+  useUnsavedGuard(dirtyRef, "Sair e descartar o que escreveste?");
   useEffect(() => {
     if (!openGoal) return;
     // Next scrolls to the top after committing a navigation, which used to undo
@@ -70,50 +125,217 @@ export function CaloriesTracker({
     });
     return () => cancelAnimationFrame(frame);
   }, [openGoal]);
+  const openRequested = useEffectEvent(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("add");
+    setTab("diary");
+    dispatch({ type: "start", meal: currentMeal() });
+    setError("");
+    returnFocusRef.current = addButtonRef.current;
+    setSheet("pick");
+    // Reloading, or going back to this page, must not open the sheet again.
+    // Through the router: with `replaceState` its tree keeps `add`, and the
+    // next refresh reloads the whole document, taking the undo toast with it.
+    awaitingEntryRef.current = true;
+    router.replace(url.pathname + url.search, { scroll: false });
+  });
+  const enterRequested = useEffectEvent(() => {
+    awaitingEntryRef.current = false;
+    if (sheet) history.enter();
+  });
   useEffect(() => {
-    if ((!editing && !repeating) || tab !== "diary") return;
-    entryHeadingRef.current?.focus();
-    entryHeadingRef.current?.scrollIntoView({ block: "center" });
-  }, [editing, repeating, tab]);
+    if (!addRequested && !awaitingEntryRef.current) return;
+    // After the router's own effects, which write the history entry.
+    const frame = requestAnimationFrame(
+      addRequested ? openRequested : enterRequested,
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [addRequested]);
   useEffect(() => {
-    if (
-      pending ||
-      editing ||
-      repeating ||
-      tab !== "diary" ||
-      !restoreEntryFocusRef.current
-    )
-      return;
-    restoreEntryFocusRef.current = false;
-    editOriginRef.current?.focus();
-    editOriginRef.current?.scrollIntoView({ block: "center" });
-  }, [editing, repeating, pending, tab]);
+    // A disabled control cannot take focus, so wait for the write to settle.
+    if (sheet || pending || !returnFocusRef.current) return;
+    returnFocusRef.current.focus();
+    returnFocusRef.current = null;
+  }, [sheet, pending]);
+  useEffect(() => {
+    // The message sits at the top; most actions are further down the page.
+    if (error && !sheet) errorRef.current?.scrollIntoView({ block: "center" });
+  }, [error, sheet]);
+
   const entries = data.entries.filter((e) => e.date === date);
   const goal = goalForDate(data.goals, date);
   const currentGoal = goalForDate(data.goals, today);
   const { totals, incomplete } = nutritionTotal(entries);
   const complete = data.days.some((d) => d.date === date && d.completed);
   const derived = deriveEntry(draft, data.products);
+
   function navigate(nextDate: string, nextPeriod = period) {
-    router.push(`/calories?date=${nextDate}&period=${nextPeriod}`);
-  }
-  function save(
-    action: () => Promise<{ error: string | null }>,
-    after?: () => void,
-  ) {
-    run(action, () => {
-      after?.();
-      router.refresh();
+    startNavigation(() => {
+      showDate(nextDate);
+      router.push(`/calories?date=${nextDate}&period=${nextPeriod}`);
     });
   }
-  function resetEntry() {
-    if (editing || repeating) restoreEntryFocusRef.current = true;
-    dispatch({ type: "reset" });
+  function save(
+    action: () => Promise<{ error?: string | null }>,
+    after?: () => void | Promise<void>,
+  ) {
+    if (writingRef.current) return;
+    writingRef.current = true;
+    run(action, () => {
+      void Promise.resolve(after?.()).then(() => router.refresh());
+    });
   }
+
+  /**
+   * Today follows the clock; a past day fills up from its first empty meal. A
+   * meal the person picked holds while the suggestion it replaced still would.
+   */
+  function mealBasis() {
+    // Read on use: the app stays open across meals and past midnight.
+    const live = date === lisbonDateKey();
+    const suggestion = live ? mealForHour(lisbonHour()) : firstEmptyMeal(entries);
+    return { basis: live ? `${date} ${suggestion}` : date, suggestion };
+  }
+  function currentMeal(): Meal {
+    const { basis, suggestion } = mealBasis();
+    const memory = mealMemoryRef.current;
+    return memory?.basis === basis ? memory.meal : suggestion;
+  }
+  function rememberMeal(meal: string) {
+    mealMemoryRef.current = { basis: mealBasis().basis, meal: meal as Meal };
+  }
+
+  function openSheet(step: SheetStep, trigger: HTMLElement | null) {
+    setError("");
+    returnFocusRef.current = trigger;
+    history.enter();
+    setSheet(step);
+  }
+  function closeSheet() {
+    setSheet(null);
+    return history.leave();
+  }
+  function startEntry() {
+    dispatch({ type: "start", meal: currentMeal() });
+    openSheet("pick", addButtonRef.current);
+  }
+  /** False when the person prefers to keep what they typed. */
+  function requestCloseSheet(alreadyBack = false) {
+    if (
+      draft.touched &&
+      !window.confirm(
+        editing
+          ? "Descartar as alterações a este consumo?"
+          : "Descartar o consumo que estavas a preencher?",
+      )
+    )
+      return false;
+    setError("");
+    if (alreadyBack) setSheet(null);
+    else void closeSheet();
+    return true;
+  }
+
+  function announceLogged(
+    name: string,
+    meal: string,
+    created: { id: number; reopened: boolean },
+  ) {
+    rememberMeal(meal);
+    showToast(
+      `Registado em ${meal}: ${name}.${created.reopened ? " Dia reaberto." : ""}`,
+      {
+        label: "Anular",
+        done: "Registo anulado.",
+        run: async () => {
+          const result = await undoFoodEntry({
+            id: created.id,
+            completeDay: created.reopened,
+          });
+          if (!result.error) router.refresh();
+          return result;
+        },
+      },
+    );
+  }
+  function logFrequent(food: FrequentFood) {
+    let created: { id: number; reopened: boolean } | null = null;
+    save(
+      async () => {
+        const result = await logFrequentFood({
+          entryId: food.entryId,
+          date,
+          meal: draft.meal,
+        });
+        if ("id" in result) created = result;
+        return result;
+      },
+      () => {
+        if (created) announceLogged(food.snapshot.name, draft.meal, created);
+        return closeSheet();
+      },
+    );
+  }
+  function submitEntry() {
+    const { chosen, details, amount } = derived;
+    if (!chosen || !details) return;
+    let saved: { id: number; reopened: boolean } | null = null;
+    save(
+      async () => {
+        const result = await saveFoodEntry({
+          id: editing?.id,
+          productId: Number(draft.productId),
+          quantity: amount,
+          portion: draftPortion(draft, details),
+          meal: draft.meal,
+          date,
+        });
+        if ("id" in result) saved = result;
+        return result;
+      },
+      () => {
+        if (saved && !editing) announceLogged(chosen.name, draft.meal, saved);
+        else
+          showToast(
+            `Consumo atualizado.${saved?.reopened ? " Dia reaberto." : ""}`,
+          );
+        return closeSheet();
+      },
+    );
+  }
+  function removeEntry(entry: FoodEntry) {
+    let reopened = false;
+    save(
+      async () => {
+        const result = await deleteFoodEntry(entry.id);
+        reopened = "reopened" in result && result.reopened;
+        return result;
+      },
+      () =>
+        showToast(`Consumo eliminado.${reopened ? " Dia reaberto." : ""}`),
+    );
+  }
+  function toggleComplete() {
+    save(
+      () => setFoodDayComplete(date, !complete),
+      () => {
+        // Asked after completing, never before: it must not stand in the way.
+        if (complete || !goal || totals.kcal >= goal.kcal / 2) return;
+        showToast(
+          `Dia concluído com ${fmtNumber(totals.kcal, 0)} de ${fmtKcal(goal.kcal)}. Faltam refeições?`,
+          {
+            label: "Adicionar",
+            run: async () => router.push(`/calories?date=${date}&add=1`),
+          },
+        );
+      },
+    );
+  }
+
   function openProduct(
     product: Partial<FoodProduct>,
     origin: string,
-    trigger: HTMLElement,
+    trigger: HTMLElement | null,
     manual = false,
   ) {
     if (!editor) {
@@ -138,18 +360,20 @@ export function CaloriesTracker({
     requestAnimationFrame(() => {
       if (editorTriggerRef.current?.isConnected) editorTriggerRef.current.focus();
       else if (editorOrigin === "products") catalogueButtonRef.current?.focus();
-      else entryHeadingRef.current?.focus();
+      else addButtonRef.current?.focus();
     });
   }
-  function consume(product: FoodProduct) {
+  function consume(product: Pick<FoodProduct, "id" | "details">) {
     dispatch({
-      type: "consume",
-      productId: String(product.id),
-      packaged: product.details.packageQuantity !== null,
+      type: "choose",
+      productId: product.id,
+      details: product.details,
     });
+    setTab("diary");
+    openSheet("quantity", addButtonRef.current);
   }
   return (
-    <div aria-busy={pending} className="flex flex-col gap-5">
+    <div aria-busy={pending || navigating} className="flex flex-col gap-5">
       <header>
         <h1 className="text-2xl font-bold">Calorias</h1>
         <p className="text-sm text-zinc-500">
@@ -170,33 +394,20 @@ export function CaloriesTracker({
             onClick={() => {
               setTab(value);
               setError("");
+              lookupForDiaryRef.current = false;
             }}
           >
             {label}
           </button>
         ))}
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
+      {error && !sheet && (
+        <p ref={errorRef} role="alert" className="text-sm text-red-600">
           {error}
         </p>
       )}
       {tab !== "products" && (
-        <label className="label">
-          Data do diário
-          <input
-            type="date"
-            className="input"
-            max={today}
-            value={date}
-            onChange={(e) => {
-              if (e.target.value) {
-                resetEntry();
-                navigate(e.target.value);
-              }
-            }}
-          />
-        </label>
+        <DayNav date={shownDate} today={today} onDate={navigate} />
       )}
       {tab === "diary" && (
         <>
@@ -206,95 +417,88 @@ export function CaloriesTracker({
             totals={totals}
             incomplete={incomplete}
             goal={goal}
+            laterGoalFrom={goal ? null : (data.goals[0]?.effectiveFrom ?? null)}
             entryCount={entries.length}
             complete={complete}
             pending={pending}
             goalDetailsRef={goalDetailsRef}
             goalFieldRef={goalFieldRef}
-            onToggleComplete={() =>
-              save(() => setFoodDayComplete(date, !complete))
-            }
-          />
-          <RepeatRecent
-            recent={data.recent}
-            pending={pending}
-            guard={() =>
-              !(editing || repeating || draft.quantity) ||
-              window.confirm(
-                "Substituir os campos do consumo atual? Nada será registado até confirmares.",
-              )
-            }
-            onRepeat={(entry, trigger) => {
-              editOriginRef.current = trigger;
-              dispatch({ type: "repeat", entry });
-            }}
-          />
-          <EntryForm
-            products={data.products}
-            draft={draft}
-            dispatch={dispatch}
-            derived={derived}
-            date={date}
-            provider={provider}
-            pending={pending}
-            entryHeadingRef={entryHeadingRef}
-            onSubmit={() =>
-              save(
-                () =>
-                  saveFoodEntry({
-                    id: editing?.id,
-                    repeatFromId: repeating?.id,
-                    productId: Number(draft.productId),
-                    quantity: derived.amount,
-                    portion:
-                      draft.quantityMode === "weight"
-                        ? undefined
-                        : {
-                            mode: draft.quantityMode,
-                            amount: parseWeight(draft.quantity),
-                            unitQuantity:
-                              draft.quantityMode === "pieces"
-                                ? derived.details?.pieceQuantity
-                                : derived.details?.packageQuantity,
-                            estimated:
-                              draft.quantityMode === "pieces"
-                                ? derived.details?.pieceEstimated
-                                : derived.details?.packageEstimated,
-                          },
-                    meal: draft.meal,
-                    date,
-                  }),
-                resetEntry,
-              )
-            }
-            onCancel={resetEntry}
-            onCreateProduct={(trigger) => openProduct({}, "diary", trigger)}
+            onToggleComplete={toggleComplete}
           />
           <MealList
             entries={entries}
             pending={pending}
-            onEdit={(entry: FoodEntry, trigger) => {
-              editOriginRef.current = trigger;
+            onEdit={(entry, trigger) => {
               dispatch({ type: "edit", entry });
+              openSheet("quantity", trigger);
             }}
             onDelete={(entry) => {
-              if (window.confirm("Eliminar este consumo?"))
-                save(() => deleteFoodEntry(entry.id));
+              if (window.confirm("Eliminar este consumo?")) removeEntry(entry);
             }}
           />
           <GoalForm
+            date={date}
             today={today}
+            dayGoal={goal}
             currentGoal={currentGoal}
+            weight={weight}
             openGoal={openGoal}
             pending={pending}
             goalDetailsRef={goalDetailsRef}
             goalFieldRef={goalFieldRef}
-            onSave={(kcal, tolerance) =>
-              save(() => saveCalorieGoal({ kcal, tolerance }))
+            onSave={(goal) =>
+              save(
+                () => saveCalorieGoal(goal),
+                () => showToast("Meta guardada."),
+              )
             }
           />
+          <button
+            ref={addButtonRef}
+            type="button"
+            className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 min-h-12 w-full shadow-lg"
+            disabled={pending || navigating}
+            onClick={startEntry}
+          >
+            + Adicionar comida
+          </button>
         </>
       )}
+      <AddFoodSheet
+        step={sheet}
+        dayLabel={date === today ? "" : fmtDate(date)}
+        products={data.products}
+        frequent={frequent}
+        draft={draft}
+        dispatch={dispatch}
+        derived={derived}
+        provider={provider}
+        pending={pending}
+        error={error}
+        onRequestClose={() => requestCloseSheet()}
+        onStep={setSheet}
+        onMeal={(meal) => {
+          if (!editing) rememberMeal(meal);
+          dispatch({ type: "meal", value: meal });
+        }}
+        onLog={logFrequent}
+        onSubmit={submitEntry}
+        onCreate={(name) => {
+          returnFocusRef.current = null;
+          void closeSheet();
+          openProduct(name ? { name } : {}, "diary", null);
+        }}
+        onBarcode={() => {
+          returnFocusRef.current = null;
+          void closeSheet();
+          lookupForDiaryRef.current = true;
+          setTab("products");
+          requestAnimationFrame(() => {
+            barcodeFieldRef.current?.focus();
+            barcodeFieldRef.current?.scrollIntoView({ block: "center" });
+          });
+        }}
+      />
       {(tab === "products" || editor) && (
         <div
           hidden={tab !== "products"}
@@ -304,22 +508,12 @@ export function CaloriesTracker({
             <FoodProductForm
               key={editor.id ?? "new"}
               initial={editor}
+              userId={userId}
               provider={provider}
               onSaved={(id, product) => {
                 closeProduct();
                 if (editorOrigin === "diary") {
-                  dispatch({
-                    type: "consume",
-                    productId: String(id),
-                    packaged: product.details.packageQuantity !== null,
-                  });
-                  requestAnimationFrame(() =>
-                    document
-                      .querySelector<HTMLInputElement>(
-                        '[aria-label="Quantidade consumida"]',
-                      )
-                      ?.focus(),
-                  );
+                  consume({ id, details: product.details });
                 }
                 router.refresh();
               }}
@@ -332,11 +526,16 @@ export function CaloriesTracker({
               catalogueButtonRef={catalogueButtonRef}
               barcodeFieldRef={barcodeFieldRef}
               onOpenProduct={(product, trigger, manual) =>
-                openProduct(product, "products", trigger, manual)
+                openProduct(
+                  product,
+                  lookupForDiaryRef.current ? "diary" : "products",
+                  trigger,
+                  manual,
+                )
               }
               onConsume={(product) => {
+                dispatch({ type: "start", meal: currentMeal() });
                 consume(product);
-                setTab("diary");
               }}
               onArchive={(product) => {
                 if (
