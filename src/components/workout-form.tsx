@@ -9,6 +9,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { flushSync } from "react-dom";
 import { useRouter, unstable_rethrow } from "next/navigation";
 import { createWorkout, updateWorkout } from "@/app/(app)/workouts/actions";
 import { toDateInputValue } from "@/lib/format";
@@ -94,6 +95,7 @@ export function WorkoutForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const submittingRef = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const draftKey = workoutDraftKey(userId, workoutId, draftScope);
   const setDraftSaved = (saved: boolean) =>
     dispatch({ type: "draftSaved", saved });
@@ -216,12 +218,21 @@ export function WorkoutForm({
 
   const addExerciseRow = (exerciseId: number) =>
     dispatch({ type: "useExercise", exerciseId });
+  function chooseFromList() {
+    if (rows.every((row) => row.exerciseId !== 0))
+      flushSync(() => dispatch({ type: "addExerciseBlock" }));
+    const search = formRef.current?.querySelector<HTMLInputElement>(
+      '[data-exercise-search="0"]',
+    );
+    search?.scrollIntoView({ block: "center" });
+    search?.focus({ preventScroll: true });
+  }
   const recentIds = Object.entries(lastPerformance)
     .sort((a, b) => b[1].date.localeCompare(a[1].date))
     .map(([id]) => Number(id));
 
   return (
-    <form onSubmit={submit} aria-busy={pending} className="flex flex-col gap-4">
+    <form ref={formRef} onSubmit={submit} aria-busy={pending} className="flex flex-col gap-4">
       {needsResumeChoice && <section aria-label="Retomar rascunho" className="card flex flex-col gap-3">
         <h2 className="font-semibold">Tens um treino de {date.split("-").reverse().join("/")} por guardar</h2>
         <p className="text-sm">Continuar mantém a data original. Começar hoje conserva este rascunho para retomares no Início.</p>
@@ -262,6 +273,7 @@ export function WorkoutForm({
         exercises={allExercises}
         disabled={pending}
         onSelect={addExerciseRow}
+        onChooseFromList={chooseFromList}
         onCreated={(exercise) => {
           setExtraExercises((current) =>
             current.some((ex) => ex.id === exercise.id)

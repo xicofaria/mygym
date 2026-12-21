@@ -123,8 +123,10 @@ estimativa, não uma probabilidade medida. A IA nunca estima cargas.
 ### Proposta de exercício novo
 
 Quando o equipamento não corresponde a nada do catálogo, a mesma análise devolve
-uma proposta (nome, grupo muscular, aliases, equipamento) que aparece como
-«Criar «…»». Confirmar abre um formulário pré-preenchido e editável; só
+uma proposta (nome, grupo muscular, aliases, equipamento). As ações principais são
+«Escolher da lista» e «Tentar outra foto»; «Criar exercício» é secundária, para não
+multiplicar exercícios que já existem com outro nome. Abre um formulário
+pré-preenchido e editável que pede para confirmar o nome; só
 «Criar e adicionar à série» escreve no catálogo privado da conta autenticada e o
 exercício entra logo na primeira série vazia. Se a proposta coincidir
 fortemente (≥0.8) com um nome/alias existente, o servidor converte-a num
@@ -141,7 +143,7 @@ Amostra: 13 fotografias públicas (Wikimedia Commons e Open Food Facts):
 - 2 máquinas de pernas, uma passadeira e um painel de passadeira;
 - 2 rótulos (frente de frasco e tabela nutricional), 3 embalagens e 2 alimentos;
 - objetos sem relação: bicicleta, gato e munições.
-O catálogo usado foi o de base, com 14 exercícios.
+O catálogo usado foi o de base da altura, com 14 exercícios em inglês.
 
 - **Com raciocínio (comportamento por omissão):** a estimativa a partir da frente
   de um frasco gastou os 2500 tokens a raciocinar e devolveu «A IA não concluiu a
