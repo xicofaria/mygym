@@ -9,6 +9,11 @@ import {
 } from "@/lib/body-metric-input";
 import { toDateInputValue } from "@/lib/format";
 import {
+  DRAFT_NOT_KEPT_ON_LEAVE,
+  DRAFT_RESTORED,
+  offlineDraftMessage,
+} from "@/lib/draft-messages";
+import {
   readLocalDraft,
   removeLocalDraft,
   writeLocalDraft,
@@ -148,11 +153,7 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
         unstable_rethrow(cause);
         submittingRef.current = false;
         const saved = writeLocalDraft(localStorage, draftKey, draft);
-        setError(
-          saved
-            ? "Sem ligação ao servidor. O rascunho ficou guardado neste dispositivo."
-            : "Sem ligação ao servidor. Não foi possível guardar o rascunho neste dispositivo. Mantém este formulário aberto e tenta novamente.",
-        );
+        setError(offlineDraftMessage(saved));
       }
     });
   }
@@ -237,7 +238,7 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
 
       {restoredDraft && !error && (
         <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-          Recuperámos o rascunho guardado neste dispositivo.
+          {DRAFT_RESTORED}
         </p>
       )}
 
@@ -251,7 +252,7 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
           className="btn-ghost"
           onClick={() => {
             if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, values })) {
-              setError("Não foi possível guardar o rascunho. Mantém o formulário aberto ou escolhe descartar alterações.");
+              setError(DRAFT_NOT_KEPT_ON_LEAVE);
               return;
             }
             setOpen(false);
