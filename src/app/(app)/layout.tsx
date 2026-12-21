@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { BottomNav } from "@/components/bottom-nav";
+import { Toaster } from "@/components/toaster";
 import { logout } from "./actions";
 
 export default async function AppLayout({
@@ -58,6 +59,7 @@ export default async function AppLayout({
       <main className="flex-1 px-4 pb-28 pt-4">{children}</main>
 
       <BottomNav />
+      <Toaster />
     </div>
   );
 }

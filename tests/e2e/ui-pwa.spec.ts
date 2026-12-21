@@ -1,0 +1,32 @@
+import { expect, test, type Page } from "@playwright/test";
+import { chooseExercise } from "./exercise-selection";
+
+const PASSWORD = "ui-e2e-password-123";
+
+async function register(page: Page) {
+  const email = `ui-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
+  await page.goto("/registo");
+  await page.getByLabel("Nome", { exact: true }).fill("UI E2E");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Palavra-passe", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Criar conta", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  return email;
+}
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+test("a confirmação sobrevive à navegação e não reaparece ao recarregar", async ({ page }) => {
+  await register(page);
+  await page.goto("/workouts/new");
+  await chooseExercise(page);
+  await page.getByLabel("Repetições da série 1").fill("8");
+  await page.getByLabel("Peso (kg) da série 1").fill("40");
+  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  const toast = page.getByRole("status").filter({ hasText: "Treino guardado." });
+  await expect(toast).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Treinos", exact: true })).toBeVisible();
+  await expect(toast).toHaveCount(0);
+});

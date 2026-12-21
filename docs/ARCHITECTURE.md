@@ -145,6 +145,13 @@ como exercício persistido. Campos, séries e estado do rascunho vivem num únic
 cada bloco de exercício é `workout/set-group.tsx`. A chave do rascunho e a limpeza
 dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação e trata falhas locais.
 
+**Confirmação de gravação.** `showToast("Treino guardado.")` (`src/lib/toast.ts`)
+mostra 5 s de `role="status"` no `Toaster` do layout protegido: chamar só depois de o
+servidor confirmar; sobrevive à navegação e não reaparece ao recarregar ou recuar.
+
+No calendário mensal, o ponto marca hoje e o fundo contrastante o dia selecionado;
+o contorno mantém a indicação de treinado ou planeado.
+
 `ResumeWorkout` lista no Início os rascunhos locais da conta autenticada;
 `workout-draft.ts` valida a estrutura e deriva apenas rotas internas conhecidas.
 O contexto original mantém-se na retoma. «Começar um treino hoje» usa `?session=`

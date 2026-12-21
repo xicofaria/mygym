@@ -41,15 +41,27 @@ function dayLabel(day: MonthCalendarDay, planLabel?: string): string {
         : `${day.plannedCount} ${day.plannedCount === 1 ? "plano" : "planos"}`,
     );
   }
-  return `${dayFormatter.format(dateFromKey(day.date))}: ${parts.join(", ")}`;
+  const today = day.isToday ? "hoje, " : "";
+  return `${today}${dayFormatter.format(dateFromKey(day.date))}: ${parts.join(", ")}`;
 }
 
 function dayClasses(day: MonthCalendarDay, isSelected: boolean): string {
   const classes = [
     "relative flex aspect-square items-center justify-center rounded-lg text-sm",
   ];
-  if (day.workoutCount > 0) {
+  if (isSelected) {
+    // The fill marks the selection; the border keeps saying what the day holds.
+    classes.push(
+      "bg-zinc-900 font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900",
+    );
+    if (day.workoutCount > 0) {
+      classes.push("border-4 border-indigo-500");
+    } else if (day.plannedCount > 0) {
+      classes.push("border-2 border-dashed border-indigo-400 dark:border-indigo-600");
+    }
+  } else if (day.workoutCount > 0) {
     classes.push("bg-indigo-600 font-medium text-white dark:bg-indigo-500");
+    if (day.plannedCount > 0) classes.push("border-2 border-dashed border-white/80");
   } else if (day.plannedCount > 0) {
     classes.push(
       "border border-dashed border-indigo-400 text-indigo-700 dark:border-indigo-500 dark:text-indigo-300",
@@ -58,11 +70,6 @@ function dayClasses(day: MonthCalendarDay, isSelected: boolean): string {
     classes.push(
       "text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10",
     );
-  }
-  if (isSelected) {
-    classes.push("ring-2 ring-indigo-500 dark:ring-indigo-300");
-  } else if (day.isToday) {
-    classes.push("ring-2 ring-indigo-300 dark:ring-indigo-700");
   }
   return classes.join(" ");
 }
@@ -91,7 +98,7 @@ export function MonthCalendar({
             user: viewedUserId,
           })}
           aria-label="Mês anterior"
-          className="rounded-lg p-2 text-zinc-500 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-lg text-zinc-500 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
         >
           ‹
         </Link>
@@ -99,7 +106,7 @@ export function MonthCalendar({
         <Link
           href={workoutsHref({ month: calendar.nextMonth, user: viewedUserId })}
           aria-label="Mês seguinte"
-          className="rounded-lg p-2 text-zinc-500 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-lg text-zinc-500 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
         >
           ›
         </Link>
@@ -109,7 +116,7 @@ export function MonthCalendar({
         {WEEKDAY_LABELS.map((label) => (
           <span
             key={label}
-            className="text-center text-[10px] font-medium text-zinc-400 dark:text-zinc-500"
+            className="text-center text-xs font-medium text-zinc-500 dark:text-zinc-400"
             aria-hidden="true"
           >
             {label}
@@ -139,15 +146,15 @@ export function MonthCalendar({
               className={dayClasses(day, isSelected)}
               aria-label={dayLabel(day, planLabels[day.date])}
               title={planLabels[day.date]}
-              aria-current={isSelected ? "date" : undefined}
+              aria-current={isSelected ? "true" : undefined}
               data-month-date={day.date}
               data-workouts={day.workoutCount}
               data-planned={day.plannedCount}
             >
               {day.dayOfMonth}
-              {day.plannedCount > 0 && day.workoutCount > 0 && (
+              {day.isToday && (
                 <span
-                  className="absolute bottom-1 h-1 w-1 rounded-full bg-white/80"
+                  className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-current"
                   aria-hidden="true"
                 />
               )}
@@ -156,14 +163,22 @@ export function MonthCalendar({
         })}
       </div>
 
-      <div className="mt-3 flex items-center gap-4 text-[10px] text-zinc-400 dark:text-zinc-500">
+      <div className="mt-3 flex items-center flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-[3px] bg-indigo-600 dark:bg-indigo-500" />
           Treinado
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-[3px] border border-dashed border-indigo-400 dark:border-indigo-500" />
+          <span className="h-3 w-3 rounded-[3px] border border-dashed border-indigo-500 dark:border-indigo-400" />
           Planeado
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-current" />
+          Hoje
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-[3px] bg-zinc-900 dark:bg-zinc-100" />
+          Selecionado
         </span>
       </div>
     </section>

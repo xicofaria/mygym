@@ -24,6 +24,7 @@ import {
 } from "@/lib/local-draft";
 import type { LastPerformance } from "@/lib/exercise-queries";
 import { parseWeight } from "@/lib/decimal";
+import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
 import { RestTimer } from "@/components/rest-timer";
 import type { SearchableExercise } from "@/lib/exercise-catalog";
@@ -191,6 +192,7 @@ export function WorkoutForm({
         removeLocalDraft(localStorage, draftKey);
         dispatch({ type: "saved" });
         submittingRef.current = false;
+        showToast(workoutId == null ? "Treino guardado." : "Alterações guardadas.");
         router.push("/workouts");
       } catch (cause) {
         // Not `useAction`: the message depends on whether the draft survived.

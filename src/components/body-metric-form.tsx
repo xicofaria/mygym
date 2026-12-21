@@ -18,6 +18,7 @@ import {
   removeLocalDraft,
   writeLocalDraft,
 } from "@/lib/local-draft";
+import { showToast } from "@/lib/toast";
 
 type FieldKey = (typeof FIELDS)[number]["key"];
 type BodyMetricDraft = {
@@ -147,6 +148,7 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
         submittingRef.current = false;
         resetForm();
         onSaved?.();
+        showToast("Medição guardada.");
         router.refresh();
       } catch (cause) {
         // Not `useAction`: the message depends on whether the draft survived.
