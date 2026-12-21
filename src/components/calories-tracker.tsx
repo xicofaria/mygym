@@ -60,6 +60,17 @@ export function CaloriesTracker({
   const restoreEntryFocusRef = useRef(false);
   const { editing, repeating } = draft;
   useEffect(() => {
+    if (!openGoal) return;
+    // Next scrolls to the top after committing a navigation, which used to undo
+    // the scroll that comes with focus. Here rather than in the form, which
+    // remounts on every tab change and would pull the page down again.
+    const frame = requestAnimationFrame(() => {
+      goalFieldRef.current?.focus({ preventScroll: true });
+      goalFieldRef.current?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openGoal]);
+  useEffect(() => {
     if ((!editing && !repeating) || tab !== "diary") return;
     entryHeadingRef.current?.focus();
     entryHeadingRef.current?.scrollIntoView({ block: "center" });

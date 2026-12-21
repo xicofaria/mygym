@@ -55,7 +55,7 @@ export const config = {
     {
       // Static assets carry no inline scripts, so they need no policy. Skipping
       // prefetches keeps every hovered link from minting a throwaway nonce.
-      source: "/((?!_next/static|_next/image|favicon.ico|icon.svg).*)",
+      source: "/((?!_next/static|_next/image|favicon.ico|icon.svg|icon-|apple-icon).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

@@ -7,6 +7,7 @@ import {
   BODY_METRIC_FIELDS as FIELDS,
   bodyMetricInputSchema,
 } from "@/lib/body-metric-input";
+import { bodyMetricDraftKey } from "@/lib/body-metric-draft";
 import { toDateInputValue } from "@/lib/format";
 import {
   DRAFT_NOT_KEPT_ON_LEAVE,
@@ -18,6 +19,7 @@ import {
   removeLocalDraft,
   writeLocalDraft,
 } from "@/lib/local-draft";
+import { showToast } from "@/lib/toast";
 
 type FieldKey = (typeof FIELDS)[number]["key"];
 type BodyMetricDraft = {
@@ -49,10 +51,10 @@ function isBodyMetricDraft(value: unknown): value is BodyMetricDraft {
   );
 }
 
-export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { userId: number; initiallyOpen?: boolean; onSaved?: () => void }) {
+export function BodyMetricForm({ userId }: { userId: number }) {
   const router = useRouter();
-  const draftKey = `gym-tracker:body-metric-draft:user-${userId}`;
-  const [open, setOpen] = useState(initiallyOpen);
+  const draftKey = bodyMetricDraftKey(userId);
+  const [open, setOpen] = useState(false);
   const [otherMeasuresOpen, setOtherMeasuresOpen] = useState(false);
   const [date, setDate] = useState(toDateInputValue());
   const [values, setValues] = useState<Record<FieldKey, string>>(emptyValues);
@@ -146,7 +148,7 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
         removeLocalDraft(localStorage, draftKey);
         submittingRef.current = false;
         resetForm();
-        onSaved?.();
+        showToast("Medição guardada.");
         router.refresh();
       } catch (cause) {
         // Not `useAction`: the message depends on whether the draft survived.

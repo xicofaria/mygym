@@ -11,6 +11,8 @@ Public login, registration and recovery validate input without requiring a sessi
 
 **Routing.** `src/app/(app)/` is the protected area — its `layout.tsx` calls
 `requireUser()` and renders the app shell (header, account link, `BottomNav`).
+Signing out lives in `/conta`. Each page exports its own `metadata.title`; the root
+layout's template adds the app name.
 `/` and `/login` are public. `src/app/page.tsx` redirects based on session.
 
 **Reads vs. writes.** Reads live in per-area `src/lib/*-queries.ts` modules
@@ -135,10 +137,11 @@ person (a plan already completed, a template removed meanwhile) throws
 
 **Configuração inicial.** `users.onboarding_completed` (migração 0009) começa a
 `true` para contas existentes; o registo público cria novas contas com `false`.
-O dashboard apresenta `GettingStarted` até a pessoa concluir ou adiar o passo.
-`completeOnboarding` obtém a conta da sessão e altera apenas essa preferência.
-Guardar peso é uma ação independente, com validação/rascunho do formulário de
-medidas; adiar não exige dados corporais. Configurar alimentação abre
+O dashboard apresenta `GettingStarted` a essas contas até existirem peso e meta de
+calorias (guardados aqui, em Corpo ou em Calorias) ou até a pessoa tocar em «Saltar».
+`completeOnboarding` serve só o «Saltar»: obtém a conta da sessão e altera apenas
+essa preferência. O passo do peso pede um único campo, validado pelo schema das
+medidas e sem rascunho local; saltar não exige dados corporais. «Definir meta» abre
 `/calories?setup=goal`, que apenas apresenta/foca o formulário: não escreve uma
 meta nem aceita um dono fornecido no URL. A verificação de email continua intacta.
 
@@ -154,12 +157,22 @@ como exercício persistido. Campos, séries e estado do rascunho vivem num únic
 cada bloco de exercício é `workout/set-group.tsx`. A chave do rascunho e a limpeza
 dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação e trata falhas locais.
 
+**Confirmação de gravação.** `showToast("Treino guardado.")` (`src/lib/toast.ts`)
+mostra 5 s de `role="status"` no `Toaster` do layout protegido: chamar só depois de o
+servidor confirmar; sobrevive à navegação e não reaparece ao recarregar ou recuar.
+
+No calendário mensal, o ponto marca hoje e o fundo contrastante o dia selecionado;
+o contorno mantém a indicação de treinado ou planeado.
+
 `ResumeWorkout` lista no Início os rascunhos locais da conta autenticada;
 `workout-draft.ts` valida a estrutura e deriva apenas rotas internas conhecidas.
 O contexto original mantém-se na retoma. «Começar um treino hoje» usa `?session=`
 (identificador local, não sessão de autenticação) para não substituir o rascunho
 anterior. As autorizações de planos, exercícios e treinos continuam no servidor.
 Voltar e descartar têm ações distintas em treino e medidas.
+
+Os formulários públicos usam `components/auth-form.tsx`: validação por campo em
+pt-PT (`lib/auth-input.ts`) só para a mensagem; as actions continuam a validar tudo.
 
 O registo público está em `/registo`; nome, email, palavra-passe, eliminação RGPD
 e preferência de relatório semanal estão em `/conta`. A verificação de email e
@@ -168,6 +181,13 @@ Com email ativo, a alteração de endereço só é aplicada após confirmação 
 `/verificar`; sem esse serviço, é imediata após validar a palavra-passe.
 O email semanal é opt-in: `weekly_report_enabled` começa a `false` (migração 0007).
 O relatório no ecrã continua disponível sem subscrição de email.
+
+**Ícones e áreas seguras.** `public/icon.svg` é a origem. `public/icon-192.png` e
+`icon-512.png` são rasterizações diretas (`rsvg-convert -w N -h N`);
+`icon-maskable-512.png` e `src/app/apple-icon.png` (180 px, opaco) usam o mesmo desenho
+sem cantos arredondados (`rx`), que o sistema recorta. Ícones novos têm de ficar fora do
+matcher de `src/proxy.ts`. Com `viewportFit: "cover"`, tudo o que é fixo no topo ou no
+fundo soma `env(safe-area-inset-*)`.
 
 ## Convenções técnicas
 

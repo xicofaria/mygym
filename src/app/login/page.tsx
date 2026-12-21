@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { DraftOwner } from "@/components/draft-owner";
 import { LoginForm } from "./login-form";
+
+export const metadata = { title: "Iniciar sessão" };
 
 export default async function LoginPage({
   searchParams,
@@ -53,7 +56,7 @@ export default async function LoginPage({
                 : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-12">
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-safe-12">
       <div className="mb-8 text-center">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white">
           {/* dumbbell */}
@@ -86,6 +89,7 @@ export default async function LoginPage({
         </p>
       )}
       <LoginForm />
+      <DraftOwner userId={null} />
     </main>
   );
 }

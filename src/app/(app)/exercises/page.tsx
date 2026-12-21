@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/ui";
 import { AddExercise } from "@/components/add-exercise";
 import { ExerciseCatalog } from "@/components/exercise-catalog";
 
+export const metadata = { title: "Exercícios" };
+
 export default async function ExercisesPage() {
   const me = await requireUser();
   const [exercises, favoriteIds] = await Promise.all([

@@ -21,6 +21,8 @@ import {
   type BodyRange,
 } from "@/lib/body-progress";
 
+export const metadata = { title: "Corpo" };
+
 /** Tape measurements get their own explorable grid; weight and body fat lead the summary. */
 const TAPE_KEYS: readonly BodyFieldKey[] = [
   "waistCm",

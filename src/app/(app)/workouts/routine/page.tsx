@@ -7,6 +7,8 @@ import { monthKeyOf } from "@/lib/month-calendar";
 import { fmtMonth, lisbonMonthKey } from "@/lib/format";
 import { dateFromKey } from "@/lib/workout-calendar";
 
+export const metadata = { title: "Rotina semanal" };
+
 /** This month plus the next two — the horizon worth planning ahead. */
 function upcomingMonths(today: Date) {
   const currentMonth = dateFromKey(`${lisbonMonthKey(today)}-01`);
