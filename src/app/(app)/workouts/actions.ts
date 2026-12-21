@@ -16,6 +16,8 @@ const entrySchema = z.object({
   exerciseId: z.number().int().positive(),
   reps: z.number().int().min(1).max(1000),
   weight: z.number().min(0).max(2000),
+  kind: z.enum(sets.kind.enumValues).default("working"),
+  rir: z.number().int().min(0).max(5).nullable().default(null),
 });
 
 const newWorkoutSchema = z.object({
@@ -25,7 +27,7 @@ const newWorkoutSchema = z.object({
   plannedWorkoutId: z.number().int().positive().optional(),
 });
 
-type NewWorkoutInput = z.infer<typeof newWorkoutSchema>;
+type NewWorkoutInput = z.input<typeof newWorkoutSchema>;
 
 async function validateExercises(
   userId: number,

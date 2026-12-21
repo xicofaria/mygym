@@ -41,6 +41,9 @@ estão em [AGENTS.md](../AGENTS.md).
 - Dashboard recovery lists only the session user's local keys, preserving their
   date/template/plan/repeat context. Resuming another date requires a choice;
   starting today uses a separate local session scope and never deletes the old draft.
+- `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
+  0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
+  the form and every submitted entry must carry both, or editing would erase them.
 - Group only consecutive sets of the same exercise; never reorder supersets.
   A group selector updates that block; duplication preserves decimal strings.
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
@@ -112,6 +115,12 @@ estão em [AGENTS.md](../AGENTS.md).
   their goal. A day counts towards milestones only when explicitly completed
   and inside the user-configured range; missing days are not successes. Edits and
   deletions reopen the affected day. No calorie recommendations or deficit rewards.
+- `calorie_goals.protein_g` is the optional protein target in force from that day,
+  always in grams: comparisons read only this column. For a g/kg target,
+  `protein_per_kg` records the ratio and `protein_g` the grams resolved from the
+  weight known when saving; `protein_per_kg` is null for a target typed in grams.
+  A weight change never recalculates stored goals. Saving a goal without protein
+  fields carries the current target forward.
 - New tables: food_products, food_entries, calorie_goals, food_days (migration
   0003). Keep published 0000–0002 immutable.
 - Switching calorie tabs retains an open product editor. Warn before discarding

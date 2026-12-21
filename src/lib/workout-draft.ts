@@ -1,5 +1,6 @@
 import { removeLocalDraft } from "./local-draft";
 import { isDateKey } from "./workout-calendar";
+import type { SetKind } from "./workout";
 
 const WORKOUT_DRAFT_PREFIX = "gym-tracker:workout-draft:";
 const NAMESPACED_WORKOUT_DRAFT = /^gym-tracker:workout-draft:user-\d+:/;
@@ -7,7 +8,13 @@ const NAMESPACED_WORKOUT_DRAFT = /^gym-tracker:workout-draft:user-\d+:/;
 type WorkoutDraft = {
   date: string;
   notes: string;
-  rows: { exerciseId: number; reps: string; weight: string }[];
+  rows: {
+    exerciseId: number;
+    reps: string;
+    weight: string;
+    kind?: SetKind;
+    rir?: number | null;
+  }[];
 };
 
 export function isWorkoutDraft(value: unknown): value is WorkoutDraft {

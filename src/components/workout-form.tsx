@@ -132,6 +132,8 @@ export function WorkoutForm({
       // `Number("")` is zero; keep an empty weight invalid while still
       // allowing an explicitly entered 0 kg for bodyweight movements.
       weight: parseWeight(r.weight),
+      kind: r.kind,
+      rir: r.rir,
     }));
 
     if (

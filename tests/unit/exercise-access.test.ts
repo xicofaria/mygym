@@ -23,7 +23,8 @@ test("upgrade preserves legacy links and isolates equal-name private exercises",
       INSERT INTO workout_template_exercises(template_id,exercise_id,position) VALUES (1,100,0);
       INSERT INTO planned_workouts(user_id,date,workout_id) VALUES (1,1788825600,1);
     `);
-    await client.executeMultiple(migrations[8].sql.join(";\n"));
+    for (const migration of migrations.slice(8))
+      await client.executeMultiple(migration.sql.join(";\n"));
     const db = drizzle(client);
     const legacy = await db
       .select()

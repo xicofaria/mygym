@@ -1,4 +1,5 @@
 import { chooseExercise } from "./exercise-selection";
+import { createClient } from "@libsql/client";
 import { expect, test, type Page } from "@playwright/test";
 
 const reps = (page: Page) => page.getByLabel("Repetições da série 1");
@@ -65,11 +66,29 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   workout = page.locator(".card").filter({ hasText: fixtureNotes });
   await expect(workout).toBeVisible();
 
+  // Editing deletes and reinserts the sets: what the form does not show yet
+  // must still come back.
+  const database = createClient({ url: "file:./e2e.db" });
+  const setsOfFixture =
+    "workout_id = (SELECT id FROM workouts WHERE notes = ?)";
+  await database.execute({
+    sql: `UPDATE sets SET kind = 'warmup', rir = 3 WHERE ${setsOfFixture}`,
+    args: [fixtureNotes],
+  });
+
   await workout.getByRole("link", { name: "Editar" }).click();
   await fillSet(page, "12");
   await page.getByRole("button", { name: "Guardar alterações" }).click();
   workout = page.locator(".card").filter({ hasText: fixtureNotes });
   await expect(workout.getByText("12×20kg")).toBeVisible();
+  const stored = await database.execute({
+    sql: `SELECT reps, kind, rir FROM sets WHERE ${setsOfFixture}`,
+    args: [fixtureNotes],
+  });
+  database.close();
+  expect(stored.rows.map((row) => [row.reps, row.kind, row.rir])).toEqual([
+    [12, "warmup", 3],
+  ]);
 
   await page.getByRole("link", { name: "Repetir último" }).click();
   await expect(reps(page)).toHaveValue("12");

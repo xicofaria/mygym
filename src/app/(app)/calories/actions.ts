@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -217,13 +217,32 @@ export async function saveCalorieGoal(input: unknown) {
     })
     .safeParse(input);
   if (!parsed.success) return invalid;
-  await db
-    .insert(calorieGoals)
-    .values({ userId: user.id, effectiveFrom: lisbonDateKey(), ...parsed.data })
-    .onConflictDoUpdate({
-      target: [calorieGoals.userId, calorieGoals.effectiveFrom],
-      set: parsed.data,
-    });
+  await db.transaction(async (tx) => {
+    // A new version replaces the whole goal: keep the protein target in force,
+    // or changing only the energy would silently drop it.
+    const current = await tx
+      .select({
+        proteinG: calorieGoals.proteinG,
+        proteinPerKg: calorieGoals.proteinPerKg,
+      })
+      .from(calorieGoals)
+      .where(eq(calorieGoals.userId, user.id))
+      .orderBy(desc(calorieGoals.effectiveFrom))
+      .limit(1)
+      .get();
+    await tx
+      .insert(calorieGoals)
+      .values({
+        ...current,
+        ...parsed.data,
+        userId: user.id,
+        effectiveFrom: lisbonDateKey(),
+      })
+      .onConflictDoUpdate({
+        target: [calorieGoals.userId, calorieGoals.effectiveFrom],
+        set: parsed.data,
+      });
+  });
   refresh();
   return { error: null };
 }
