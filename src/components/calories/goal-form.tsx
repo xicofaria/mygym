@@ -5,7 +5,9 @@ import type { CalorieGoal } from "@/lib/nutrition";
 import { fmtDate, fmtKcal } from "@/lib/format";
 
 export function GoalForm({
+  date,
   today,
+  dayGoal,
   currentGoal,
   openGoal,
   pending,
@@ -13,7 +15,10 @@ export function GoalForm({
   goalFieldRef,
   onSave,
 }: {
+  /** Day on screen, which may be earlier than the day the goal starts. */
+  date: string;
   today: string;
+  dayGoal: CalorieGoal | null;
   currentGoal: CalorieGoal | null;
   openGoal: boolean;
   pending: boolean;
@@ -45,6 +50,15 @@ export function GoalForm({
           mantêm as metas históricas.{" "}
           {currentGoal ? `Meta atual: ${fmtKcal(currentGoal.kcal)}.` : ""}
         </p>
+        {date !== today && (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            Estás a ver {fmtDate(date)}, que{" "}
+            {dayGoal
+              ? `mantém a meta de ${fmtKcal(dayGoal.kcal)}`
+              : "continua sem meta"}
+            . Guardar só muda a meta de hoje em diante.
+          </p>
+        )}
         <label className="label">
           Meta (kcal)
           <input

@@ -16,6 +16,7 @@ export function DaySummary({
   totals,
   incomplete,
   goal,
+  laterGoalFrom,
   entryCount,
   complete,
   pending,
@@ -28,6 +29,8 @@ export function DaySummary({
   totals: Totals;
   incomplete: string[];
   goal: CalorieGoal | null;
+  /** Start of the first goal set after this day, when none was in force yet. */
+  laterGoalFrom: string | null;
   entryCount: number;
   complete: boolean;
   pending: boolean;
@@ -67,6 +70,10 @@ export function DaySummary({
             · intervalo ±{fmtUnit(goal.tolerance, "%")}
           </p>
         </>
+      ) : laterGoalFrom ? (
+        <p className="text-sm text-zinc-500">
+          Sem meta neste dia: a tua meta começou a {fmtDate(laterGoalFrom)}.
+        </p>
       ) : (
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-zinc-500">

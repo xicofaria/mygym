@@ -206,6 +206,7 @@ export function CaloriesTracker({
             totals={totals}
             incomplete={incomplete}
             goal={goal}
+            laterGoalFrom={goal ? null : (data.goals[0]?.effectiveFrom ?? null)}
             entryCount={entries.length}
             complete={complete}
             pending={pending}
@@ -283,7 +284,9 @@ export function CaloriesTracker({
             }}
           />
           <GoalForm
+            date={date}
             today={today}
+            dayGoal={goal}
             currentGoal={currentGoal}
             openGoal={openGoal}
             pending={pending}
