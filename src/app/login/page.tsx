@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { LoginForm } from "./login-form";
 
+export const metadata = { title: "Iniciar sessão" };
+
 export default async function LoginPage({
   searchParams,
 }: {

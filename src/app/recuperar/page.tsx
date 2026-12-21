@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { isEmailConfigured } from "@/lib/email";
 import { RecoverForm } from "./recover-form";
 
+export const metadata = { title: "Recuperar acesso" };
+
 export default async function RecoverPage({
   searchParams,
 }: {

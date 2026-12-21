@@ -18,6 +18,10 @@
     --chart-tick: #d4d4d8;
     --background: #09090b;
     --foreground: #fafafa;
+    /* zinc-500 is this app's secondary text and only reaches ~3.7:1 on dark
+       cards. Raised here so a text-zinc-500 without a dark: variant stays
+       readable. */
+    --color-zinc-500: var(--color-zinc-400);
   }
 }
 
@@ -84,7 +88,7 @@ body {
   }
 
   .input {
-    @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-zinc-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500;
+    @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-zinc-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-[#71717a];
   }
 
   .label {

@@ -53,3 +53,19 @@ test("o login valida por campo em pt-PT e permite ver a palavra-passe", async ({
   await page.getByRole("button", { name: "Iniciar sessão" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Email ou palavra-passe inválidos." })).toBeVisible();
 });
+
+test("a navegação indica a página atual e os rótulos cabem a 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await register(page);
+  await expect(page).toHaveTitle("Início — Gym Tracker");
+  const nav = page.getByRole("navigation", { name: "Navegação principal" });
+  await nav.getByRole("link", { name: "Treinos", exact: true }).click();
+  await expect(page).toHaveTitle("Treinos — Gym Tracker");
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("Treinos");
+  expect(await nav.getByRole("link").evaluateAll((links) =>
+    links.every((link) => link.scrollWidth <= link.clientWidth && link.clientHeight >= 44),
+  )).toBe(true);
+  await page.getByRole("link", { name: "A tua conta", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar sessão", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});

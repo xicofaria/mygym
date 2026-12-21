@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 export const metadata: Metadata = {
-  title: "Sem ligação | Gym Tracker",
+  title: "Sem ligação",
 };
 
 export default async function OfflinePage() {

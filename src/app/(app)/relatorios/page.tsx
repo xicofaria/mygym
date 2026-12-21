@@ -10,7 +10,7 @@ import { fmtDate } from "@/lib/format";
 import { BODY_FIELDS, deltaTone } from "@/lib/body-progress";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 
-export const metadata = { title: "Relatório semanal — Gym Tracker" };
+export const metadata = { title: "Relatório semanal" };
 
 const WEIGHT_GOAL =
   BODY_FIELDS.find((field) => field.key === "weightKg")?.goal ?? "neutral";

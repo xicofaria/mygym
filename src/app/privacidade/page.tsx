@@ -1,4 +1,4 @@
-export const metadata = { title: "Privacidade — Gym Tracker" };
+export const metadata = { title: "Privacidade" };
 
 export default function PrivacyPage() {
   return (

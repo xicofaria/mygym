@@ -7,6 +7,8 @@ import { monthKeyOf } from "@/lib/month-calendar";
 import { lisbonMonthKey } from "@/lib/format";
 import { dateFromKey } from "@/lib/workout-calendar";
 
+export const metadata = { title: "Rotina semanal" };
+
 const monthFormatter = new Intl.DateTimeFormat("pt-PT", {
   month: "long",
   year: "numeric",

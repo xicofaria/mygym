@@ -6,6 +6,8 @@ import { PageHeader, StatCard } from "@/components/ui";
 import { ProgressChart } from "@/components/progress-chart";
 import { fmtDate } from "@/lib/format";
 
+export const metadata = { title: "Evolução do exercício" };
+
 export default async function ExerciseDetailPage({
   params,
 }: {

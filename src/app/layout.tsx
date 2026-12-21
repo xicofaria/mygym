@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Gym Tracker",
+  title: { default: "Gym Tracker", template: "%s — Gym Tracker" },
   description:
     "Regista treinos, pesos, repetições e medidas corporais ao longo do tempo.",
   appleWebApp: {

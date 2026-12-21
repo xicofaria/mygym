@@ -9,6 +9,8 @@ import { WorkoutCalendar } from "@/components/workout-calendar";
 import { GettingStarted } from "@/components/getting-started";
 import { ResumeWorkout } from "@/components/resume-workout";
 
+export const metadata = { title: "Início" };
+
 export default async function DashboardPage() {
   const me = await requireUser();
   const data = await getDashboard(me.id);

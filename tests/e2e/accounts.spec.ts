@@ -15,6 +15,7 @@ async function login(page: Page, credentials: { email: string; password: string 
 }
 
 async function logout(page: Page) {
+  await page.goto("/conta");
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
 }

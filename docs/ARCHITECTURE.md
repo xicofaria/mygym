@@ -11,6 +11,8 @@ Public login, registration and recovery validate input without requiring a sessi
 
 **Routing.** `src/app/(app)/` is the protected area — its `layout.tsx` calls
 `requireUser()` and renders the app shell (header, account link, `BottomNav`).
+Signing out lives in `/conta`. Each page exports its own `metadata.title`; the root
+layout's template adds the app name.
 `/` and `/login` are public. `src/app/page.tsx` redirects based on session.
 
 **Reads vs. writes.** Reads live in per-area `src/lib/*-queries.ts` modules

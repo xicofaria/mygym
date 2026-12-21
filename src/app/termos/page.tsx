@@ -1,4 +1,4 @@
-export const metadata = { title: "Termos — Gym Tracker" };
+export const metadata = { title: "Termos" };
 
 export default function TermsPage() {
   return (

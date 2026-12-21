@@ -35,6 +35,7 @@ test("onboarding guarda peso, abre a meta e não reaparece no próximo login", a
   await page.getByRole("textbox", { name: "Meta (kcal)", exact: true }).fill("2000");
   await page.getByRole("button", { name: "Guardar meta", exact: true }).click();
   await expect(page.getByText(/2000 kcal até à meta/)).toBeVisible();
+  await page.goto("/conta");
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel("Email").fill(email);
@@ -54,6 +55,7 @@ test("adiar onboarding é privado e não exige peso; meta vazia tem acesso diret
   await page.goto("/calories");
   await page.getByRole("button", { name: "Definir a minha meta", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toBeFocused();
+  await page.goto("/conta");
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await register(page);
@@ -236,6 +238,7 @@ test("retoma encontra o contexto e distingue continuar de começar hoje sem perd
   await page.goto("/dashboard");
   await expect(resume).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Continuar treino de/ })).toHaveCount(1);
+  await page.goto("/conta");
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await register(page);

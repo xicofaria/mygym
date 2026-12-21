@@ -7,6 +7,8 @@ import { TemplateForm } from "@/components/template-form";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteTemplate } from "./actions";
 
+export const metadata = { title: "Modelos de treino" };
+
 export default async function TemplatesPage() {
   const user = await requireUser();
   const [templates, catalog] = await Promise.all([

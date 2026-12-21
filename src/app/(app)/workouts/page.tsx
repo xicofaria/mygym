@@ -26,6 +26,8 @@ import {
   readMonthKey,
 } from "@/lib/month-calendar";
 
+export const metadata = { title: "Treinos" };
+
 export default async function WorkoutsPage({
   searchParams,
 }: {

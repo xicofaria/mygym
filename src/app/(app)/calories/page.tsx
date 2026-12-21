@@ -4,6 +4,9 @@ import { lisbonDateKey } from "@/lib/format";
 import { isDateKey } from "@/lib/workout-calendar";
 import { periodDates } from "@/lib/nutrition";
 import { CaloriesTracker } from "@/components/calories-tracker";
+
+export const metadata = { title: "Calorias" };
+
 export default async function CaloriesPage({
   searchParams,
 }: {

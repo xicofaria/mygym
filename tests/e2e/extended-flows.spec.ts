@@ -196,6 +196,7 @@ test("treinos ficam isolados e só o proprietário os pode editar ou eliminar", 
 
   // Authenticating as the second user also prevents a direct edit URL from
   // revealing or modifying the first user's workout.
+  await page.goto("/conta");
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await login(page, PARTNER);

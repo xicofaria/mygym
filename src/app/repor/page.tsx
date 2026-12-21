@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { ResetForm } from "./reset-form";
 
+export const metadata = { title: "Nova palavra-passe" };
+
 export default async function ResetPage({
   searchParams,
 }: {
