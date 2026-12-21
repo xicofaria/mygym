@@ -818,9 +818,9 @@ test("upgrades the previous release with and without a ledger, preserving decima
           2.8,
         );
         assert.equal(
-          (await client.execute("SELECT aliases FROM exercises WHERE id = 7"))
-            .rows[0].aliases,
-          "Prensa de pernas, Prensa",
+          (await client.execute("SELECT name FROM exercises WHERE id = 7"))
+            .rows[0].name,
+          "Prensa de pernas",
         );
         assert.equal(
           (await client.execute("SELECT count(*) AS n FROM exercise_favorites"))

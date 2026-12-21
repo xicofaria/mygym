@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c196bfdd-3e80-442f-9eeb-df1cbe1b1a54",
+  "id": "33da6f45-65a7-44f1-b2d9-307bd965f4ee",
   "prevId": "7ad8ef68-deb1-49d7-a815-ea73fc666df1",
   "tables": {
     "ai_usage": {
@@ -448,13 +448,6 @@
         },
         "muscle_group": {
           "name": "muscle_group",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "secondary_muscle_group": {
-          "name": "secondary_muscle_group",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

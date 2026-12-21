@@ -86,10 +86,10 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("gym-tracker:workout-draft:user-")))).toEqual([]);
-  await expect(page.getByRole("link", { name: "Barbell Row — ver evolução" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Remada com barra — ver evolução" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  const progressLink = page.getByRole("link", { name: "Barbell Row — ver evolução", exact: true });
+  const progressLink = page.getByRole("link", { name: "Remada com barra — ver evolução", exact: true });
   await expect(progressLink).toBeVisible();
   await expect(progressLink).toHaveCSS("text-decoration-line", "none");
   await expect(progressLink.locator("svg")).toHaveAttribute("aria-hidden", "true");
@@ -111,7 +111,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   expect(await progressLink.evaluate(link => parseFloat(getComputedStyle(link).outlineWidth))).toBeGreaterThanOrEqual(2);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/exercises\/\d+$/);
-  await expect(page.getByRole("heading", { name: "Barbell Row", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Remada com barra", exact: true })).toBeVisible();
 });
 
 test("catálogo separa a última sessão do máximo e novo bloco não escolhe exercício", async ({ page }) => {
@@ -127,7 +127,7 @@ test("catálogo separa a última sessão do máximo e novo bloco não escolhe ex
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.goto("/exercises");
-  const exercise = page.getByRole("article", { name: "Barbell Row", exact: true });
+  const exercise = page.getByRole("article", { name: "Remada com barra", exact: true });
   await expect(exercise).toContainText("Última sessão: 12/01 · 30kg × 8");
   await expect(exercise).toContainText("Carga máxima registada: 40 kg");
 });
@@ -174,7 +174,7 @@ test("eliminação aguarda o servidor, apresenta falha e permite repetir", async
   await page.unrouteAll({ behavior: "wait" });
   page.once("dialog", dialog => dialog.accept());
   await remove.click();
-  await expect(page.getByRole("link", { name: "Barbell Row — ver evolução" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Remada com barra — ver evolução" })).toHaveCount(0);
 });
 
 test("retoma encontra o contexto e distingue continuar de começar hoje sem perder o anterior", async ({ page }) => {

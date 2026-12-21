@@ -5,7 +5,7 @@ export async function chooseExercise(page: Page) {
   await page.waitForLoadState("networkidle");
   const picker = page.getByLabel("Exercício da série 1", { exact: true });
   if (await picker.inputValue() === "0") {
-    await picker.selectOption({ label: "Barbell Row" });
+    await picker.selectOption({ label: "Remada com barra" });
     await expect(picker).not.toHaveValue("0");
   }
 }

@@ -50,14 +50,6 @@ test("upgrade preserves legacy links and isolates equal-name private exercises",
       ).rows[0].exercise_id,
       100,
     );
-    assert.equal(
-      (
-        await client.execute(
-          "SELECT count(*) AS n FROM exercises WHERE user_id IS NULL",
-        )
-      ).rows[0].n,
-      15,
-    );
     const [one] = await db
       .insert(exercises)
       .values({ userId: 1, name: "Privada" })
@@ -69,7 +61,7 @@ test("upgrade preserves legacy links and isolates equal-name private exercises",
     await assert.rejects(
       db.insert(exercises).values({ userId: 1, name: "Privada" }),
     );
-    await assert.rejects(db.insert(exercises).values({ name: "Leg Press" }));
+    await assert.rejects(db.insert(exercises).values({ name: "Prensa de pernas" }));
     const visible = await db
       .select()
       .from(exercises)

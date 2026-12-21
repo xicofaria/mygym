@@ -20,14 +20,14 @@ test("catalogue aliases, editable metadata and favorites persist, isolated per a
   await login(page);
   await page.goto("/exercises");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Pesquisar exercícios").fill("prensa maquina");
-  const leg = page.getByRole("article", { name: "Leg Press", exact: true });
+  await page.getByLabel("Pesquisar exercícios").fill("leg press maquina");
+  const leg = page.getByRole("article", { name: "Prensa de pernas", exact: true });
   await expect(leg).toBeVisible();
   await leg
-    .getByRole("button", { name: "Adicionar Leg Press aos favoritos" })
+    .getByRole("button", { name: "Adicionar Prensa de pernas aos favoritos" })
     .click();
   await expect(
-    leg.getByRole("button", { name: "Remover Leg Press dos favoritos" }),
+    leg.getByRole("button", { name: "Remover Prensa de pernas dos favoritos" }),
   ).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Favoritos", exact: true }).click();
@@ -40,12 +40,12 @@ test("catalogue aliases, editable metadata and favorites persist, isolated per a
   await partner.waitForLoadState("networkidle");
   await partner.getByRole("button", { name: "Favoritos", exact: true }).click();
   await expect(
-    partner.getByRole("article", { name: "Leg Press", exact: true }),
+    partner.getByRole("article", { name: "Prensa de pernas", exact: true }),
   ).toHaveCount(0);
   await partnerContext.close();
 
   await expect(
-    leg.getByRole("button", { name: "Editar Leg Press" }),
+    leg.getByRole("button", { name: "Editar Prensa de pernas" }),
   ).toHaveCount(0);
   await page.goto("/workouts/new");
   await page.waitForLoadState("networkidle");
@@ -53,16 +53,16 @@ test("catalogue aliases, editable metadata and favorites persist, isolated per a
     page
       .getByLabel("Exercício da série 1", { exact: true })
       .locator('optgroup[label="Favoritos"] option'),
-  ).toHaveText(["Leg Press"]);
+  ).toHaveText(["Prensa de pernas"]);
 
   // Restore this account's preference; the common catalogue is read-only.
   await page.goto("/exercises");
   await page.waitForLoadState("networkidle");
   await leg
-    .getByRole("button", { name: "Remover Leg Press dos favoritos" })
+    .getByRole("button", { name: "Remover Prensa de pernas dos favoritos" })
     .click();
   await expect(
-    leg.getByRole("button", { name: "Adicionar Leg Press aos favoritos" }),
+    leg.getByRole("button", { name: "Adicionar Prensa de pernas aos favoritos" }),
   ).toBeVisible();
 });
 
