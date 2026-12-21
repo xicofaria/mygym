@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { fmtDate, fmtSet } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { countsForProgress } from "@/lib/set-metrics";
+import { effortText } from "@/lib/weekly-report-text";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
 import { deleteWorkout } from "@/app/(app)/workouts/actions";
 import { DeleteButton } from "./delete-button";
@@ -93,7 +94,7 @@ function SetLine({
     <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
       {label && <span className="italic">{label}:</span>}
       {sets.map((s, i) => (
-        <span key={i}>{fmtSet(s)}</span>
+        <span key={i}>{effortText(s)}</span>
       ))}
     </div>
   );

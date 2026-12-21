@@ -1,10 +1,16 @@
+import { z } from "zod";
 import {
   weeklyWeightChange,
   type WeeklyWeightChange,
   type WeighIn,
 } from "./body-progress";
 import { round } from "./format";
-import { goalForDate, withinGoal, type CalorieGoal } from "./nutrition";
+import {
+  goalForDate,
+  nutrientsSchema,
+  withinGoal,
+  type CalorieGoal,
+} from "./nutrition";
 import {
   countsForProgress,
   findRecord,
@@ -97,11 +103,47 @@ export function summarizeTrainingWeek(
 
 type WeeklyGoal = CalorieGoal & { proteinG: number | null };
 
+/** One consumption entry. */
+export type EntryIntake = {
+  dateKey: string;
+  /** Null when the stored snapshot cannot be read. */
+  kcal: number | null;
+  /** Null when the label lacks it. */
+  proteinG: number | null;
+};
+
+const snapshotSchema = z.object({
+  nutrients: nutrientsSchema.pick({ kcal: true, protein: true }),
+});
+
+function readSnapshot(snapshot: string) {
+  try {
+    return snapshotSchema.safeParse(JSON.parse(snapshot)).data?.nutrients;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Never throws: one damaged snapshot must not take the whole report down. */
+export function entryIntake(entry: {
+  date: string;
+  quantity: number;
+  snapshot: string;
+}): EntryIntake {
+  const nutrients = readSnapshot(entry.snapshot);
+  const scale = (per100: number | null | undefined) =>
+    per100 == null ? null : (per100 * entry.quantity) / 100;
+  return {
+    dateKey: entry.date,
+    kcal: scale(nutrients?.kcal),
+    proteinG: scale(nutrients?.protein),
+  };
+}
+
 export type WeeklyReportInput = Window & {
   sets: TrainingSetRow[];
   weighIns: WeighIn[];
-  /** One row per consumption entry; protein is null when the label lacks it. */
-  intake: { dateKey: string; kcal: number; proteinG: number | null }[];
+  intake: EntryIntake[];
   /** Civil days explicitly completed by the user. */
   completedDays: string[];
   goals: WeeklyGoal[];
@@ -112,7 +154,7 @@ export type WeeklyReport = Window & {
   nutrition: {
     /** Days with real intake, completed or not. */
     loggedDays: number;
-    /** Of those, the ones marked complete: the base of every average. */
+    /** Of those, the ones marked complete and readable: the base of every average. */
     completedDays: number;
     kcalAvg: number | null;
     proteinAvg: number | null;
@@ -127,24 +169,38 @@ export type WeeklyReport = Window & {
   weighInDays: number;
 };
 
-type DayIntake = { dateKey: string; kcal: number; proteinG: number | null };
+type DayIntake = {
+  dateKey: string;
+  kcal: number;
+  proteinG: number | null;
+  /** Some entry could not be read, so the totals fall short. */
+  unreadable: boolean;
+};
 
 /** One row per civil day with real intake; only 0 kcal products do not count. */
 function intakePerDay(entries: WeeklyReportInput["intake"]): DayIntake[] {
   const days = new Map<string, DayIntake>();
   for (const { dateKey: day, kcal, proteinG } of entries) {
-    const total = days.get(day) ?? { dateKey: day, kcal: 0, proteinG: 0 };
+    const total = days.get(day) ?? {
+      dateKey: day,
+      kcal: 0,
+      proteinG: 0,
+      unreadable: false,
+    };
+    // Labels of water or coffee often omit protein; without energy there is none.
+    const protein = proteinG ?? (kcal === 0 ? 0 : null);
     days.set(day, {
       dateKey: day,
-      kcal: total.kcal + kcal,
-      // One unknown makes the day unknown: missing protein is never zero.
+      kcal: total.kcal + (kcal ?? 0),
+      // One unknown makes the day unknown: missing protein is not zero.
       proteinG:
-        total.proteinG == null || proteinG == null
+        total.proteinG == null || protein == null
           ? null
-          : total.proteinG + proteinG,
+          : total.proteinG + protein,
+      unreadable: total.unreadable || kcal == null,
     });
   }
-  return [...days.values()].filter((day) => day.kcal > 0);
+  return [...days.values()].filter((day) => day.kcal > 0 || day.unreadable);
 }
 
 const averageOf = (values: readonly number[]) =>
@@ -158,7 +214,9 @@ export function calculateWeeklyReport(input: WeeklyReportInput): WeeklyReport {
   );
   // A day still being filled in would pull every average down.
   const markedComplete = new Set(input.completedDays);
-  const completed = logged.filter((day) => markedComplete.has(day.dateKey));
+  const completed = logged.filter(
+    (day) => markedComplete.has(day.dateKey) && !day.unreadable,
+  );
   const protein = completed.flatMap((day) => day.proteinG ?? []);
   const goal = goalForDate(
     input.goals,

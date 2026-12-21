@@ -56,7 +56,7 @@ export const fmtProtein = (grams: number) => fmtUnit(grams, "g", 0);
 
 export function weightChangeText(weight: WeeklyWeightChange): string {
   if (weight.status === "insufficient") {
-    return `Com pesagens em pelo menos ${MIN_WEIGH_IN_DAYS} dias desta semana e da anterior, a tendência aparece aqui.`;
+    return `A tendência aparece aqui com pesagens em pelo menos ${MIN_WEIGH_IN_DAYS} dias da semana do relatório e outros ${MIN_WEIGH_IN_DAYS} da anterior.`;
   }
   const average = `média de ${fmtKg(weight.averageKg)}`;
   if (weight.changeKg === 0) return `${average}, igual à da semana anterior`;

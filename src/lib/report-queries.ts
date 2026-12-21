@@ -11,9 +11,9 @@ import {
   workouts,
 } from "@/db/schema";
 import { lisbonDateKey } from "./format";
-import { productSchema } from "./nutrition";
 import {
   calculateWeeklyReport,
+  entryIntake,
   type TrainingSetRow,
   type WeeklyReport,
 } from "./weekly-report";
@@ -145,16 +145,7 @@ export async function getWeeklyReport(
     weighIns: weights.flatMap(({ date, kg }) =>
       kg == null ? [] : { dateKey: dateKey(date), kg },
     ),
-    intake: entries.map(({ date, quantity, snapshot }) => {
-      const { kcal, protein } = productSchema.parse(
-        JSON.parse(snapshot),
-      ).nutrients;
-      return {
-        dateKey: date,
-        kcal: (kcal * quantity) / 100,
-        proteinG: protein == null ? null : (protein * quantity) / 100,
-      };
-    }),
+    intake: entries.map(entryIntake),
     completedDays: days.map((day) => day.date),
     goals,
   });

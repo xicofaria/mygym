@@ -51,7 +51,9 @@ export async function GET(request: Request) {
       });
       if (delivered) sent += 1;
     } catch {
-      // Um destinatário com falha nunca impede os restantes.
+      // Um destinatário com falha nunca impede os restantes. Só o id: o erro
+      // pode conter o email ou os dados da conta.
+      console.error(`Weekly report failed for account ${recipient.id}`);
     }
   }
   return Response.json(

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calculateWeeklyReport,
+  entryIntake,
   isEmptyWeek,
   type TrainingSetRow,
   type WeeklyReportInput,
@@ -107,6 +108,8 @@ test("averages use completed days only and say how many", () => {
       { dateKey: "2026-08-31", kcal: 1500, proteinG: 100 },
       { dateKey: "2026-08-31", kcal: 700, proteinG: 40 },
       { dateKey: "2026-09-01", kcal: 2600, proteinG: 90 },
+      // Coffee without a protein value hides nothing.
+      { dateKey: "2026-09-01", kcal: 0, proteinG: null },
       // Completed, but one food has no protein value.
       { dateKey: "2026-09-02", kcal: 1800, proteinG: 120 },
       { dateKey: "2026-09-02", kcal: 300, proteinG: null },
@@ -133,6 +136,28 @@ test("averages use completed days only and say how many", () => {
     goalKcal: 2600,
     goalProteinG: 150,
   });
+});
+
+test("a damaged food snapshot leaves only its own day out of the averages", () => {
+  const entry = (date: string, snapshot: string) =>
+    entryIntake({ date, quantity: 200, snapshot });
+  const rice = JSON.stringify({ nutrients: { kcal: 350, protein: 8 } });
+  const { nutrition } = calculateWeeklyReport({
+    ...base,
+    intake: [
+      // Only the figures in use matter: the rest of this snapshot is missing.
+      entry("2026-08-31", rice),
+      entry("2026-09-01", rice),
+      entry("2026-09-01", "{not json"),
+      entry("2026-09-02", JSON.stringify({ nutrients: { kcal: "350" } })),
+    ],
+    completedDays: ["2026-08-31", "2026-09-01", "2026-09-02"],
+  });
+  const { loggedDays, completedDays, kcalAvg, proteinAvg } = nutrition;
+  assert.deepEqual(
+    { loggedDays, completedDays, kcalAvg, proteinAvg },
+    { loggedDays: 3, completedDays: 1, kcalAvg: 700, proteinAvg: 16 },
+  );
 });
 
 test("a goal is reported even when no day was completed", () => {
