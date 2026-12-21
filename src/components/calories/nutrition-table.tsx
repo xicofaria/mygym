@@ -5,6 +5,7 @@ import {
   type FoodProduct,
   type NutritionReference,
 } from "@/lib/nutrition";
+import { fmtNumber, fmtUnit } from "@/lib/format";
 import { NutritionReferenceEditor } from "../nutrition-reference";
 
 type ProductDetails = FoodProduct["details"];
@@ -37,7 +38,7 @@ export function NutritionTable({
       <h3 className="font-semibold">Tabela nutricional</h3>
       {details.packageQuantity !== null ? (
         <p aria-label="Peso da embalagem identificado" className="text-sm">
-          Embalagem: {details.packageQuantity} {unit}
+          Embalagem: {fmtUnit(details.packageQuantity, unit)}
           {details.packageEstimated
             ? " — estimativa, confirmar"
             : " — identificado"}
@@ -63,7 +64,7 @@ export function NutritionTable({
           role="status"
           className="text-sm text-amber-700 dark:text-amber-300"
         >
-          Base assumida: {reference.quantity} {unit}. Confirma antes de guardar.
+          Base assumida: {fmtUnit(reference.quantity, unit, 4)}. Confirma antes de guardar.
         </p>
       )}
       <div className="grid grid-cols-2 gap-3">
@@ -72,7 +73,7 @@ export function NutritionTable({
             {nutrientLabels[key]}
             {key !== "kcal" && " (g)"}
             <input
-              aria-label={`${nutrientLabels[key]} por ${reference.quantity}`}
+              aria-label={`${nutrientLabels[key]} por ${fmtNumber(reference.quantity, 4)}`}
               name={key}
               aria-invalid={Boolean(fieldErrors[key])}
               aria-describedby={
@@ -113,7 +114,7 @@ export function NutritionTable({
             checked={confirmed}
             onChange={(e) => onConfirm(e.target.checked)}
           />
-          Confirmei o produto, a base de {reference.quantity} {unit} e os
+          Confirmei o produto, a base de {fmtUnit(reference.quantity, unit, 4)} e os
           valores {source === "estimate-ai" ? "estimados" : "sugeridos"}.
         </label>
       )}

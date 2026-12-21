@@ -9,7 +9,12 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { fmtShortDate } from "@/lib/format";
+import {
+  ENTERED_DIGITS,
+  fmtNumber,
+  fmtShortDate,
+  fmtUnit,
+} from "@/lib/format";
 
 type ChartLine = { key: string; name: string; color?: string };
 
@@ -20,14 +25,16 @@ export function ProgressChart({
   xKey = "date",
   lines,
   height = 220,
-  unit = "",
+  unit,
+  digits = ENTERED_DIGITS,
   minimal = false,
 }: {
   data: Record<string, unknown>[];
   xKey?: string;
   lines: ChartLine[];
   height?: number;
-  unit?: string;
+  unit: string;
+  digits?: number;
   minimal?: boolean;
 }) {
   return (
@@ -66,6 +73,7 @@ export function ProgressChart({
             tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
             tickLine={false}
             axisLine={false}
+            tickFormatter={(v: number) => fmtNumber(v)}
             domain={["dataMin - 2", "dataMax + 2"]}
           />
           <Tooltip
@@ -77,7 +85,10 @@ export function ProgressChart({
               fontSize: 12,
             }}
             labelFormatter={(v) => fmtShortDate(String(v))}
-            formatter={(value, name) => [`${value}${unit}`, name]}
+            formatter={(value, name) => [
+              fmtUnit(Number(value), unit, digits),
+              name,
+            ]}
           />
           {lines.map((l, i) => (
             <Line

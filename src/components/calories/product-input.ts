@@ -1,4 +1,5 @@
 import type { ZodError } from "zod";
+import { fmtUnit } from "@/lib/format";
 import { parseWeight } from "@/lib/decimal";
 import {
   emptyNutrients,
@@ -41,7 +42,7 @@ export function productFieldErrors(
     if (nutrientKeys.includes(key as NutrientKey)) {
       const max = reference.quantity * (key === "kcal" ? 10 : 1);
       errors[key] =
-        `${nutrientLabels[key as NutrientKey]}: indica um valor entre 0 e ${max} ${key === "kcal" ? "kcal" : "g"} por ${reference.quantity} ${unit}. Usa ponto ou vírgula.${key !== "kcal" ? " Se desconhecido, deixa vazio." : ""}`;
+        `${nutrientLabels[key as NutrientKey]}: indica um valor entre 0 e ${fmtUnit(max, key === "kcal" ? "kcal" : "g")} por ${fmtUnit(reference.quantity, unit, 4)}. Usa ponto ou vírgula.${key !== "kcal" ? " Se desconhecido, deixa vazio." : ""}`;
     } else if (key === "name")
       errors.name = "Indica o nome do alimento (1 a 120 caracteres).";
     else if (key === "brand")

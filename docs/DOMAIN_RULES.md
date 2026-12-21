@@ -28,6 +28,7 @@ estão em [AGENTS.md](../AGENTS.md).
 
 - Weights are decimal kg (`real` in SQLite). Accept both `2.8` and `2,8` using
   `parseWeight` in `src/lib/decimal.ts`; do not round or restrict to 0.5 steps.
+  Show them with `fmtKg` (up to 3 decimals); only aggregates such as volume drop decimals.
 - Keep decimal input as text with `inputMode="decimal"` so comma entry works
   consistently. Empty weight is invalid; explicitly entered 0 is valid.
 - Validate every row; never filter away incomplete/invalid sets during save.

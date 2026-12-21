@@ -6,7 +6,7 @@ import {
   nutritionTotal,
   type CalorieGoal,
 } from "@/lib/nutrition";
-import { fmt } from "./format";
+import { fmtDate, fmtKcal, fmtNumber, fmtUnit } from "@/lib/format";
 
 type Totals = ReturnType<typeof nutritionTotal>["totals"];
 
@@ -41,15 +41,15 @@ export function DaySummary({
       className="border-b border-black/10 pb-5 dark:border-white/10"
     >
       <p className="text-sm text-zinc-500">
-        {date === today ? "Hoje" : date} ·{" "}
+        {date === today ? "Hoje" : fmtDate(date)} ·{" "}
         {dayResult(totals.kcal, goal, complete, entryCount > 0)}
       </p>
       <p className="my-2">
         <span className="text-5xl font-semibold tracking-tight tabular-nums">
-          {fmt(totals.kcal)}
+          {fmtNumber(totals.kcal, 0)}
         </span>{" "}
         <span className="text-zinc-500">
-          kcal {goal ? "/ " + fmt(goal.kcal) : ""}
+          kcal{goal ? ` / ${fmtNumber(goal.kcal, 0)}` : ""}
         </span>
       </p>
       {goal ? (
@@ -62,9 +62,9 @@ export function DaySummary({
           />
           <p className="mt-2 text-xs text-zinc-500">
             {totals.kcal <= goal.kcal
-              ? `${fmt(goal.kcal - totals.kcal)} kcal até à meta`
-              : `${fmt(totals.kcal - goal.kcal)} kcal acima da meta`}{" "}
-            · intervalo ±{goal.tolerance}%
+              ? `${fmtKcal(goal.kcal - totals.kcal)} até à meta`
+              : `${fmtKcal(totals.kcal - goal.kcal)} acima da meta`}{" "}
+            · intervalo ±{fmtUnit(goal.tolerance, "%")}
           </p>
         </>
       ) : (
@@ -90,7 +90,8 @@ export function DaySummary({
           <div key={key}>
             <p className="text-xs text-zinc-500">{nutrientLabels[key]}</p>
             <p className="font-semibold">
-              {fmt(totals[key])} g{incomplete.includes(key) ? "*" : ""}
+              {fmtUnit(totals[key], "g")}
+              {incomplete.includes(key) ? "*" : ""}
             </p>
           </div>
         ))}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtSet } from "@/lib/format";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
 import { deleteWorkout } from "@/app/(app)/workouts/actions";
 import { DeleteButton } from "./delete-button";
@@ -56,13 +56,9 @@ export function WorkoutCard({
                 <path d="m9 5 7 7-7 7" />
               </svg>
             </Link>
-            <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
+            <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
               {g.sets.map((s, i) => (
-                <span key={i}>
-                  {s.reps}
-                  <span className="text-zinc-400 dark:text-zinc-500">×</span>
-                  {s.weight}kg
-                </span>
+                <span key={i}>{fmtSet(s)}</span>
               ))}
             </div>
           </li>

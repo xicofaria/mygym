@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useRouter, unstable_rethrow } from "next/navigation";
 import { createWorkout, updateWorkout } from "@/app/(app)/workouts/actions";
-import { toDateInputValue } from "@/lib/format";
+import { fmtDate, toDateInputValue } from "@/lib/format";
 import {
   DRAFT_NOT_KEPT_ON_LEAVE,
   DRAFT_RESTORED,
@@ -221,7 +221,7 @@ export function WorkoutForm({
   return (
     <form onSubmit={submit} aria-busy={pending} className="flex flex-col gap-4">
       {needsResumeChoice && <section aria-label="Retomar rascunho" className="card flex flex-col gap-3">
-        <h2 className="font-semibold">Tens um treino de {date.split("-").reverse().join("/")} por guardar</h2>
+        <h2 className="font-semibold">Tens um treino de {fmtDate(date)} por guardar</h2>
         <p className="text-sm">Continuar mantém a data original. Começar hoje conserva este rascunho para retomares no Início.</p>
         <button type="button" className="btn-primary" onClick={() => dispatch({ type: "resume" })}>Continuar este treino</button>
         <button type="button" className="btn-ghost" onClick={() => router.push(`/workouts/new?session=${crypto.randomUUID()}`)}>Começar um treino hoje</button>
