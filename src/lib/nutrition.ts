@@ -327,6 +327,8 @@ export function scaleNutrition(
     ]),
   ) as Nutrients;
 }
+/** Water or coffee: without energy, an unstated macro can only be zero. */
+const energyKeys: readonly string[] = ["protein", "carbs", "fat"];
 export function nutritionTotal(entries: FoodEntry[]) {
   const totals = {
     ...emptyNutrients,
@@ -342,8 +344,9 @@ export function nutritionTotal(entries: FoodEntry[]) {
   for (const entry of entries) {
     const scaled = scaleNutrition(entry.snapshot.nutrients, entry.quantity);
     for (const key of nutrientKeys) {
-      if (scaled[key] === null) incomplete.add(key);
-      else totals[key] += scaled[key];
+      if (scaled[key] === null) {
+        if (scaled.kcal !== 0 || !energyKeys.includes(key)) incomplete.add(key);
+      } else totals[key] += scaled[key];
     }
   }
   return { totals, incomplete: [...incomplete] };

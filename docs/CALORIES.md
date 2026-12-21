@@ -21,7 +21,8 @@ A nova tab **Calorias** tem três áreas:
 
 Nutrientes: kcal, proteína, hidratos de carbono, lípidos, saturados, açúcares,
 fibra e sal. Campos desconhecidos mantêm-se desconhecidos; totais parciais são
-identificados. Não confundir zero com ausência de informação.
+identificados. Não confundir zero com ausência de informação. Num alimento com 0 kcal
+(água, café), proteína, hidratos ou gorduras por indicar contam como 0 g.
 
 ## Metas e cálculos
 

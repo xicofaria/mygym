@@ -137,6 +137,8 @@ estão em [AGENTS.md](../AGENTS.md).
   viewed-user switcher or accept a caller-supplied owner ID.
 - Nutrition is per 100 g OR per 100 ml; the consumed quantity uses that exact
   unit. Never treat one ml as one gram, kJ as kcal, or missing nutrients as zero.
+  Sole exception: with 0 kcal, unstated protein, carbs and fat count as 0 g, here and
+  in the weekly report; with energy, they make that nutrient partial for the day.
 - Product input can declare a standard, serving, package or custom reference
   quantity. Validate raw values and normalize once on the server via
   `productInputSchema`; apply canonical nutrient limits after conversion.
