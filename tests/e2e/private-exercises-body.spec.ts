@@ -1,4 +1,5 @@
 import { chooseExercise } from "./exercise-selection";
+import { registerFreshAccount } from "./fresh-account";
 import { createClient } from "@libsql/client";
 import { expect, test, type Page, type Request } from "@playwright/test";
 
@@ -145,7 +146,7 @@ test("body decimals preserve precision, reject malformed optional fields and kee
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page);
+  await registerFreshAccount(page);
   await page.goto("/body");
   await page.getByRole("button", { name: "+ Adicionar medição" }).click();
   await page.getByText("Outras medidas (opcional)", { exact: true }).click();
