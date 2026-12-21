@@ -172,6 +172,8 @@ O relatório no ecrã continua disponível sem subscrição de email.
   O editor distingue a quantidade em edição da referência aplicada: com nutrientes
   vazios aplica entradas válidas diretamente; caso contrário aguarda decisão.
   Propostas novas de IA/importação sincronizam o editor sem remount por tecla.
+  Os campos do produto, a referência, a origem e a confirmação vivem num único
+  `useReducer` puro (`src/components/calories/product-form-state.ts`, com testes).
   A repetição recebe apenas o ID de um consumo e opções revistas; a action lê
   o snapshot da conta autenticada e cria a cópia em transação, reabrindo o dia.
 

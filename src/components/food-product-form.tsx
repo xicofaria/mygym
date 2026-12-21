@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useReducer, useRef, useState } from "react";
 import { saveFoodProduct } from "@/app/(app)/calories/actions";
 import {
   emptyNutrients,
@@ -8,11 +8,8 @@ import {
   nutrientKeys,
   productSchema,
   productInputSchema,
-  nutrientsAtReference,
-  type NutritionReference,
   type FoodProduct,
 } from "@/lib/nutrition";
-import { parseWeight } from "@/lib/decimal";
 import { useAction } from "@/lib/use-action";
 import { NutritionTable } from "./calories/nutrition-table";
 import {
@@ -21,23 +18,18 @@ import {
 } from "./calories/product-input";
 import { ProductCandidates } from "./calories/product-candidates";
 import { ProductPhotoSection } from "./calories/product-photo-section";
+import {
+  initialProductFormState,
+  nutrientFields,
+  productFormReducer,
+  standardReference,
+} from "./calories/product-form-state";
 import { useUnsavedGuard } from "./calories/use-unsaved-guard";
 import {
   usePhotoAnalysis,
   type AnalyzedProduct,
   type ProductCandidate,
 } from "./calories/use-photo-analysis";
-
-// Normalizing to 100 g/ml leaves float noise (0.104 becomes 0.10400000000000001),
-// so the fields show a decimal the person could have typed themselves.
-const showNutrient = (value: number) => String(Math.round(value * 1e4) / 1e4);
-
-const standardReference = (unit: "g" | "ml"): NutritionReference => ({
-  kind: "standard",
-  quantity: 100,
-  unit,
-  origin: "manual",
-});
 
 export function FoodProductForm({
   initial,
@@ -50,33 +42,25 @@ export function FoodProductForm({
   onSaved: (id: number, product: Pick<FoodProduct, "details">) => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [brand, setBrand] = useState(initial?.brand ?? "");
-  const [unit, setUnit] = useState<"g" | "ml">(initial?.unit ?? "g");
-  const [reference, setReference] = useState<NutritionReference>(
-    initial?.details?.nutritionReference ?? standardReference(initial?.unit ?? "g"),
+  const [product, dispatch] = useReducer(
+    productFormReducer,
+    initial,
+    initialProductFormState,
   );
-  const [nutritionChanged, setNutritionChanged] = useState(false);
-  const [details, setDetails] = useState(
-    initial?.details ?? emptyProductDetails,
-  );
-  const [values, setValues] = useState<Record<string, string>>(
-    Object.fromEntries(
-      nutrientKeys.map((k) => [
-        k,
-        initial?.nutrients?.[k] == null
-          ? ""
-          : showNutrient(
-              nutrientsAtReference(initial.nutrients, reference.quantity)[k]!,
-            ),
-      ]),
-    ),
-  );
-  const [source, setSource] = useState(initial?.source ?? "manual");
+  const {
+    name,
+    brand,
+    unit,
+    reference,
+    details,
+    values,
+    source,
+    chosen,
+    nutritionChanged,
+    confirmed,
+  } = product;
   const [candidates, setCandidates] = useState<ProductCandidate[]>([]);
-  const [chosen, setChosen] = useState<ProductCandidate | null>(null);
   const [notice, setNotice] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null);
   const dirtyRef = useRef(false);
@@ -86,25 +70,20 @@ export function FoodProductForm({
   useUnsavedGuard(dirtyRef, "Sair e descartar as alterações deste produto?");
 
   function applyAnalysis(data: AnalyzedProduct) {
-    setName(data.name);
-    setBrand(data.brand);
-    setUnit(data.unit);
-    setDetails(data.details);
     const next =
       data.details.nutritionReference ?? standardReference(data.unit);
-    setReference(next);
-    setNutritionChanged(true);
-    setSource(data.source);
-    setValues(
-      Object.fromEntries(
-        nutrientKeys.map((k) => [
-          k,
-          data.nutrients[k] === null
-            ? ""
-            : showNutrient(nutrientsAtReference(data.nutrients, next.quantity)[k]!),
-        ]),
-      ),
-    );
+    dispatch({
+      type: "propose",
+      fields: {
+        name: data.name,
+        brand: data.brand,
+        unit: data.unit,
+        details: data.details,
+        reference: next,
+        source: data.source,
+        values: nutrientFields(data.nutrients, next.quantity),
+      },
+    });
   }
   const photoAnalysis = usePhotoAnalysis({
     pending,
@@ -114,8 +93,7 @@ export function FoodProductForm({
     onCandidates: setCandidates,
     onInvalidate: () => {
       setCandidates([]);
-      setChosen(null);
-      setConfirmed(false);
+      dispatch({ type: "invalidate" });
     },
     onProduct: applyAnalysis,
   });
@@ -136,25 +114,27 @@ export function FoodProductForm({
       setError("Correspondência inválida; preenche ou confirma manualmente.");
       return;
     }
-    setChosen(parsed.data);
-    setSource("openfoodfacts");
-    setName(parsed.data.name);
-    setBrand(parsed.data.brand);
-    setUnit(parsed.data.unit);
-    setDetails(parsed.data.details);
-    setReference(standardReference(parsed.data.unit));
-    setNutritionChanged(true);
-    setValues(
-      Object.fromEntries(
-        nutrientKeys.map((key) => [
-          key,
-          parsed.data.nutrients[key] === null
-            ? ""
-            : String(parsed.data.nutrients[key]),
-        ]),
-      ),
-    );
-    setConfirmed(false);
+    dispatch({
+      type: "propose",
+      chosen: parsed.data,
+      fields: {
+        source: "openfoodfacts",
+        name: parsed.data.name,
+        brand: parsed.data.brand,
+        unit: parsed.data.unit,
+        details: parsed.data.details,
+        reference: standardReference(parsed.data.unit),
+        // Open Food Facts already reports per 100 g/ml: shown as received.
+        values: Object.fromEntries(
+          nutrientKeys.map((key) => [
+            key,
+            parsed.data.nutrients[key] === null
+              ? ""
+              : String(parsed.data.nutrients[key]),
+          ]),
+        ),
+      },
+    });
     setCandidates([]);
     photoAnalysis.setPhotoExpanded(false);
     setNotice(
@@ -309,7 +289,7 @@ export function FoodProductForm({
             required
             maxLength={120}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => dispatch({ type: "name", value: e.target.value })}
           />
           {fieldErrors.name && (
             <span
@@ -331,7 +311,7 @@ export function FoodProductForm({
             className="input"
             maxLength={80}
             value={brand}
-            onChange={(e) => setBrand(e.target.value)}
+            onChange={(e) => dispatch({ type: "brand", value: e.target.value })}
             placeholder="Ex.: Continente, Pingo Doce, Mercadona"
             list="food-store-suggestions"
           />
@@ -361,42 +341,10 @@ export function FoodProductForm({
             setError("");
             setFieldErrors({});
             dirtyRef.current = true;
-            setConfirmed(false);
-            setNutritionChanged(true);
-            if (convert)
-              setValues(
-                Object.fromEntries(
-                  nutrientKeys.map((key) => [
-                    key,
-                    values[key].trim() === ""
-                      ? ""
-                      : showNutrient(
-                          parseWeight(values[key]) *
-                            (next.quantity / reference.quantity),
-                        ),
-                  ]),
-                ),
-              );
-            // A unit swap invalidates weights measured in the previous unit.
-            if (next.unit !== unit)
-              setDetails({
-                ...details,
-                packageQuantity: null,
-                pieceQuantity: null,
-                packageEstimated: false,
-                pieceEstimated: false,
-                nutritionReference: next,
-              });
-            else setDetails({ ...details, nutritionReference: next });
-            setUnit(next.unit);
-            setReference(next);
+            dispatch({ type: "reference", next, convert });
           }}
-          onValue={(key, value) => {
-            setValues({ ...values, [key]: value });
-            setNutritionChanged(true);
-            setConfirmed(false);
-          }}
-          onConfirm={setConfirmed}
+          onValue={(key, value) => dispatch({ type: "value", key, value })}
+          onConfirm={(value) => dispatch({ type: "confirm", value })}
         />
         {initial?.sourceUrl && (
           <p className="text-xs text-zinc-500">
