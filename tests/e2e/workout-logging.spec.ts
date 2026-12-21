@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { chooseExercise } from "./exercise-selection";
-import { registerFreshAccount } from "./fresh-account";
+import { queryE2e, registerFreshAccount } from "./fresh-account";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -36,6 +36,14 @@ async function logSession(page: Page, date: string, kg: string) {
 test("a última sessão é sugerida e só fica guardado o que foi feito", async ({ page }) => {
   await registerFreshAccount(page);
   await logSession(page, "2026-01-05", "60");
+
+  // The catalogue tells the same story as the form: working sets only.
+  await page.goto("/exercises");
+  await expect(
+    page
+      .getByRole("article", { name: EXERCISE, exact: true })
+      .getByText(/^Última sessão: 05\/01 · 60\skg\s×\s8 · 60\skg\s×\s8$/),
+  ).toBeVisible();
 
   await page.goto("/workouts/new");
   await chooseExercise(page);
@@ -187,15 +195,13 @@ test("o descanso arranca com a série, conta com o ecrã desligado e avisa no fi
 });
 
 test("um exercício meu com o nome de um do catálogo distingue-se na lista", async ({ page }) => {
-  await registerFreshAccount(page);
-  // The common one is only offered beside an own one while it is in use.
+  const email = await registerFreshAccount(page);
   await logSession(page, "2026-01-05", "60");
-  await page.goto("/exercises");
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "+ Novo exercício" }).click();
-  await page.getByLabel("Nome do exercício").fill(EXERCISE);
-  await page.getByRole("button", { name: "Adicionar exercício", exact: true }).click();
-  await expect(page.getByRole("article", { name: EXERCISE, exact: true })).toHaveCount(2);
+  // Only a migration leaves both: the forms refuse a name that already exists.
+  await queryE2e(
+    "INSERT INTO exercises (user_id, name) SELECT id, ? FROM users WHERE email = ?",
+    [EXERCISE, email],
+  );
 
   await page.goto("/workouts/new");
   await page.waitForLoadState("networkidle");

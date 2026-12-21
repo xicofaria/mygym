@@ -93,7 +93,7 @@ rules are in [DOMAIN_RULES](DOMAIN_RULES.md#body-metric-input). In `ProgressChar
 `timeScale` spaces points by date and is opt-in: exercise charts stay per session.
 
 **Repeating a workout.** `/workouts/new?repeat=last` or `?repeat=<id>` (the "Repetir"
-link on every `WorkoutCard`) prefills the form through `getWorkoutForRepeat`, scoped
+link on every `WorkoutCard`) suggests its sets, still to be confirmed, through `getWorkoutForRepeat`, scoped
 to the session user; an unknown or foreign ID opens the blank form. Warm-ups are kept
 and RIR is dropped. The draft scope carries the ID (`repeat:<id>`), so drafts of two
 repeated workouts never overwrite each other.
