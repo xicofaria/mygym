@@ -1,19 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { chooseExercise } from "./exercise-selection";
+import { registerFreshAccount } from "./fresh-account";
 
 test.use({ viewport: { width: 390, height: 844 } });
-
-/** A new account per test: "last time" depends on everything it has logged. */
-async function register(page: Page) {
-  await page.goto("/registo");
-  await page.getByLabel("Nome", { exact: true }).fill("Treino E2E");
-  await page
-    .getByLabel("Email", { exact: true })
-    .fill(`treino-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`);
-  await page.getByLabel("Palavra-passe", { exact: true }).fill("treino-e2e-password-123");
-  await page.getByRole("button", { name: "Criar conta", exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-}
 
 const EXERCISE = "Remada com barra";
 const weight = (page: Page, set: number) =>
@@ -45,7 +34,7 @@ async function logSession(page: Page, date: string, kg: string) {
 }
 
 test("a última sessão é sugerida e só fica guardado o que foi feito", async ({ page }) => {
-  await register(page);
+  await registerFreshAccount(page);
   await logSession(page, "2026-01-05", "60");
 
   await page.goto("/workouts/new");
@@ -84,7 +73,7 @@ test("a última sessão é sugerida e só fica guardado o que foi feito", async 
 });
 
 test("a última sessão é a anterior à data do treino, mesmo ao editar ou mudar a data", async ({ page }) => {
-  await register(page);
+  await registerFreshAccount(page);
   await logSession(page, "2026-01-05", "50");
   // The next one starts from the suggestions of the first.
   await page.goto("/workouts/new?date=2026-01-12");
@@ -110,7 +99,7 @@ test("a última sessão é a anterior à data do treino, mesmo ao editar ou muda
 });
 
 test("Enter passa ao campo seguinte e nunca guarda; o erro leva ao campo", async ({ page }) => {
-  await register(page);
+  await registerFreshAccount(page);
   await page.goto("/workouts/new");
   await chooseExercise(page);
   await weight(page, 1).fill("40");
@@ -139,7 +128,7 @@ test("Enter passa ao campo seguinte e nunca guarda; o erro leva ao campo", async
 });
 
 test("aquecimento e RIR ficam guardados por série e podem ser corrigidos", async ({ page }) => {
-  await register(page);
+  await registerFreshAccount(page);
   await logSession(page, "2026-01-05", "60");
   await page.getByRole("link", { name: "Editar" }).click();
   await expect(
@@ -162,7 +151,7 @@ test("aquecimento e RIR ficam guardados por série e podem ser corrigidos", asyn
 });
 
 test("o descanso arranca com a série, conta com o ecrã desligado e avisa no fim", async ({ page }) => {
-  await register(page);
+  await registerFreshAccount(page);
   await page.clock.install();
   await page.addInitScript(() => {
     Object.assign(window, { vibrations: 0 });
@@ -198,7 +187,7 @@ test("o descanso arranca com a série, conta com o ecrã desligado e avisa no fi
 });
 
 test("um exercício meu com o nome de um do catálogo distingue-se na lista", async ({ page }) => {
-  await register(page);
+  await registerFreshAccount(page);
   // The common one is only offered beside an own one while it is in use.
   await logSession(page, "2026-01-05", "60");
   await page.goto("/exercises");

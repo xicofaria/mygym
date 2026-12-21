@@ -114,8 +114,8 @@ export default async function NewWorkoutPage({
   }
 
   const exercises = catalog;
-  const start: WorkoutStart = repeatedWorkout
-    ? { type: "repeat", sets: repeatedWorkout.entries }
+  const start: WorkoutStart = shouldRepeat
+    ? { type: "repeat", sets: repeatedWorkout?.entries ?? [] }
     : activeTemplate
       ? {
           type: "template",

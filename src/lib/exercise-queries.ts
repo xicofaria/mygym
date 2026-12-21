@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { exercises, exerciseFavorites, sets, workouts } from "@/db/schema";
 import { requireUser } from "./auth";
 import { selectableExercises, visibleExercises } from "./exercise-access";
-import { fmtSet } from "./format";
 import { countsForProgress, summarizeSets, type LoggedSet } from "./set-metrics";
 import { latestPerformance, type LastPerformance } from "./last-performance";
 
@@ -105,6 +104,7 @@ export async function getExercisesWithStats(
 
   return catalog.map((e) => {
     const st = stats.get(e.id);
+    const last = lastPerformance[e.id];
     return {
       id: e.id,
       userId: e.userId,
@@ -113,8 +113,9 @@ export async function getExercisesWithStats(
       aliases: e.aliases,
       equipment: e.equipment,
       bestWeight: st && st.bestWeight > 0 ? st.bestWeight : null,
-      lastPerformed: st?.last ?? null,
-      lastPerformance: lastPerformance[e.id]?.summary ?? null,
+      // Date and sets of the same session, even if a later one only warmed up.
+      lastPerformed: last ? new Date(last.date) : (st?.last ?? null),
+      lastPerformance: last?.summary ?? null,
     };
   });
 }
