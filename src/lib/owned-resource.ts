@@ -5,7 +5,7 @@ type DeleteOwnedRecordOptions = {
   deleteOwned: (id: number, userId: number) => Promise<void>;
 };
 
-export type DeleteOwnedRecordResult = "deleted" | "invalid-id" | "not-found";
+type DeleteOwnedRecordResult = "deleted" | "invalid-id" | "not-found";
 
 function isPositiveInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;

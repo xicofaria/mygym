@@ -7,12 +7,12 @@ import type { ResultSet } from "@libsql/client";
 import { emailTokens } from "@/db/schema";
 
 /** The plain database or an open transaction (consumo e atualização atómicos). */
-export type EmailTokenDatabase<TSchema extends Record<string, unknown>> =
+type EmailTokenDatabase<TSchema extends Record<string, unknown>> =
   | LibSQLDatabase<TSchema>
   | SQLiteTransaction<"async", ResultSet, TSchema, ExtractTablesWithRelations<TSchema>>;
 
 export const TOKEN_PURPOSES = ["verify_email", "password_reset"] as const;
-export type EmailTokenPurpose = (typeof TOKEN_PURPOSES)[number];
+type EmailTokenPurpose = (typeof TOKEN_PURPOSES)[number];
 
 const TOKEN_TTL: Record<EmailTokenPurpose, number> = {
   verify_email: 24 * 60 * 60 * 1000,

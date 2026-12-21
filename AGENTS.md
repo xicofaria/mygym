@@ -32,7 +32,7 @@
   novos exercícios (manuais ou IA) são privados. Filtrar catálogo, IA, favoritos,
   detalhes e IDs usados em treinos/modelos por base ou dono da sessão. Favoritos,
   quotas de IA, treinos, planos, rotinas, modelos, medidas e calorias são privados.
-- Leituras em `src/lib/queries.ts` e módulos especializados como `calorie-queries.ts`;
+- Leituras nos módulos `src/lib/*-queries.ts` da área (`workout-queries.ts`, `calorie-queries.ts`, …);
   escritas nos `actions.ts` da funcionalidade. Usar transações nas escritas em vários passos.
 - Datas de calendário representam meia-noite UTC; calcular o dia civil atual com
   os helpers Europe/Lisbon em `src/lib/format.ts`.
@@ -92,4 +92,3 @@ Ler apenas as referências aplicáveis; os contratos da área alterada são obri
   Relatar o que foi validado e qualquer bloqueio real, sem apresentar mocks como prova real.
 - Testes com respostas simuladas não demonstram o comportamento do modelo real;
   quando houver teste real autorizado, registar data, modelo, amostra e limites.
-- [Manutenção destas instruções](docs/AGENT_GUIDANCE.md) explica a adaptação ao GPT-6 Astra.

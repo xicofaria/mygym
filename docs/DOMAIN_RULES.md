@@ -55,17 +55,23 @@ estão em [AGENTS.md](../AGENTS.md).
   suggestions → user confirmation. Keep the manual catalogue usable.
 - `POST /api/exercises/recognize` authenticates, checks same Origin, limits
   requests and actual streamed bytes, and fetches the catalogue server-side.
-- `src/lib/machine-recognition.ts` implements OpenAI Responses and OpenRouter
-  Chat Completions adapters; it
-  must only be called from the server. Shared client schemas belong in
-  `recognition-contract.ts`. Never import the adapter into client components.
+- `src/lib/machine-recognition.ts` supplies the schema, instructions and message
+  parts; the OpenAI Responses and OpenRouter Chat Completions transport is shared
+  in `src/lib/vision-request.ts`. Both must only be called from the server.
+  Shared client schemas belong in `recognition-contract.ts`. Never import either
+  module into client components.
 - `AI_PROVIDER` selects openai (default) or openrouter. Both API keys are
   server-only; never add `NEXT_PUBLIC_`, log keys/images or return provider
-  error bodies. OpenRouter defaults to qwen/qwen3-vl-30b-a3b-instruct; its
+  error bodies. OpenRouter defaults to deepseek/deepseek-v4.1-flash-1214; its
   configured model must support images and strict JSON Schema, except the explicit
   `z-ai/glm-5.3-flash` adapter which uses JSON mode plus server schema validation.
-- Use `store: false` for OpenAI; OpenRouter requests `require_parameters: true`
-  and `data_collection: "deny"`. Keep provider-specific privacy copy accurate.
+- Use `store: false` for OpenAI; OpenRouter requests `require_parameters: true`,
+  `data_collection: "deny"`, `sort: "price"` and `max_price` (USD per million
+  tokens, default 0.07 prompt / 0.30 completion in code; overridden only by both
+  `OPENROUTER_MAX_PRICE_PROMPT` + `OPENROUTER_MAX_PRICE_COMPLETION`, positive,
+  a half-set or invalid pair fails closed). When no endpoint
+  fits, the call fails with the generic unavailable message, never a pricier
+  fallback. Keep provider-specific privacy copy accurate.
   The app persists neither images nor recognition results.
   Browser canvas re-encoding removes original EXIF and reduces upload size.
   This does not promise zero retention by the API provider.

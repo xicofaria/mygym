@@ -17,7 +17,7 @@ export function previousLisbonWeekRange(instant: Date = new Date()): {
   return { from, to: addUtcDays(from, 7) };
 }
 
-export type WeeklyReportData = Parameters<typeof calculateWeeklyReport>[0];
+type WeeklyReportData = Parameters<typeof calculateWeeklyReport>[0];
 
 /** Assembles everything the weekly report calculates, from real rows. */
 export async function getWeeklyReportData(

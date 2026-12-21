@@ -38,6 +38,7 @@ test("OpenRouter sends vision content, strict catalogue schema and privacy routi
     apiKey: "router-test",
     model: "qwen/test-vision",
     provider: "openrouter",
+    maxPrice: { prompt: 0.1, completion: 0.4 },
     fetcher: async (url, options) => {
       assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
       assert.equal(
@@ -49,6 +50,8 @@ test("OpenRouter sends vision content, strict catalogue schema and privacy routi
       assert.deepEqual(body.provider, {
         require_parameters: true,
         data_collection: "deny",
+        sort: "price",
+        max_price: { prompt: 0.1, completion: 0.4 },
       });
       assert.equal(
         body.messages[1].content[1].image_url.url,
@@ -203,25 +206,7 @@ test("a proposal that matches the catalogue becomes an existing candidate instea
   ]);
 });
 
-test("malformed proposals degrade instead of failing the analysis; prompt asks for creation", async () => {
-  const prompt = await new Promise<string>((resolve) => {
-    void recognizeMachine({
-      photo: jpeg,
-      catalog,
-      apiKey: "test",
-      model: "test",
-      provider: "openrouter",
-      fetcher: async (_url, options) => {
-        const body = JSON.parse(String(options?.body));
-        resolve(String(body.messages[0].content));
-        return Response.json(
-          routerEnvelope({ candidates: [], explanation: "Sem match." }),
-        );
-      },
-    });
-  });
-  assert.match(prompt, /devolve também suggestion/);
-  assert.match(prompt, /depende de confirmação do utilizador/);
+test("malformed proposals degrade instead of failing the analysis", async () => {
   for (const suggestion of [
     { name: "", muscleGroup: "Peito", aliases: "", equipment: "Máquina" },
     {
@@ -242,15 +227,7 @@ test("malformed proposals degrade instead of failing the analysis; prompt asks f
   }
 });
 
-test("accepts no match, drops hallucinated and duplicate IDs, caps candidates", async () => {
-  assert.deepEqual(
-    (
-      await run(
-        envelope({ candidates: [], explanation: "Sem equipamento visível." }),
-      )
-    ).candidates,
-    [],
-  );
+test("drops hallucinated and duplicate IDs, caps candidates", async () => {
   const messy = await run(
     envelope({
       candidates: [

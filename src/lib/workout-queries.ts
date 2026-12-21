@@ -62,7 +62,7 @@ export async function getWorkouts(
   });
 }
 
-export type WorkoutFormData = {
+type WorkoutFormData = {
   id: number;
   date: string;
   notes: string;
@@ -117,7 +117,7 @@ export async function getLatestWorkoutForRepeat(
   return workoutToFormData(row);
 }
 
-export type TemplateWithExercises = {
+type TemplateWithExercises = {
   id: number;
   name: string;
   exercises: { id: number; name: string }[];
@@ -168,7 +168,7 @@ export async function getWorkoutDatesInRange(
   return rows.map((row) => row.date);
 }
 
-export type PlannedWorkoutWithTemplate = {
+type PlannedWorkoutWithTemplate = {
   id: number;
   date: Date;
   notes: string | null;

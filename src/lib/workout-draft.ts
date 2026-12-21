@@ -1,6 +1,6 @@
 import { isDateKey } from "./workout-calendar";
 
-export type WorkoutDraft = {
+type WorkoutDraft = {
   date: string;
   notes: string;
   rows: { exerciseId: number; reps: string; weight: string }[];

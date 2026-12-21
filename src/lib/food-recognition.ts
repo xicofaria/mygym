@@ -15,9 +15,9 @@ import {
   requestVisionText,
   visionSignal,
 } from "./vision-request";
-import type { AIProvider } from "./ai-config";
+import type { AIProvider, MaxPrice } from "./ai-config";
 
-export const foodRecognitionSchema = z.object({
+const foodRecognitionSchema = z.object({
   barcode: z.string().regex(/^\d{8,14}$/).nullable(),
   product: z
     .object({
@@ -48,6 +48,7 @@ export async function recognizeFood({
   apiKey,
   model,
   provider,
+  maxPrice,
   mode,
   signal,
   fetcher = fetch,
@@ -57,6 +58,7 @@ export async function recognizeFood({
   apiKey: string;
   model: string;
   provider: AIProvider;
+  maxPrice?: MaxPrice | null;
   mode: "label" | "estimate";
   signal?: AbortSignal;
   fetcher?: typeof fetch;
@@ -105,6 +107,7 @@ export async function recognizeFood({
           : [{ type: "input_text", text: contextText }],
       },
       maxTokens: { openrouter: format.foodTokens, openai: 1000 },
+      maxPrice,
       signal: requestSignal,
       fetcher,
       errors: {

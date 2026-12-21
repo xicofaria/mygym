@@ -180,7 +180,7 @@ export function portionQuantity(
     : NaN;
 }
 export const meals = ["Pequeno-almoço", "Almoço", "Jantar", "Lanches"] as const;
-export const diaryPortionSchema = z.object({
+const diaryPortionSchema = z.object({
   mode: z.enum(["pieces", "package"]),
   amount: z.number().finite().positive().max(10000),
   unitQuantity: z.number().finite().positive().max(10000),

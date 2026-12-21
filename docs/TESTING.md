@@ -20,9 +20,10 @@
   the upgrade from 0007 with legacy rows: common exercises stay read-only, IDs,
   decimal sets and template/plan links survive, equal names across accounts are
   allowed and deleting an account removes only its private exercises.
-- Next/eslint-config-next 16.3.4, postcss 8.5.28, esbuild >=0.28.2 and sharp
-  0.35.4 resolve the audited dependency findings; the sharp override tracks the
-  libheif advisories reached through Next's optional image optimizer. Verify
+- Next/eslint-config-next 16.5.3, postcss 8.5.35, esbuild >=0.28.2 and sharp
+  0.35.6 resolve the audited dependency findings; the sharp override tracks the
+  libheif/librsvg advisories reached through Next's optional image optimizer and
+  must not fall below the sharp range Next declares. Verify
   drizzle-kit generation after changing its transitive esbuild override; do not
   downgrade via audit fix --force.
 
@@ -54,3 +55,12 @@ pelo Next, só declara peers até ESLint 9. Manter TypeScript 6.0.3 e ESLint 9.3
 até existir uma combinação suportada; não usar `--force` ou `--legacy-peer-deps`
 para ocultar estas incompatibilidades. ESLint 9 já tem aviso de fim de suporte
 no registry, pelo que esta exceção deve ser revista na próxima atualização do tooling.
+
+## Compatibilidade das atualizações — dezembro de 2026
+
+Atualizados Next/eslint-config-next 16.5.3, React/React DOM 19.3.1, Playwright
+1.66.1, CodeQL 4.39.3, setup-node 7.1.0, upload-artifact 7.0.2 e
+dependency-review-action 5.0.1. TypeScript 7.1.2 e ESLint 10.17.0 continuam
+adiados: `eslint-config-next@16.5.3` e `typescript-eslint@8.77.0` declaram
+`typescript <6.1.0`; `eslint-plugin-import`, `eslint-plugin-react` e
+`eslint-plugin-jsx-a11y` só aceitam ESLint até 9.

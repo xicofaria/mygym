@@ -6,21 +6,23 @@ As chaves ficam apenas no servidor: `.env.local` em desenvolvimento ou
 variáveis secretas do alojamento em produção. Nunca usar `NEXT_PUBLIC_`.
 Reiniciar/redeploy após alterações. Sem chave, a seleção manual continua disponível.
 
-### OpenRouter com GLM 5.3 Flash (configuração utilizada)
+### OpenRouter com DeepSeek V4.1 Flash (configuração utilizada)
 
 ```dotenv
 AI_PROVIDER="openrouter"
 OPENROUTER_API_KEY="a-chave-fica-apenas-no-servidor"
-OPENROUTER_VISION_MODEL="z-ai/glm-5.3-flash"
 AI_DAILY_LIMIT="20"
 ```
 
-O projeto utiliza GLM explicitamente através destas variáveis. O fallback do
-código para OpenRouter, quando `OPENROUTER_VISION_MODEL` está vazio, continua a
-ser `qwen/qwen3-vl-30b-a3b-instruct`; não seleciona GLM automaticamente.
+Quando `OPENROUTER_VISION_MODEL` está vazio, o código usa
+`deepseek/deepseek-v4.1-flash-1214`, o modelo DeepSeek mais barato com entrada
+de imagem e Structured Outputs. Ainda não há validação com fotografias reais
+deste modelo; os resultados abaixo são de GLM e Qwen.
 
-`z-ai/glm-5.3-flash` usa `json_object`, com schema incluído nas instruções e
-validação dos resultados no servidor, tanto para máquinas como para alimentos.
+GLM 5.3 Flash continua suportado como alternativa, definindo
+`OPENROUTER_VISION_MODEL="z-ai/glm-5.3-flash"` (e um teto de preço adequado).
+Esse modelo usa `json_object`, com schema incluído nas instruções e validação
+dos resultados no servidor, tanto para máquinas como para alimentos.
 Outros modelos são configuráveis, mas têm de aceitar imagens e JSON Schema.
 Testes simulados não garantem latência ou precisão com fotografias reais.
 O GLM usa esforço `max` solicitado pelo utilizador: timeout servidor 120 s,
@@ -38,6 +40,34 @@ Pede `require_parameters: true` e `data_collection: "deny"` no
 [routing do fornecedor](https://openrouter.ai/docs/guides/routing/provider-selection).
 Se não existir endpoint compatível com estas condições, apresenta erro e mantém
 a seleção manual. Não relaxa silenciosamente os requisitos nem muda de modelo.
+
+#### Routing por preço e teto por omissão
+
+Cada modelo OpenRouter pode ter dezenas de endpoints com preços muito
+diferentes; o routing por omissão distribui a carga entre eles. Por isso o
+pedido envia sempre `sort: "price"`: tenta primeiro o endpoint mais barato que
+cumpra as condições acima e só depois os seguintes, por preço.
+
+O código envia também, por omissão, `max_price` de 0,07 USD (entrada) e 0,30 USD
+(saída) por milhão de tokens. O endpoint mais barato do DeepSeek custa 0,02/0,10;
+este teto mantém cerca de 5–7 endpoints de recurso e bloqueia os de 0,9/3,65.
+Para outro modelo ou outro teto, substituir com:
+
+```dotenv
+OPENROUTER_MAX_PRICE_PROMPT="0.07"
+OPENROUTER_MAX_PRICE_COMPLETION="0.30"
+```
+
+- Valores em USD por milhão de tokens (entrada e saída). Definir os dois ou
+  nenhum (nenhum usa o teto do código); um só, zero, negativo ou não numérico
+  faz falhar a configuração e o pedido devolve o erro genérico.
+- Um modelo mais caro configurado sem substituir o teto falha sempre: ajustar
+  os dois valores ao mudar de modelo.
+- O teto só se aplica ao OpenRouter; OpenAI não o recebe.
+- Se nenhum endpoint couber no teto, o OpenRouter recusa o pedido em vez de usar
+  um mais caro. O utilizador vê a mensagem genérica de indisponibilidade e mantém
+  a introdução manual; a tentativa consome quota diária, como as outras falhas.
+- O teto não substitui o limite de crédito da conta OpenRouter.
 
 ### OpenAI (alternativa; fallback sem AI_PROVIDER)
 

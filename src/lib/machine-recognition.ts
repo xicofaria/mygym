@@ -1,3 +1,4 @@
+import type { MaxPrice } from "./ai-config";
 import { openRouterFormat } from "./openrouter-format";
 import { EQUIPMENT } from "./exercise-catalog";
 import { bestCatalogMatch } from "./text-match";
@@ -12,7 +13,7 @@ import {
   type Recognition,
 } from "./recognition-contract";
 
-export type CatalogExercise = {
+type CatalogExercise = {
   id: number;
   name: string;
   muscleGroup?: string | null;
@@ -29,6 +30,7 @@ export async function recognizeMachine({
   signal,
   fetcher = fetch,
   provider = "openai",
+  maxPrice,
 }: {
   photo: Buffer;
   catalog: CatalogExercise[];
@@ -37,6 +39,7 @@ export async function recognizeMachine({
   signal?: AbortSignal;
   fetcher?: typeof fetch;
   provider?: "openai" | "openrouter";
+  maxPrice?: MaxPrice | null;
 }): Promise<Recognition> {
   if (!catalog.length)
     throw new RecognitionError("Adiciona primeiro exercícios ao catálogo.");
@@ -115,6 +118,7 @@ export async function recognizeMachine({
       ],
     },
     maxTokens: { openrouter: format.machineTokens, openai: 900 },
+    maxPrice,
     signal: visionSignal({ provider, format, signal }),
     fetcher,
     errors: {

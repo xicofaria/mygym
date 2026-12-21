@@ -1,7 +1,7 @@
 /** Shared formatting + small fitness math helpers (safe to import anywhere). */
 
 /** The civil time zone used by the app for user-facing dates. */
-export const APP_TIME_ZONE = "Europe/Lisbon";
+const APP_TIME_ZONE = "Europe/Lisbon";
 
 const lisbonDateParts = new Intl.DateTimeFormat("en-GB", {
   timeZone: APP_TIME_ZONE,

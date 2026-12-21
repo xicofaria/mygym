@@ -14,8 +14,9 @@ test("selects only the chosen provider key and a vision default", () => {
     {
       provider: "openrouter",
       apiKey: "test",
-      model: "qwen/qwen3-vl-30b-a3b-instruct",
+      model: "deepseek/deepseek-v4.1-flash-1214",
       dailyLimit: 20,
+      maxPrice: { prompt: 0.07, completion: 0.3 },
     },
   );
   assert.equal(
@@ -32,5 +33,30 @@ test("invalid provider and quota fail closed", () => {
   assert.throws(() => getAIConfig({ AI_PROVIDER: "unknown" }));
   for (const value of ["0", "-1", "1.5", "NaN", "1001", ""]) {
     assert.throws(() => getAIConfig({ AI_DAILY_LIMIT: value }));
+  }
+});
+
+test("price cap env overrides need both sides as positive USD per million tokens", () => {
+  assert.deepEqual(
+    getAIConfig({
+      OPENROUTER_MAX_PRICE_PROMPT: " 0.1 ",
+      OPENROUTER_MAX_PRICE_COMPLETION: "0.4",
+    }).maxPrice,
+    { prompt: 0.1, completion: 0.4 },
+  );
+  for (const [prompt, completion] of [
+    ["0.1", undefined],
+    [undefined, "0.4"],
+    ["0", "0.4"],
+    ["-1", "0.4"],
+    ["abc", "0.4"],
+    ["Infinity", "0.4"],
+  ]) {
+    assert.throws(() =>
+      getAIConfig({
+        OPENROUTER_MAX_PRICE_PROMPT: prompt,
+        OPENROUTER_MAX_PRICE_COMPLETION: completion,
+      }),
+    );
   }
 });

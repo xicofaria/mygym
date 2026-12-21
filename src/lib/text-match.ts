@@ -1,4 +1,4 @@
-export function normalizeTextMatch(value: string) {
+function normalizeTextMatch(value: string) {
   return value
     .toLowerCase()
     .normalize("NFD")
@@ -47,7 +47,7 @@ export function tokenSimilarity(a: string, b: string) {
   return total / left.length;
 }
 
-export type SimilarExercise = {
+type SimilarExercise = {
   id: number;
   name: string;
   muscleGroup?: string | null;

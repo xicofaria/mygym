@@ -13,7 +13,9 @@ Public login, registration and recovery validate input without requiring a sessi
 `requireUser()` and renders the app shell (header, account link, `BottomNav`).
 `/` and `/login` are public. `src/app/page.tsx` redirects based on session.
 
-**Reads vs. writes.** Reads live in `src/lib/queries.ts` (`import "server-only"`;
+**Reads vs. writes.** Reads live in per-area `src/lib/*-queries.ts` modules
+(`workout-`, `exercise-`, `body-`, `dashboard-`, `report-`, `calorie-queries.ts`;
+`import "server-only"`;
 aggregation like est-1RM and per-session grouping is done
 in plain JS). Writes are **server actions colocated in each feature's
 `actions.ts`** — they `requireUser()`, validate with Zod, mutate via Drizzle,
@@ -39,7 +41,8 @@ cascade on delete (libSQL enforces FKs). `next.config.ts` lists
 a explicação de quem confirma o resultado e os dois inputs de ficheiro (câmara
 traseira e galeria), e entrega o `File` já escolhido via `onFile`; a preparação
 da imagem, a chamada e os estados ficam em quem o usa —
-`machine-photo-picker.tsx` e `food-product-form.tsx`. Um terceiro fluxo de IA
+`machine-photo-picker.tsx` e, nas calorias, `food-product-form.tsx` com
+`calories/use-photo-analysis.ts` e `calories/product-photo-section.tsx`. Um terceiro fluxo de IA
 deve reutilizar este cartão em vez de repetir a marcação, para que a IA se leia
 sempre como o mesmo atalho opcional. O indicador de espera partilhado é
 `ai-thinking.tsx`.
@@ -65,7 +68,7 @@ green never means "the number went down" by itself.
 **Workout templates.** `workoutTemplates` + `workoutTemplateExercises` (schema)
 are per-user, ordered lists of exercises with no reps/weight (e.g. "Treino de
 Pernas" → Squat, Leg Press). `getWorkoutTemplates`/`getWorkoutTemplate` in
-`queries.ts` read them; `src/app/(app)/workouts/templates/` has the manage
+`workout-queries.ts` read them; `src/app/(app)/workouts/templates/` has the manage
 page + actions (`createTemplate`, `deleteTemplate`). `/workouts/new` accepts
 `?template=<id>`, fetches it server-side, and passes `initialRows` into
 `WorkoutForm` — the form is keyed on the template id

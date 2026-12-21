@@ -6,7 +6,7 @@ import {
   startOfUtcWeek,
 } from "./workout-calendar";
 
-export type DashboardWeekRange = {
+type DashboardWeekRange = {
   /** Monday at normalised UTC midnight, inclusive. */
   from: Date;
   /** The day after Lisbon's current civil day, exclusive. */
@@ -60,7 +60,7 @@ export function calculateDashboardWeekMetrics(
   return { workouts: workoutIds.size, volume };
 }
 
-export type DashboardWeightRow = {
+type DashboardWeightRow = {
   id: number;
   date: Date;
   weightKg: number | null;

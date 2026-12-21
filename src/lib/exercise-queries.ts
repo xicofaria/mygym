@@ -163,7 +163,7 @@ export async function getExercisesWithStats(
   });
 }
 
-export type ProgressionPoint = {
+type ProgressionPoint = {
   /** The session this point came from. Two workouts can share a date, so this
    * — not `date` — is what uniquely identifies a point. */
   workoutId: number;
