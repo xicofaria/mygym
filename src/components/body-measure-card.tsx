@@ -32,7 +32,7 @@ export function MeasureCard({
       <span className="stat-label">{field.label}</span>
       <span className="text-lg font-bold tracking-tight tabular-nums">
         {fmtNumber(field.latest, ENTERED_DIGITS)}
-        <span className="ml-1 text-xs font-medium text-zinc-400">
+        <span className="ml-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">
           {field.unit}
         </span>
       </span>

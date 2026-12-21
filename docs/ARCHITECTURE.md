@@ -220,6 +220,7 @@ fundo soma `env(safe-area-inset-*)`.
 e `calculateWeeklyReport` (`weekly-report.ts`, puro) calcula-os. A página, o cartão
 «A tua semana» (`week-card.tsx`, no Início) e o email usam os mesmos cálculos e a
 mesma redação (`weekly-report-text.ts`): alterar um texto ou uma métrica muda os três.
+`?semana=` aceita `atual`, `anterior` ou uma data da semana (usada pelo email).
 A tendência de peso vem de `weeklyWeightChange` (`body-progress.ts`). Regras em
 [DOMAIN_RULES](DOMAIN_RULES.md#training-metrics-and-weekly-report).
 

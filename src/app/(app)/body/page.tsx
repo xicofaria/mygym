@@ -207,7 +207,7 @@ export default async function BodyPage({
                   />
                 ))}
               </div>
-              <p className="mt-2 text-xs text-zinc-400 dark:text-zinc-500">
+              <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
                 Toca numa medida para veres o gráfico completo.
               </p>
             </section>

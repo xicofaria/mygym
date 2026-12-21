@@ -13,6 +13,13 @@ import {
   weightChangeText,
 } from "@/lib/weekly-report-text";
 import { fmtKcal, fmtVolume, plural } from "@/lib/format";
+import {
+  dateFromKey,
+  dateKey,
+  isDateKey,
+  startOfUtcWeek,
+  addUtcDays,
+} from "@/lib/workout-calendar";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 
 export const metadata = { title: "Relatório semanal" };
@@ -21,6 +28,25 @@ const WEEKS = [
   { key: "anterior", label: "Semana passada", range: previousLisbonWeekRange },
   { key: "atual", label: "Esta semana", range: currentLisbonWeekRange },
 ] as const;
+
+/** `semana` is one of the two tabs or, in the emailed link, a date in the week. */
+function selectWeek(semana: string | undefined) {
+  if (isDateKey(semana)) {
+    const from = startOfUtcWeek(dateFromKey(semana));
+    const tab = WEEKS.find(({ range }) => dateKey(range().from) === dateKey(from));
+    if (!tab && from < previousLisbonWeekRange().from) {
+      return { key: null, label: "Semana", from, to: addUtcDays(from, 7) };
+    }
+    return withRange(tab ?? WEEKS[0]);
+  }
+  return withRange(WEEKS.find(({ key }) => key === semana) ?? WEEKS[0]);
+}
+
+const withRange = ({ key, label, range }: (typeof WEEKS)[number]) => ({
+  key,
+  label,
+  ...range(),
+});
 
 const SECTION_TITLE =
   "mb-2 text-sm font-semibold text-zinc-500 dark:text-zinc-400";
@@ -33,9 +59,8 @@ export default async function ReportsPage({
 }) {
   const me = await requireUser();
   const { semana } = await searchParams;
-  const week = WEEKS.find(({ key }) => key === [semana].flat()[0]) ?? WEEKS[0];
-  const { from, to } = week.range();
-  const report = await getWeeklyReport(me.id, from, to);
+  const week = selectWeek([semana].flat()[0]);
+  const report = await getWeeklyReport(me.id, week.from, week.to);
 
   return (
     <div className="flex flex-col gap-4">
@@ -114,16 +139,33 @@ function TrainingSection({ training }: { training: WeeklyReport["training"] }) {
             <div className="card p-0">
               <RecordList records={training.records.slice(0, TOP_RECORDS)} />
               {training.records.length > TOP_RECORDS && (
-                <details className="border-t border-black/5 dark:border-white/10">
-                  <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium text-indigo-600 dark:text-indigo-400">
-                    Ver mais{" "}
-                    {plural(
-                      training.records.length - TOP_RECORDS,
-                      "recorde",
-                      "recordes",
-                    )}
+                <details className="group border-t border-black/5 dark:border-white/10">
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-4 text-sm font-medium text-indigo-600 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 dark:text-indigo-400 dark:focus-visible:outline-indigo-400 [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">
+                      Ver mais{" "}
+                      {plural(
+                        training.records.length - TOP_RECORDS,
+                        "recorde",
+                        "recordes",
+                      )}
+                    </span>
+                    <span className="hidden group-open:inline">Ver menos</span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                    >
+                      <path d="m5 9 7 7 7-7" />
+                    </svg>
                   </summary>
-                  <RecordList records={training.records.slice(TOP_RECORDS)} />
+                  <div className="border-t border-black/5 dark:border-white/10">
+                    <RecordList records={training.records.slice(TOP_RECORDS)} />
+                  </div>
                 </details>
               )}
             </div>

@@ -25,7 +25,7 @@ export function DeltaBadge({
 }) {
   if (delta == null) {
     return (
-      <span className={`text-zinc-400 dark:text-zinc-500 ${className}`}>
+      <span className={`text-zinc-500 dark:text-zinc-400 ${className}`}>
         sem comparação
       </span>
     );

@@ -4,6 +4,7 @@ import {
   integer,
   text,
   real,
+  index,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
@@ -94,7 +95,7 @@ export const workouts = sqliteTable("workouts", {
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .default(sql`(unixepoch())`),
-});
+}, (table) => [index("workouts_user_date_idx").on(table.userId, table.date)]);
 
 export const exerciseFavorites = sqliteTable(
   "exercise_favorites",
@@ -148,7 +149,10 @@ export const sets = sqliteTable("sets", {
     .default("working"),
   /** Repetitions in reserve, 0–5; null when not recorded. */
   rir: integer("rir"),
-});
+}, (table) => [
+  index("sets_workout_idx").on(table.workoutId),
+  index("sets_exercise_idx").on(table.exerciseId),
+]);
 
 export const bodyMetrics = sqliteTable("body_metrics", {
   id: integer("id").primaryKey({ autoIncrement: true }),

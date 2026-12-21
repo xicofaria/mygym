@@ -137,6 +137,38 @@ test("um exercício sem carga mostra repetições em vez de 1RM e quilos", async
   await expect(page.getByText("Volume por sessão")).toHaveCount(0);
 });
 
+test("a ligação do email abre a semana de que fala, com todos os recordes", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const monday = today() - ((new Date(today() * 1000).getUTCDay() + 6) % 7) * DAY;
+  const week = monday - 21 * DAY;
+  const names = ["Prancha", "Prensa de pernas", "Remada com barra", "Supino com barra"];
+  for (const [index, name] of names.entries()) {
+    const weight = index === 0 ? 0 : 40;
+    await insertWorkout(email, week - 7 * DAY, name, [{ reps: 8, weight }]);
+    await insertWorkout(email, week + DAY, name, [{ reps: 10 + index, weight }]);
+  }
+
+  await page.goto(`/relatorios?semana=${isoDay(week)}`);
+  await expect(page.getByText(/^Semana \(/)).toBeVisible();
+  await expect(card(page, "Treinos")).toContainText("4");
+  const summary = page.locator("summary");
+  await expect(summary).toHaveText(/Ver mais 1 recorde/);
+  await expect(page.getByText("Prancha", { exact: true })).toBeHidden();
+  await summary.click();
+  await expect(summary.getByText("Ver menos")).toBeVisible();
+  await expect(summary.getByText("Ver mais")).toBeHidden();
+  await expect(page.getByText("Prancha", { exact: true })).toBeVisible();
+  await summary.click();
+  await expect(page.getByText("Prancha", { exact: true })).toBeHidden();
+
+  await page.goto(`/relatorios?semana=${isoDay(monday - 7 * DAY)}`);
+  await expect(page.getByText(/^Semana passada \(/)).toBeVisible();
+
+  await page.goto("/workouts");
+  await expect(page.getByText("10 repetições", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^0\skg/)).toHaveCount(0);
+});
+
 test("o endpoint do cron exige o segredo e funciona com ele", async ({
   request,
 }) => {

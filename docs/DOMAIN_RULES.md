@@ -102,11 +102,16 @@ estão em [AGENTS.md](../AGENTS.md).
   and email lead with `TOP_RECORDS` and always state the full count.
   Cardio is left out: its minutes are typed as repetitions.
 - Calorie and protein averages use only completed days with intake and always state how
-  many. A day with any food of unknown protein leaves the protein average. The goal shown
+  many. A day with any food of unknown protein leaves the protein average, except foods
+  with 0 kcal (water, coffee), whose missing protein counts as 0. A day with an unreadable
+  food snapshot is logged but never complete; it must not break the report. The goal shown
   is the one in force on the last day of the week, even with no completed day; each
   day is judged against the goal of that day.
 - Logged days are shown as "n de 7", without judging. Weight compares weekly averages
   through `weeklyWeightChange`, never two isolated weigh-ins, and has no good/bad colour.
+  The report compares calendar weeks; dashboard and Corpo compare the last 7 days with the
+  7 before, so both can differ and each text names its window.
+- The email links to `/relatorios?semana=<Monday>`, so it opens the same week later on.
 
 ## Machine photo recognition
 

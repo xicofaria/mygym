@@ -350,7 +350,7 @@ test("worker real aguarda decisão e uma atualização noutra janela não recarr
   await other.close();
 });
 
-test("a variação de peso compara médias semanais e pede pesagens quando faltam", async ({ page }) => {
+test("a variação de peso compara médias de 7 dias e pede pesagens quando faltam", async ({ page }) => {
   const email = await register(page);
   const weighIns = [
     [13, 82.4], [11, 82], [8, 81.6], // previous seven days: 82 kg
@@ -367,7 +367,7 @@ test("a variação de peso compara médias semanais e pede pesagens quando falta
     }
     for (const path of ["/dashboard", "/body"]) {
       await page.goto(path);
-      await expect(page.getByText(/média semanal: −0,5\skg \(−0,6\s%\)/)).toBeVisible();
+      await expect(page.getByText(/média dos últimos 7 dias: −0,5\skg \(−0,6\s%\) face aos 7 anteriores/)).toBeVisible();
       await expect(page.getByText("Tendência do peso", { exact: true })).toBeVisible();
     }
     await database.execute({
@@ -378,5 +378,5 @@ test("a variação de peso compara médias semanais e pede pesagens quando falta
     database.close();
   }
   await page.reload();
-  await expect(page.getByText("falta 1 dia com pesagem nos últimos 7 para comparar semanas")).toBeVisible();
+  await expect(page.getByText("falta 1 dia com pesagem nos últimos 7 para comparar com os 7 anteriores")).toBeVisible();
 });

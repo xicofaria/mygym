@@ -129,7 +129,7 @@ export function RoutineEditor({
                 <span
                   className={`min-w-0 flex-1 truncate text-xs ${
                     groups.length === 0
-                      ? "text-zinc-400 dark:text-zinc-500"
+                      ? "text-zinc-500 dark:text-zinc-400"
                       : "text-indigo-600 dark:text-indigo-400"
                   }`}
                 >

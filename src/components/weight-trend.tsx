@@ -14,20 +14,23 @@ const missingDays = (days: number) => {
   return missing === 1 ? "falta 1 dia" : `faltam ${missing} dias`;
 };
 
-/** How the average weight moved between weeks, or what is missing to tell. */
+/**
+ * How the average weight moved, or what is missing to tell. Always names its
+ * window: the weekly report compares calendar weeks and may say otherwise.
+ */
 export function weeklyWeightText(weekly: WeeklyWeightChange): string {
   if (weekly.status === "ok") {
-    if (weekly.changeKg === 0) return "média semanal sem alteração";
+    if (weekly.changeKg === 0) return "média dos últimos 7 dias igual à dos 7 anteriores";
     const sign = weekly.changePct > 0 ? "+" : "";
-    return `média semanal: ${fmtKgChange(weekly.changeKg)} (${sign}${fmtNumber(weekly.changePct)}\u00a0%)`;
+    return `média dos últimos 7 dias: ${fmtKgChange(weekly.changeKg)} (${sign}${fmtNumber(weekly.changePct)}\u00a0%) face aos 7 anteriores`;
   }
   if (weekly.previousDays >= MIN_WEIGH_IN_DAYS) {
-    return `${missingDays(weekly.days)} com pesagem nos últimos 7 para comparar semanas`;
+    return `${missingDays(weekly.days)} com pesagem nos últimos 7 para comparar com os 7 anteriores`;
   }
   if (weekly.days >= MIN_WEIGH_IN_DAYS) {
-    return `${missingDays(weekly.previousDays)} com pesagem na semana anterior para comparar`;
+    return `${missingDays(weekly.previousDays)} com pesagem nos 7 dias anteriores para comparar`;
   }
-  return `para comparar semanas, pesa-te em ${MIN_WEIGH_IN_DAYS} dias de cada uma`;
+  return `para veres a variação, pesa-te em ${MIN_WEIGH_IN_DAYS} dias de cada semana`;
 }
 
 /** The 7-day average leads; single weigh-ins stay behind it as faded dots. */
