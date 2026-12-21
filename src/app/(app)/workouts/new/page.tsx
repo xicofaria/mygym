@@ -16,6 +16,8 @@ import { WorkoutForm } from "@/components/workout-form";
 import { AddExercise } from "@/components/add-exercise";
 import { dateKey, readDateKey } from "@/lib/workout-calendar";
 
+export const metadata = { title: "Registar treino" };
+
 function readPositiveInteger(
   value: string | string[] | undefined,
 ): number | null {

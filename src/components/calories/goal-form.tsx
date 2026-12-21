@@ -49,7 +49,6 @@ export function GoalForm({
           Meta (kcal)
           <input
             ref={goalFieldRef}
-            autoFocus={openGoal}
             className="input"
             inputMode="decimal"
             required

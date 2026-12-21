@@ -11,6 +11,8 @@ import {
   getWorkoutForEdit,
 } from "@/lib/workout-queries";
 
+export const metadata = { title: "Editar treino" };
+
 export default async function EditWorkoutPage({
   params,
 }: {

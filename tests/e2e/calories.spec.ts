@@ -503,7 +503,7 @@ test("thinking indicator shows elapsed time, supports reduced motion and cancels
     page.getByLabel("Nome do alimento", { exact: true }),
   ).toHaveValue("Manter estes dados");
   await expect(page.getByAltText("Fotografia do produto")).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("Análise cancelada");
+  await expect(page.getByRole("status").filter({ hasText: "Análise cancelada" })).toBeVisible();
 });
 
 test("one photo picker fills nutrition and estimated portions; units and half packs persist", async ({

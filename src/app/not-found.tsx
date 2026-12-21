@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
 
+export const metadata = {
+  // The root template does not apply to a page of the root segment itself.
+  title: "Página não encontrada — Gym Tracker",
+};
+
 /**
  * Rendered per request on purpose. A prerendered 404 has no nonce on its
  * script tags, so the CSP in proxy.ts would block every one of them and the

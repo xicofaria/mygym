@@ -1,9 +1,13 @@
 "use client";
 
+import { AuthField, AuthFormError, useFieldErrors } from "@/components/auth-form";
+import { currentPasswordRule, emailRule } from "@/lib/auth-input";
 import { useFormAction } from "@/lib/use-action";
 import { login, type LoginState } from "./actions";
 
 const initialState: LoginState = { error: null };
+
+const rules = { email: emailRule, password: currentPasswordRule };
 
 export function LoginForm() {
   const { state, submit: handleSubmit, pending } = useFormAction(
@@ -11,54 +15,38 @@ export function LoginForm() {
     initialState,
     (error) => ({ error }),
   );
+  const fields = useFieldErrors(rules);
 
   return (
-    <form onSubmit={handleSubmit} className="card flex flex-col gap-4">
-      <div>
-        <label className="label" htmlFor="email">
-          Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          maxLength={254}
-          required
-          className="input"
-          placeholder="tu@exemplo.com"
-        />
-      </div>
-      <div>
-        <label className="label" htmlFor="password">
-          Palavra-passe
-        </label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          maxLength={256}
-          required
-          className="input"
-          placeholder="••••••••"
-        />
-      </div>
+    <form {...fields.formProps(handleSubmit)} className="card flex flex-col gap-4">
+      <AuthField
+        name="email"
+        label="Email"
+        type="email"
+        autoComplete="username"
+        maxLength={254}
+        placeholder="tu@exemplo.com"
+        error={fields.errors.email}
+      />
+      <AuthField
+        name="password"
+        label="Palavra-passe"
+        type="password"
+        autoComplete="current-password"
+        maxLength={256}
+        error={fields.errors.password}
+      />
 
-      {state.error && (
-        <p className="text-sm font-medium text-red-600 dark:text-red-400">
-          {state.error}
-        </p>
-      )}
+      <AuthFormError message={state.error} />
 
-      <button type="submit" className="btn-primary" disabled={pending}>
+      <button type="submit" className="btn-primary min-h-11" disabled={pending}>
         {pending ? "A iniciar sessão…" : "Iniciar sessão"}
       </button>
       <div className="flex items-center justify-between text-sm">
-        <a href="/recuperar" className="underline">
+        <a href="/recuperar" className="inline-flex min-h-11 items-center underline">
           Esqueceste a palavra-passe?
         </a>
-        <a href="/registo" className="underline">
+        <a href="/registo" className="inline-flex min-h-11 items-center underline">
           Criar conta
         </a>
       </div>
