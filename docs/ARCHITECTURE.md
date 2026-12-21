@@ -21,7 +21,8 @@ in plain JS). Writes are **server actions colocated in each feature's
 `actions.ts`** — they `requireUser()`, validate with Zod, mutate via Drizzle,
 `revalidatePath(...)`, then `redirect(...)`. Client components call actions
 directly with **typed objects** for structured data (e.g. `createWorkout({ date,
-entries })`); public account forms also use `FormData`; inspect their current submit handlers.
+entries })`) through `useAction`; the login, registration, recovery, reset and
+`/conta` forms post `FormData` through `useFormAction`, both in `src/lib/use-action.ts`.
 Multi-step writes must use a database transaction. Update and delete actions
 must re-read ownership from the signed-in user instead of trusting client data.
 

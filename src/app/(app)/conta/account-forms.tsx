@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { unstable_rethrow } from "next/navigation";
+import { useFormAction } from "@/lib/use-action";
 import {
   changeEmail,
   changePassword,
@@ -12,6 +12,9 @@ import {
 } from "./actions";
 
 const initial: AccountState = { error: null };
+const offline: AccountState = {
+  error: "Sem ligação ao servidor. Tenta novamente.",
+};
 
 function Feedback({ state }: { state: AccountState }) {
   if (state.error)
@@ -29,32 +32,6 @@ function Feedback({ state }: { state: AccountState }) {
   return null;
 }
 
-/** Server actions via onSubmit: useActionState engolia submissões repetidas. */
-function useAction<R extends AccountState>(
-  action: (prev: R, formData: FormData) => Promise<R>,
-) {
-  const [state, setState] = useState<R>(initial as R);
-  const [pending, setPending] = useState(false);
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    setPending(true);
-    try {
-      const result = await action(state, new FormData(event.currentTarget));
-      if (result) setState(result);
-    } catch (error) {
-      // `redirect()` numa server action lança um erro de controlo que o Next
-      // usa para navegar. Engoli-lo aqui pintava «sem ligação ao servidor» por
-      // cima de uma operação bem-sucedida, um instante antes da navegação.
-      unstable_rethrow(error);
-      setState({ error: "Sem ligação ao servidor. Tenta novamente." } as R);
-    }
-    // Não corre num redirect: o botão fica desativado durante a navegação.
-    setPending(false);
-  }
-  return { state, submit, pending };
-}
-
 export function AccountForms({
   name,
   email,
@@ -66,11 +43,11 @@ export function AccountForms({
   emailVerified: boolean;
   weeklyReport: boolean;
 }) {
-  const nameForm = useAction(updateName);
-  const pwForm = useAction(changePassword);
-  const emailForm = useAction(changeEmail);
-  const reportForm = useAction(setWeeklyReport);
-  const deleteForm = useAction(deleteAccount);
+  const nameForm = useFormAction(updateName, initial, offline);
+  const pwForm = useFormAction(changePassword, initial, offline);
+  const emailForm = useFormAction(changeEmail, initial, offline);
+  const reportForm = useFormAction(setWeeklyReport, initial, offline);
+  const deleteForm = useFormAction(deleteAccount, initial, offline);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (

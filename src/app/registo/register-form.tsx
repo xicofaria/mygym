@@ -1,32 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { unstable_rethrow } from "next/navigation";
+import { useFormAction } from "@/lib/use-action";
 import { register, type RegisterState } from "./actions";
 
 const initialState: RegisterState = { error: null };
 
 export function RegisterForm() {
-  const [state, setState] = useState<RegisterState>(initialState);
-  const [pending, setPending] = useState(false);
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    setPending(true);
-    try {
-      const result = await register(state, new FormData(event.currentTarget));
-      if (result) setState(result);
-    } catch (error) {
-      // `redirect()` numa server action lança um erro de controlo que o Next
-      // usa para navegar. Engoli-lo aqui pintava «sem ligação ao servidor» por
-      // cima de uma operação bem-sucedida, um instante antes da navegação.
-      unstable_rethrow(error);
-      setState({ error: "Sem ligação ao servidor. Tenta novamente." });
-    }
-    // Não corre num redirect: o botão fica desativado durante a navegação.
-    setPending(false);
-  }
+  const { state, submit: handleSubmit, pending } = useFormAction(
+    register,
+    initialState,
+    { error: "Sem ligação ao servidor. Tenta novamente." },
+  );
 
   return (
     <form onSubmit={handleSubmit} className="card flex flex-col gap-4">
