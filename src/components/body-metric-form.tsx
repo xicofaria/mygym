@@ -121,11 +121,13 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
       const field = FIELDS.find((f) => f.key === issue.path[0]);
       if (field && field.key !== "weightKg") setOtherMeasuresOpen(true);
       setError(
-        field
-          ? `Verifica ${field.label.toLocaleLowerCase("pt-PT")}. Usa ponto ou vírgula e respeita o limite de ${field.max}.`
-          : issue.path.length === 0
-            ? issue.message
-            : "Verifica a data e as notas da medição.",
+        field?.key === "heightCm"
+          ? issue.message
+          : field
+            ? `Verifica ${field.label.toLocaleLowerCase("pt-PT")}. Usa ponto ou vírgula e respeita o limite de ${field.max}.`
+            : issue.path.length === 0
+              ? issue.message
+              : "Verifica a data e as notas da medição.",
       );
       return;
     }
@@ -197,7 +199,7 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
                 setDirty(true);
                 setValues((v) => ({ ...v, [f.key]: e.target.value }))
               }}
-              placeholder="—"
+              placeholder={f.key === "heightCm" ? "ex.: 178" : "—"}
             />
           </div>
         ));

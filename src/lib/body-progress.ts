@@ -1,3 +1,4 @@
+import { normalizeHeightCm } from "./body-height";
 import { lisbonDateKey, round } from "./format";
 import { addUtcDays, dateFromKey } from "./workout-calendar";
 
@@ -210,9 +211,14 @@ export function buildBodyProgress(
     };
   });
 
+  // Heights saved before validation existed may be in metres or implausible.
   const heightCm =
-    ascending.filter((metric) => metric.heightCm != null).at(-1)?.heightCm ??
-    null;
+    ascending
+      .map((metric) =>
+        metric.heightCm == null ? null : normalizeHeightCm(metric.heightCm),
+      )
+      .filter((height) => height != null)
+      .at(-1) ?? null;
   const latestWeight = fields.find((field) => field.key === "weightKg")?.latest;
 
   return {

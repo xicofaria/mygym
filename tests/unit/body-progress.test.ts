@@ -99,6 +99,22 @@ test("derives BMI from the latest weight and the last recorded height", () => {
   assert.equal(buildBodyProgress([], "all", TODAY).bmi, null);
 });
 
+test("never derives BMI from an implausible stored height", () => {
+  const withHeight = (...heights: number[]) =>
+    buildBodyProgress(
+      heights.map((heightCm) =>
+        metric("2026-07-28", { weightKg: 80.6, heightCm }),
+      ),
+      "all",
+      TODAY,
+    );
+
+  assert.equal(withHeight(1.78).heightCm, 178);
+  assert.equal(withHeight(1.78).bmi, 25.4);
+  assert.equal(withHeight(178, 17.8).heightCm, 178);
+  assert.equal(withHeight(17.8).bmi, null);
+});
+
 test("history rows carry deltas against the previous entry with that measure", () => {
   const progress = buildBodyProgress(FIXTURES, "30d", TODAY);
 
