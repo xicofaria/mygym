@@ -199,6 +199,8 @@ test("o descanso arranca com a série, conta com o ecrã desligado e avisa no fi
 
 test("um exercício meu com o nome de um do catálogo distingue-se na lista", async ({ page }) => {
   await register(page);
+  // The common one is only offered beside an own one while it is in use.
+  await logSession(page, "2026-01-05", "60");
   await page.goto("/exercises");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "+ Novo exercício" }).click();

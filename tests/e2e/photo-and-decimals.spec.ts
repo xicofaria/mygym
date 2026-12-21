@@ -106,7 +106,9 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
   await expect(page.getByLabel("Exercício 2")).toHaveCount(0);
   await page.getByRole("button", { name: /Usar Prensa de pernas/ }).click();
   await expect(page.getByLabel("Exercício 2")).toHaveValue(String(id));
-  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("2,8");
+  await expect(
+    page.getByLabel("Peso (kg) da série 1 de Remada com barra"),
+  ).toHaveValue("2,8");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
