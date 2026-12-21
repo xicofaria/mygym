@@ -8,7 +8,8 @@ import { plannedWorkoutGroups, plannedWorkouts, routineGroups } from "@/db/schem
 import { requireUser } from "@/lib/auth";
 import { dateFromKey } from "@/lib/workout-calendar";
 import { isMonthKey } from "@/lib/month-calendar";
-import { groupNamesSchema, normalizeGroupNames } from "@/lib/muscle-groups";
+import { groupNamesSchema } from "@/lib/muscle-group-input";
+import { normalizeGroupNames } from "@/lib/muscle-groups";
 import { getRoutine } from "@/lib/workout-queries";
 import { isWeekday, planRoutineApplication } from "@/lib/routine";
 

@@ -116,7 +116,7 @@ weekly routine in `workouts/routine/actions.ts` and templates in
 `workouts/templates/actions.ts`. A rollback whose message is the answer to the
 person (a plan already completed, a template removed meanwhile) throws
 `TransactionRollback` from `src/lib/transaction.ts` with that message.
-`groupNamesSchema` in `muscle-groups.ts` holds the wire limits for groups.
+`groupNamesSchema` in `muscle-group-input.ts` holds the wire limits for groups.
 
 ## Contas e relatórios
 

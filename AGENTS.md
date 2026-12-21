@@ -47,8 +47,8 @@
   contratos em [DOMAIN_RULES](docs/DOMAIN_RULES.md) e [TESTING](docs/TESTING.md) em inglês.
 - Comentar o porquê, nunca o quê: a restrição escondida, o incidente que originou
   a solução alternativa, o que surpreenderia quem lê. Se o nome já explica, não comentar.
-- Chamar Server Actions a partir do cliente só através de `useAction`
-  (`src/lib/use-action.ts`). `redirect()` lança uma exceção: apanhá-la sem
+- Chamar Server Actions a partir do cliente só através de `useAction` ou, em
+  formulários que enviam `FormData`, `useFormAction` (`src/lib/use-action.ts`). `redirect()` lança uma exceção: apanhá-la sem
   `unstable_rethrow` transforma uma navegação num falso erro de rede, como já
   aconteceu neste repositório.
 - Reconhecimento por fotografia: o transporte para os fornecedores é partilhado em

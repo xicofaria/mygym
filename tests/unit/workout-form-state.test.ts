@@ -29,7 +29,9 @@ test("a restored draft replaces fields and marks the form dirty and saved", () =
   });
   assert.equal(state.date, "2026-12-20");
   assert.deepEqual(state.rows, draft.rows);
-  assert.equal(state.dirty && state.draftSaved && state.restoredDraft, true);
+  assert.equal(state.dirty, true);
+  assert.equal(state.draftSaved, true);
+  assert.equal(state.restoredDraft, true);
   assert.equal(state.needsResumeChoice, true);
   assert.equal(state.draftReady, true);
   const empty = workoutFormReducer(blank(), {

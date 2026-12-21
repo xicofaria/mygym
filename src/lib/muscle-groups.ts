@@ -3,8 +3,6 @@
  * usual split, but a group is just a label — anything the user types is valid.
  */
 
-import { z } from "zod";
-
 export const MUSCLE_GROUP_SUGGESTIONS = [
   "Peito",
   "Dorsal",
@@ -24,11 +22,6 @@ export const MUSCLE_GROUP_SUGGESTIONS = [
 
 export const MAX_GROUP_NAME_LENGTH = 30;
 export const MAX_GROUPS_PER_DAY = 8;
-
-/** Wire limits only; `normalizeGroupNames()` produces the stored form. */
-export const groupNamesSchema = z
-  .array(z.string().max(MAX_GROUP_NAME_LENGTH))
-  .max(MAX_GROUPS_PER_DAY);
 
 const LEGACY_MUSCLE_GROUP_LABELS: Readonly<Record<string, string>> = {
   arms: "Braços",

@@ -17,7 +17,8 @@ import {
   isDateKey,
   isPlannableDateKey,
 } from "@/lib/workout-calendar";
-import { groupNamesSchema, normalizeGroupNames } from "@/lib/muscle-groups";
+import { groupNamesSchema } from "@/lib/muscle-group-input";
+import { normalizeGroupNames } from "@/lib/muscle-groups";
 
 const plannedWorkoutSchema = z.object({
   date: z.string().refine(isDateKey),
