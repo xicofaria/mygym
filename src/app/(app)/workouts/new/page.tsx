@@ -6,8 +6,8 @@ import {
   getLastPerformanceByExercise,
 } from "@/lib/exercise-queries";
 import {
-  getLatestWorkoutForRepeat,
   getPlannedWorkout,
+  getWorkoutForRepeat,
   getWorkoutTemplate,
   getWorkoutTemplates,
 } from "@/lib/workout-queries";
@@ -51,7 +51,8 @@ export default async function NewWorkoutPage({
   } = await searchParams;
   const templateId = readPositiveInteger(templateParam);
   const plannedWorkoutId = readPositiveInteger(planParam);
-  const shouldRepeat = repeat === "last";
+  const repeatId = readPositiveInteger(repeat);
+  const shouldRepeat = repeat === "last" || repeatId != null;
   const requestedDate = readDateKey(dateParam);
 
   const linkedPlan = plannedWorkoutId
@@ -66,7 +67,9 @@ export default async function NewWorkoutPage({
       !shouldRepeat && templateId != null
         ? getWorkoutTemplate(templateId, user.id)
         : Promise.resolve(null),
-      shouldRepeat ? getLatestWorkoutForRepeat(user.id) : Promise.resolve(null),
+      shouldRepeat
+        ? getWorkoutForRepeat(user.id, repeatId ?? undefined)
+        : Promise.resolve(null),
       getLastPerformanceByExercise(user.id),
     ]);
 
@@ -119,7 +122,12 @@ export default async function NewWorkoutPage({
     initialDate ? `date:${initialDate}` : null,
     linkedPlan ? `plan:${linkedPlan.id}` : null,
     activeTemplate ? `tpl:${activeTemplate.id}` : null,
-    repeatedWorkout ? "repeat" : null,
+    // By the id asked for: the draft must survive the original being deleted.
+    repeatId != null
+      ? `repeat:${repeatId}`
+      : repeatedWorkout
+        ? "repeat"
+        : null,
     typeof session === "string" && /^[a-f0-9-]{36}$/.test(session) ? `session:${session}` : null,
   ]
     .filter(Boolean)
@@ -128,7 +136,13 @@ export default async function NewWorkoutPage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title={repeatedWorkout ? "Repetir último treino" : "Registar treino"}
+        title={
+          !repeatedWorkout
+            ? "Registar treino"
+            : repeatId != null
+              ? "Repetir treino"
+              : "Repetir último treino"
+        }
       />
 
       {templates.length > 0 && (

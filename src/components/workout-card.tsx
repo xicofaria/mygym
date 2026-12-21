@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { fmtDate, fmtSet } from "@/lib/format";
+import { countsForProgress } from "@/lib/set-metrics";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
 import { deleteWorkout } from "@/app/(app)/workouts/actions";
 import { DeleteButton } from "./delete-button";
+
+const ACTION =
+  "inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30";
 
 export function WorkoutCard({
   workout,
@@ -13,23 +17,26 @@ export function WorkoutCard({
 }) {
   return (
     <div className="card">
-      <div className="mb-2.5 flex items-center justify-between">
+      <div className="-mt-2 mb-1 flex items-center justify-between gap-2">
         <span className="font-semibold">{fmtDate(workout.date)}</span>
-        {deletable && (
-          <div className="flex items-center gap-1">
-            <Link
-              href={`/workouts/${workout.id}/edit`}
-              className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
-            >
-              Editar
-            </Link>
-            <DeleteButton
-              action={deleteWorkout}
-              id={workout.id}
-              confirmText="Eliminar este treino?"
-            />
-          </div>
-        )}
+        <div className="-mr-2 flex items-center gap-1">
+          <Link href={`/workouts/new?repeat=${workout.id}`} className={ACTION}>
+            Repetir
+            <span className="sr-only"> treino de {fmtDate(workout.date)}</span>
+          </Link>
+          {deletable && (
+            <>
+              <Link href={`/workouts/${workout.id}/edit`} className={ACTION}>
+                Editar
+              </Link>
+              <DeleteButton
+                action={deleteWorkout}
+                id={workout.id}
+                confirmText="Eliminar este treino?"
+              />
+            </>
+          )}
+        </div>
       </div>
 
       <ul className="flex flex-col gap-2.5">
@@ -56,11 +63,11 @@ export function WorkoutCard({
                 <path d="m9 5 7 7-7 7" />
               </svg>
             </Link>
-            <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
-              {g.sets.map((s, i) => (
-                <span key={i}>{fmtSet(s)}</span>
-              ))}
-            </div>
+            <SetLine
+              label="Aquecimento"
+              sets={g.sets.filter((s) => !countsForProgress(s))}
+            />
+            <SetLine sets={g.sets.filter(countsForProgress)} />
           </li>
         ))}
       </ul>
@@ -70,6 +77,24 @@ export function WorkoutCard({
           {workout.notes}
         </p>
       )}
+    </div>
+  );
+}
+
+function SetLine({
+  sets,
+  label,
+}: {
+  sets: { weight: number; reps: number }[];
+  label?: string;
+}) {
+  if (sets.length === 0) return null;
+  return (
+    <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
+      {label && <span className="italic">{label}:</span>}
+      {sets.map((s, i) => (
+        <span key={i}>{fmtSet(s)}</span>
+      ))}
     </div>
   );
 }

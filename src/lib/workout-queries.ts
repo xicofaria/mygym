@@ -19,7 +19,7 @@ export type WorkoutWithSets = {
   groups: {
     exerciseId: number;
     exerciseName: string;
-    sets: { setNumber: number; reps: number; weight: number }[];
+    sets: { kind: SetKind; reps: number; weight: number }[];
   }[];
 };
 
@@ -57,7 +57,7 @@ export async function getWorkouts(
         byExercise.set(s.exerciseId, g);
         groups.push(g);
       }
-      g.sets.push({ setNumber: s.setNumber, reps: s.reps, weight: s.weight });
+      g.sets.push({ kind: s.kind, reps: s.reps, weight: s.weight });
     }
     return { id: w.id, date: w.date, notes: w.notes, groups };
   });
@@ -112,18 +112,31 @@ export async function getWorkoutForEdit(
   return workoutToFormData(row);
 }
 
-/** The latest workout for quickly starting a new session with the same sets. */
-export async function getLatestWorkoutForRepeat(
+/**
+ * One of the user's own workouts (the latest without an `id`) to start a new
+ * session from. RIR describes how that day felt, so it is not carried over.
+ */
+export async function getWorkoutForRepeat(
   userId: number,
+  id?: number,
 ): Promise<WorkoutFormData | null> {
   const row = await db.query.workouts.findFirst({
-    where: eq(workouts.userId, userId),
+    where: and(
+      eq(workouts.userId, userId),
+      id == null ? undefined : eq(workouts.id, id),
+    ),
     orderBy: [desc(workouts.date), desc(workouts.id)],
     with: {
       sets: { orderBy: (set, { asc }) => [asc(set.id)] },
     },
   });
-  return workoutToFormData(row);
+  const workout = await workoutToFormData(row);
+  return (
+    workout && {
+      ...workout,
+      entries: workout.entries.map((entry) => ({ ...entry, rir: null })),
+    }
+  );
 }
 
 type TemplateWithExercises = {
