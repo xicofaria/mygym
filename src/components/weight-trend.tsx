@@ -7,7 +7,7 @@ import {
 import { weightTicks } from "@/lib/chart-ticks";
 import { fmtDate, fmtKgChange, fmtNumber } from "@/lib/format";
 
-const COLOR = "#4f46e5";
+const COLOR = "var(--chart-trend)";
 
 const missingDays = (days: number) => {
   const missing = MIN_WEIGH_IN_DAYS - days;
