@@ -32,7 +32,7 @@ export function DeleteButton({
             : undefined;
         });
       }}
-      className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
     >
       <svg
         viewBox="0 0 24 24"

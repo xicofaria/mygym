@@ -77,7 +77,7 @@ export function WorkoutCalendar({
             {calendar.weeks.map((week) => (
               <div key={week.startDate} className="relative w-3 shrink-0">
                 {week.monthStart && (
-                  <span className="absolute left-0 whitespace-nowrap text-[10px] capitalize text-zinc-400 dark:text-zinc-500">
+                  <span className="absolute left-0 whitespace-nowrap text-[10px] capitalize text-zinc-500 dark:text-zinc-400">
                     {fmtShortMonth(week.monthStart)}
                   </span>
                 )}
@@ -87,7 +87,7 @@ export function WorkoutCalendar({
 
           <div className="flex items-start">
             <div
-              className="sticky left-0 z-10 mr-2 grid grid-rows-7 gap-1 bg-white text-[9px] leading-3 text-zinc-400 dark:bg-zinc-900 dark:text-zinc-500"
+              className="sticky left-0 z-10 mr-2 grid grid-rows-7 gap-1 bg-white text-[9px] leading-3 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400"
               aria-hidden="true"
             >
               {DAY_LABELS.map((label, index) => (
@@ -133,7 +133,7 @@ export function WorkoutCalendar({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-zinc-400 dark:text-zinc-500">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
         <span>Seleciona um dia colorido para ver os treinos.</span>
         <div className="flex items-center gap-1.5" aria-label="Escala de intensidade">
           <span>Menos</span>
