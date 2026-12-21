@@ -1,29 +1,34 @@
 import { decimalInput } from "@/lib/format";
-import type { SetKind } from "@/lib/workout";
+import type { LastPerformance, PerformedSet } from "@/lib/last-performance";
+import {
+  adjustRow,
+  confirmRow,
+  emptyRow,
+  fitToSession,
+  groupRows,
+  isPending,
+  nextRow,
+  NO_EXERCISE,
+  suggestedRow,
+  unconfirmRow,
+  type RowError,
+  type WorkoutRow,
+} from "./set-rows";
 
-export type WorkoutRow = {
-  exerciseId: number;
-  reps: string;
-  weight: string;
-  /** Absent in blank rows and older drafts: the server defaults to working. */
-  kind?: SetKind;
-  rir?: number | null;
-};
-export type InitialWorkoutRow = {
-  exerciseId: number;
-  reps?: number;
-  weight?: number;
-  kind?: SetKind;
-  rir?: number | null;
-};
+type StoredSet = PerformedSet & { exerciseId: number; rir: number | null };
+
+/** What the form opens with. Only an existing workout has sets already done. */
+export type WorkoutStart =
+  | { type: "blank" }
+  | { type: "template"; exerciseIds: number[] }
+  | { type: "repeat"; sets: StoredSet[] }
+  | { type: "edit"; sets: StoredSet[] };
+
 export type WorkoutDraftData = {
   date: string;
   notes: string;
   rows: WorkoutRow[];
 };
-
-/** Zero is a placeholder, never a catalogue choice or a valid persisted ID. */
-const NO_EXERCISE = 0;
 
 /**
  * The fields and the local-draft lifecycle change together: every edit marks
@@ -35,6 +40,12 @@ export type WorkoutFormState = WorkoutDraftData & {
   restoredDraft: boolean;
   draftSaved: boolean;
   needsResumeChoice: boolean;
+  /** Cleared by any edit to the sets: an index would point at another row. */
+  rowError: RowError | null;
+  /** The date changed, so the suggestions may come from a later session. */
+  suggestionsOutdated: boolean;
+  /** Repeating a workout is explicit: its sets do not depend on the date. */
+  repeating: boolean;
 };
 
 export type WorkoutFormAction =
@@ -42,50 +53,96 @@ export type WorkoutFormAction =
   | { type: "date"; value: string }
   | { type: "notes"; value: string }
   | { type: "updateRow"; index: number; patch: Partial<WorkoutRow> }
-  | { type: "addSet" }
-  | { type: "duplicateRow"; index: number }
+  | { type: "confirm"; indices: number[] }
+  | { type: "unconfirm"; index: number }
+  | { type: "adjust"; index: number; field: "weight" | "reps"; delta: number }
+  | { type: "addSet"; after: number }
   | { type: "removeRow"; index: number }
-  | { type: "useExercise"; exerciseId: number }
-  | { type: "setGroupExercise"; indices: number[]; exerciseId: number }
+  | { type: "useExercise"; exerciseId: number; session?: PerformedSet[] }
+  | {
+      type: "setGroupExercise";
+      indices: number[];
+      exerciseId: number;
+      session?: PerformedSet[];
+    }
+  /** What came before the new date is known. */
+  | { type: "performance"; performance: LastPerformance }
   | { type: "addExerciseBlock" }
+  | { type: "invalid"; error: RowError }
   | { type: "draftSaved"; saved: boolean }
   | { type: "resume" }
   | { type: "saved" }
   | { type: "discarded" };
 
-const emptyRow = (exerciseId = NO_EXERCISE): WorkoutRow => ({
-  exerciseId,
-  reps: "",
-  weight: "",
-});
+function initialRows(
+  start: WorkoutStart,
+  performance: LastPerformance,
+): WorkoutRow[] {
+  switch (start.type) {
+    case "blank":
+      return [];
+    case "template":
+      return start.exerciseIds.reduce<WorkoutRow[]>(
+        (rows, exerciseId) => [
+          ...rows,
+          ...fitToSession(
+            [],
+            exerciseId,
+            sessionAfter(rows, exerciseId, performance[exerciseId]?.sets),
+            true,
+          ),
+        ],
+        [],
+      );
+    case "repeat":
+      return start.sets.map((set) => suggestedRow(set.exerciseId, set));
+    case "edit":
+      return start.sets.map((set) => ({
+        exerciseId: set.exerciseId,
+        weight: decimalInput(set.weight),
+        reps: String(set.reps),
+        kind: set.kind,
+        rir: set.rir,
+        done: true,
+      }));
+  }
+}
+
+/** Sets of the last session not yet laid out by an earlier block. */
+function sessionAfter(
+  earlier: readonly WorkoutRow[],
+  exerciseId: number,
+  session: readonly PerformedSet[] = [],
+): readonly PerformedSet[] {
+  return session.slice(
+    earlier.filter((row) => row.exerciseId === exerciseId).length,
+  );
+}
 
 export function initialWorkoutFormState({
-  rows,
+  start,
   date,
   notes,
+  performance,
 }: {
-  rows?: InitialWorkoutRow[];
+  start: WorkoutStart;
   date: string;
   notes?: string;
+  performance: LastPerformance;
 }): WorkoutFormState {
+  const rows = initialRows(start, performance);
   return {
     date,
     notes: notes ?? "",
-    rows:
-      rows && rows.length > 0
-        ? rows.map((row) => ({
-            exerciseId: row.exerciseId,
-            reps: row.reps == null ? "" : String(row.reps),
-            weight: row.weight == null ? "" : decimalInput(row.weight),
-            kind: row.kind,
-            rir: row.rir,
-          }))
-        : [emptyRow()],
+    rows: rows.length > 0 ? rows : [emptyRow()],
+    suggestionsOutdated: false,
+    repeating: start.type === "repeat",
     dirty: false,
     draftReady: false,
     restoredDraft: false,
     draftSaved: false,
     needsResumeChoice: false,
+    rowError: null,
   };
 }
 
@@ -93,7 +150,7 @@ function editRows(
   state: WorkoutFormState,
   rows: (current: WorkoutRow[]) => WorkoutRow[],
 ): WorkoutFormState {
-  return { ...state, dirty: true, rows: rows(state.rows) };
+  return { ...state, dirty: true, rowError: null, rows: rows(state.rows) };
 }
 
 export function workoutFormReducer(
@@ -114,53 +171,114 @@ export function workoutFormReducer(
           }
         : { ...state, draftReady: true };
     case "date":
-      return { ...state, date: action.value, dirty: true };
+      return {
+        ...state,
+        date: action.value,
+        dirty: true,
+        suggestionsOutdated: !state.repeating,
+      };
     case "notes":
       return { ...state, notes: action.value, dirty: true };
     case "updateRow":
       return editRows(state, (rows) =>
+        rows.map((row, index) => {
+          if (index !== action.index) return row;
+          const next = { ...row, ...action.patch };
+          return isPending(next) ? { ...next, done: false } : next;
+        }),
+      );
+    case "confirm":
+      return editRows(state, (rows) =>
         rows.map((row, index) =>
-          index === action.index ? { ...row, ...action.patch } : row,
+          action.indices.includes(index) ? confirmRow(row) : row,
+        ),
+      );
+    case "unconfirm":
+      return editRows(state, (rows) =>
+        rows.map((row, index) =>
+          index === action.index ? unconfirmRow(row) : row,
+        ),
+      );
+    case "adjust":
+      return editRows(state, (rows) =>
+        rows.map((row, index) =>
+          index === action.index
+            ? adjustRow(row, action.field, action.delta)
+            : row,
         ),
       );
     case "addSet":
-      return editRows(state, (rows) => {
-        const last = rows[rows.length - 1];
-        return [...rows, last ? { ...last } : emptyRow()];
-      });
-    case "duplicateRow":
       return editRows(state, (rows) => [
-        ...rows.slice(0, action.index + 1),
-        { ...rows[action.index] },
-        ...rows.slice(action.index + 1),
+        ...rows.slice(0, action.after),
+        // Asking for another set is how a typed one is finished.
+        rows[action.after].weight.trim() && rows[action.after].reps.trim()
+          ? { ...rows[action.after], done: true }
+          : rows[action.after],
+        nextRow(rows[action.after]),
+        ...rows.slice(action.after + 1),
       ]);
     case "removeRow":
       return editRows(state, (rows) =>
         rows.length > 1 ? rows.filter((_, index) => index !== action.index) : rows,
       );
     case "useExercise":
-      // Fill the first untouched set before appending one.
+      // Fill the block still waiting for an exercise before appending one.
       return editRows(state, (rows) => {
-        const empty = rows.findIndex(
-          (row) => !row.reps.trim() && !row.weight.trim(),
+        const waiting = rows.findIndex(
+          (row) => row.exerciseId === NO_EXERCISE && isPending(row),
         );
-        return empty === -1
-          ? [...rows, emptyRow(action.exerciseId)]
-          : rows.map((row, index) =>
-              index === empty ? { ...row, exerciseId: action.exerciseId } : row,
-            );
+        const at = waiting === -1 ? rows.length : waiting;
+        const before = rows.slice(0, at);
+        return [
+          ...before,
+          ...fitToSession(
+            [],
+            action.exerciseId,
+            sessionAfter(before, action.exerciseId, action.session),
+            true,
+          ),
+          ...rows.slice(at + 1),
+        ];
       });
     case "setGroupExercise":
-      return editRows(state, (rows) =>
-        rows.map((row, index) =>
-          action.indices.includes(index)
-            ? { ...row, exerciseId: action.exerciseId }
-            : row,
-        ),
-      );
+      return editRows(state, (rows) => {
+        const first = action.indices[0];
+        const before = rows.slice(0, first);
+        return [
+          ...before,
+          ...fitToSession(
+            action.indices.map((index) => rows[index]),
+            action.exerciseId,
+            sessionAfter(before, action.exerciseId, action.session),
+            true,
+          ),
+          ...rows.slice(first + action.indices.length),
+        ];
+      });
+    case "performance":
+      if (!state.suggestionsOutdated) return state;
+      return {
+        ...state,
+        suggestionsOutdated: false,
+        rowError: null,
+        rows: groupRows(state.rows).reduce<WorkoutRow[]>((rows, group) => {
+          const { exerciseId } = group;
+          return [
+            ...rows,
+            ...fitToSession(
+              group.indices.map((index) => state.rows[index]),
+              exerciseId,
+              sessionAfter(rows, exerciseId, action.performance[exerciseId]?.sets),
+              false,
+            ),
+          ];
+        }, []),
+      };
     case "addExerciseBlock":
       // Start a new block without altering any existing set.
       return editRows(state, (rows) => [...rows, emptyRow()]);
+    case "invalid":
+      return { ...state, rowError: action.error };
     case "draftSaved":
       return { ...state, draftSaved: action.saved };
     case "resume":
@@ -170,17 +288,4 @@ export function workoutFormReducer(
     case "discarded":
       return { ...state, dirty: false };
   }
-}
-
-/** Consecutive sets of the same exercise render as one block. */
-export function groupRows(rows: readonly WorkoutRow[]) {
-  return rows.reduce<{ exerciseId: number; indices: number[] }[]>(
-    (groups, row, index) => {
-      const last = groups.at(-1);
-      if (last?.exerciseId === row.exerciseId) last.indices.push(index);
-      else groups.push({ exerciseId: row.exerciseId, indices: [index] });
-      return groups;
-    },
-    [],
-  );
 }

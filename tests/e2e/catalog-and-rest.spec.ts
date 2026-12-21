@@ -51,7 +51,7 @@ test("catalogue aliases, editable metadata and favorites persist, isolated per a
   await page.waitForLoadState("networkidle");
   await expect(
     page
-      .getByLabel("Exercício da série 1", { exact: true })
+      .getByLabel("Exercício 1", { exact: true })
       .locator('optgroup[label="Favoritos"] option'),
   ).toHaveText(["Prensa de pernas"]);
 
@@ -72,39 +72,37 @@ test("grouped sets preserve values and rest timer survives navigation on mobile"
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.goto("/workouts/new");
-  await page.waitForLoadState("networkidle");
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("12");
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
-  await page.getByRole("button", { name: "+ Série neste exercício" }).click();
+  await page.getByRole("button", { name: "+ Série de" }).click();
   await expect(
-    page.getByLabel("Grupo de séries 1", { exact: true }).getByRole("combobox"),
+    page
+      .getByRole("region", { name: "Remada com barra" })
+      .getByRole("combobox"),
   ).toHaveCount(1);
+  await page.getByRole("button", { name: /^Feita: série 2/ }).click();
   await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2,8");
-  await page.getByRole("button", { name: "+ Outro exercício" }).click();
-  await expect(
-    page.getByLabel("Exercício da série 3", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByLabel("Peso (kg) da série 3")).toHaveValue("");
-  await expect(page.getByLabel("Repetições da série 3")).toHaveValue("");
-  await page.getByRole("button", { name: "60s", exact: true }).click();
-  await page.getByRole("button", { name: "Iniciar descanso" }).click();
-  await expect(
-    page.getByRole("button", { name: "Pausar descanso" }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "+ Exercício" }).click();
+  const second = page.getByRole("region", { name: "Exercício por escolher" });
+  await expect(second.getByLabel("Peso (kg) da série 1")).toHaveValue("");
+
+  const rest = page.getByRole("button", { name: /^Descanso \d/ });
+  await rest.click();
+  await page.getByRole("button", { name: "Descansar 300 segundos" }).click();
+  await expect(rest).toHaveAccessibleName(/Descanso 4:5\d/);
   await page.goto("/exercises");
   await page.goto("/workouts/new");
-  await expect(
-    page.getByRole("button", { name: "Pausar descanso" }),
-  ).toBeVisible();
+  await expect(rest).toHaveAccessibleName(/Descanso 4:\d\d/);
   await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2,8");
-  await expect(page.getByLabel("Peso (kg) da série 3")).toHaveValue("");
-  await page.getByRole("button", { name: "Pausar descanso" }).click();
-  const paused = await page.getByLabel("Tempo de descanso").textContent();
+  await rest.click();
+  await page.getByRole("button", { name: "Pausar", exact: true }).click();
+  const paused = (await rest.getAttribute("aria-label"))!;
   await page.reload();
-  await expect(page.getByLabel("Tempo de descanso")).toHaveText(paused!);
+  await expect(rest).toHaveAccessibleName(paused);
+  await rest.click();
   await page.getByRole("button", { name: "Repor", exact: true }).click();
-  await expect(page.getByLabel("Tempo de descanso")).toHaveText("1:30");
+  await expect(rest).toHaveAccessibleName("Descanso 5:00");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

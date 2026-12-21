@@ -12,7 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { useRouter, unstable_rethrow } from "next/navigation";
 import { createWorkout, updateWorkout } from "@/app/(app)/workouts/actions";
-import { fmtDate, toDateInputValue } from "@/lib/format";
+import { fmtDate, plural, toDateInputValue } from "@/lib/format";
 import {
   DRAFT_NOT_KEPT_ON_LEAVE,
   DRAFT_RESTORED,
@@ -23,52 +23,69 @@ import {
   removeLocalDraft,
   writeLocalDraft,
 } from "@/lib/local-draft";
-import type { LastPerformance } from "@/lib/exercise-queries";
-import { parseWeight } from "@/lib/decimal";
+import type { LastPerformance } from "@/lib/last-performance";
 import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
-import { RestTimer } from "@/components/rest-timer";
-import type { SearchableExercise } from "@/lib/exercise-catalog";
+import { RestTimer, type RestTimerHandle } from "@/components/rest-timer";
+import {
+  labelOwnDuplicates,
+  type SearchableExercise,
+} from "@/lib/exercise-catalog";
 import {
   isWorkoutDraft,
   removeLegacyWorkoutDrafts,
   workoutDraftKey,
 } from "@/lib/workout-draft";
+import { isDateKey } from "@/lib/workout-calendar";
 import {
-  groupRows,
   initialWorkoutFormState,
   workoutFormReducer,
-  type InitialWorkoutRow,
+  type WorkoutStart,
 } from "./workout/form-state";
 import { SetGroup } from "./workout/set-group";
+import {
+  confirmRow,
+  groupRows,
+  isPending,
+  readRow,
+  readRows,
+  setNumbers,
+} from "./workout/set-rows";
+import { useLastPerformance } from "./workout/use-last-performance";
 
 type Ex = SearchableExercise;
 
 export function WorkoutForm({
   userId,
   exercises,
-  initialRows,
+  start: initialSets,
   initialDate,
   initialNotes,
   draftScope = "",
-  lastPerformance = {},
+  lastPerformance: initialPerformance,
+  lastPerformanceDate,
   workoutId,
   plannedWorkoutId,
+  resuming = false,
   favoriteIds = [],
   aiProvider = "openai",
 }: {
   userId: number;
   exercises: Ex[];
-  initialRows?: InitialWorkoutRow[];
+  start: WorkoutStart;
   initialDate?: string;
   initialNotes?: string;
   /** Distinguishes drafts of forms opened with different prefills, so a draft
    * left on the blank form never overwrites an explicit date or template. */
   draftScope?: string;
-  lastPerformance?: LastPerformance;
+  /** What came before `lastPerformanceDate`; asked again if the date changes. */
+  lastPerformance: LastPerformance;
+  lastPerformanceDate: string;
   workoutId?: number;
   /** Exact plan this new session completes. Never accepted when editing. */
   plannedWorkoutId?: number;
+  /** Came from a "Continuar treino" link: the choice is already made. */
+  resuming?: boolean;
   favoriteIds?: number[];
   aiProvider?: AIProvider;
 }) {
@@ -76,11 +93,19 @@ export function WorkoutForm({
   const [extraExercises, setExtraExercises] = useState<Ex[]>([]);
   const allExercises = useMemo(() => {
     const known = new Set(exercises.map((ex) => ex.id));
-    return [...exercises, ...extraExercises.filter((ex) => !known.has(ex.id))];
+    return labelOwnDuplicates([
+      ...exercises,
+      ...extraExercises.filter((ex) => !known.has(ex.id)),
+    ]);
   }, [exercises, extraExercises]);
   const [state, dispatch] = useReducer(
     workoutFormReducer,
-    { rows: initialRows, date: initialDate ?? toDateInputValue(), notes: initialNotes },
+    {
+      start: initialSets,
+      date: initialDate ?? toDateInputValue(),
+      notes: initialNotes,
+      performance: initialPerformance,
+    },
     initialWorkoutFormState,
   );
   const {
@@ -92,11 +117,26 @@ export function WorkoutForm({
     restoredDraft,
     draftSaved,
     needsResumeChoice,
+    rowError,
   } = state;
+  const exerciseNames = useMemo(
+    () => new Map(allExercises.map((ex) => [ex.id, ex.name])),
+    [allExercises],
+  );
+  const lastPerformance = useLastPerformance(
+    { date: lastPerformanceDate, performance: initialPerformance },
+    date,
+    workoutId,
+  );
+  useEffect(() => {
+    if (lastPerformance)
+      dispatch({ type: "performance", performance: lastPerformance });
+  }, [lastPerformance]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const submittingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const restRef = useRef<RestTimerHandle>(null);
   const draftKey = workoutDraftKey(userId, workoutId, draftScope);
   const setDraftSaved = (saved: boolean) =>
     dispatch({ type: "draftSaved", saved });
@@ -111,13 +151,16 @@ export function WorkoutForm({
         type: "loaded",
         draft,
         needsResumeChoice:
-          draft != null && workoutId == null && draft.date !== toDateInputValue(),
+          draft != null &&
+          workoutId == null &&
+          !resuming &&
+          draft.date !== toDateInputValue(),
       });
     });
     return () => {
       cancelled = true;
     };
-  }, [draftKey, draftScope, workoutId]);
+  }, [draftKey, draftScope, resuming, workoutId]);
 
   useEffect(() => {
     if (!draftReady || !dirty || needsResumeChoice || submittingRef.current) return;
@@ -125,42 +168,32 @@ export function WorkoutForm({
     queueMicrotask(() => dispatch({ type: "draftSaved", saved }));
   }, [date, dirty, draftKey, draftReady, needsResumeChoice, notes, rows]);
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  // A new object on every attempt, so saving again goes back to the field.
+  useEffect(() => {
+    if (!rowError) return;
+    const field = formRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  }, [rowError]);
+
+  function save() {
     if (submittingRef.current || needsResumeChoice) return;
     setError(null);
-    const entries = rows.map((r) => ({
-      exerciseId: Number(r.exerciseId),
-      reps: r.reps.trim() === "" ? Number.NaN : Number(r.reps),
-      // `Number("")` is zero; keep an empty weight invalid while still
-      // allowing an explicitly entered 0 kg for bodyweight movements.
-      weight: parseWeight(r.weight),
-      kind: r.kind,
-      rir: r.rir,
-    }));
-
-    if (
-      entries.length === 0 ||
-      entries.every((r) => !Number.isFinite(r.weight))
-    ) {
-      setError("Adiciona pelo menos uma série com repetições e peso.");
+    if (!isDateKey(date)) {
+      setError("Indica a data do treino.");
       return;
     }
-    const invalidIndex = entries.findIndex(
-      (r) =>
-        !allExercises.some((ex) => ex.id === r.exerciseId) ||
-        !Number.isInteger(r.reps) ||
-        r.reps < 1 ||
-        r.reps > 1000 ||
-        !Number.isFinite(r.weight) ||
-        r.weight < 0 ||
-        r.weight > 2000,
-    );
-    if (invalidIndex !== -1) {
+    const read = readRows(rows, exerciseNames);
+    if ("error" in read) {
+      dispatch({ type: "invalid", error: read.error });
+      return;
+    }
+    const { entries } = read;
+    if (entries.length === 0) {
       setError(
-        !allExercises.some((ex) => ex.id === entries[invalidIndex].exerciseId)
-          ? `Escolhe o exercício da série ${invalidIndex + 1}.`
-          : `Verifica a série ${invalidIndex + 1}: indica 1 a 1000 repetições e um peso entre 0 e 2000 kg.`,
+        "Ainda não há séries feitas. Toca em ✓ nas que fizeste ou escreve o peso e as repetições.",
       );
       return;
     }
@@ -219,7 +252,11 @@ export function WorkoutForm({
   }
 
   const addExerciseRow = (exerciseId: number) =>
-    dispatch({ type: "useExercise", exerciseId });
+    dispatch({
+      type: "useExercise",
+      exerciseId,
+      session: lastPerformance?.[exerciseId]?.sets,
+    });
   function chooseFromList() {
     // Render first, always: the photo card collapses and would move the target.
     flushSync(() => {
@@ -232,15 +269,52 @@ export function WorkoutForm({
     search?.scrollIntoView({ block: "center" });
     search?.focus({ preventScroll: true });
   }
-  const recentIds = Object.entries(lastPerformance)
+  const recentIds = Object.entries(lastPerformance ?? initialPerformance)
     .sort((a, b) => b[1].date.localeCompare(a[1].date))
     .map(([id]) => Number(id));
 
+  const numbers = setNumbers(rows);
+  const pendingSets = rows.filter(isPending).length;
+
+  function confirmSets(indices: number[]) {
+    for (const index of indices) {
+      const read = readRow(
+        confirmRow(rows[index]),
+        numbers[index],
+        exerciseNames.get(rows[index].exerciseId),
+      );
+      if ("error" in read) {
+        dispatch({ type: "invalid", error: { ...read.error, index } });
+        return;
+      }
+    }
+    dispatch({ type: "confirm", indices });
+    startRest();
+  }
+
+  // Typing up a session from another day is not training: nobody is resting.
+  function startRest() {
+    if (date === toDateInputValue()) restRef.current?.setDone();
+  }
+
+  function addSet(after: number) {
+    const { done, weight, reps } = rows[after];
+    if (!done && weight.trim() && reps.trim()) startRest();
+    dispatch({ type: "addSet", after });
+  }
+
   return (
-    <form ref={formRef} onSubmit={submit} aria-busy={pending} className="flex flex-col gap-4">
+    // Nothing here submits the form: Enter ("Ir" on a phone keyboard) in the
+    // middle of a session used to save the workout and leave the page.
+    <form
+      ref={formRef}
+      onSubmit={(event) => event.preventDefault()}
+      aria-busy={pending}
+      className="flex flex-col gap-4"
+    >
       {needsResumeChoice && <section aria-label="Retomar rascunho" className="card flex flex-col gap-3">
         <h2 className="font-semibold">Tens um treino de {fmtDate(date)} por guardar</h2>
-        <p className="text-sm">Continuar mantém a data original. Começar hoje conserva este rascunho para retomares no Início.</p>
+        <p className="text-sm">Continuar mantém a data original. Começar hoje conserva este rascunho para o retomares em Treinos.</p>
         <button type="button" className="btn-primary" onClick={() => dispatch({ type: "resume" })}>Continuar este treino</button>
         <button type="button" className="btn-ghost" onClick={() => router.push(`/workouts/new?session=${crypto.randomUUID()}`)}>Começar um treino hoje</button>
       </section>}
@@ -269,6 +343,10 @@ export function WorkoutForm({
             value={notes}
             onChange={(e) => dispatch({ type: "notes", value: e.target.value })}
             placeholder="Como correu?"
+            enterKeyHint="done"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+            }}
           />
         </div>
       </div>
@@ -283,7 +361,7 @@ export function WorkoutForm({
           setExtraExercises((current) =>
             current.some((ex) => ex.id === exercise.id)
               ? current
-              : [...current, exercise],
+              : [...current, { ...exercise, userId }],
           );
           addExerciseRow(exercise.id);
         }}
@@ -292,52 +370,44 @@ export function WorkoutForm({
       <div className="flex items-baseline justify-between">
         <h2 className="font-semibold">Exercícios e séries</h2>
         <span className="text-xs text-zinc-500">
-          {rows.length} {rows.length === 1 ? "série" : "séries"}
+          {pendingSets > 0
+            ? `${rows.length - pendingSets} de ${plural(rows.length, "série feita", "séries feitas")}`
+            : plural(rows.length, "série", "séries")}
         </span>
       </div>
+      <p className="-mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+        ✓ marca a série como feita. A marca aquecimento. Os valores a cinzento
+        são sugestões: não ficam guardados.
+      </p>
       <div className="flex flex-col gap-5">
-        {groupRows(rows).map((group) => (
+        {groupRows(rows).map((group, position) => (
           <SetGroup
-            key={group.indices[0]}
+            key={position}
+            position={position + 1}
             exerciseId={group.exerciseId}
+            exerciseName={exerciseNames.get(group.exerciseId)}
             indices={group.indices}
             rows={rows}
+            numbers={numbers}
+            error={rowError}
             exercises={allExercises}
             favoriteIds={favoriteIds}
             recentIds={recentIds}
             lastPerformance={lastPerformance}
+            onConfirm={confirmSets}
+            onAddSet={addSet}
             dispatch={dispatch}
           />
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "addSet" })}
-          className="btn-ghost flex-1"
-        >
-          + Adicionar série
-        </button>
-        <button
-          type="button"
-          className="btn-ghost flex-1"
-          onClick={() => dispatch({ type: "addExerciseBlock" })}
-        >
-          + Outro exercício
-        </button>
-      </div>
-
-      <RestTimer userId={userId} />
-
-      {error && (
-        <p
-          role="alert"
-          className="text-sm font-medium text-red-600 dark:text-red-400"
-        >
-          {error}
-        </p>
-      )}
+      <button
+        type="button"
+        className="btn-ghost min-h-11"
+        onClick={() => dispatch({ type: "addExerciseBlock" })}
+      >
+        + Exercício
+      </button>
 
       {restoredDraft && !error && (
         <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
@@ -353,17 +423,36 @@ export function WorkoutForm({
         </p>
       )}
 
-      <button
-        type="submit"
-        className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+6rem)] w-full shadow-lg"
-        disabled={pending}
-      >
-        {pending
-          ? "A guardar…"
-          : workoutId == null
-            ? "Guardar treino"
-            : "Guardar alterações"}
-      </button>
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-10 -mx-4 border-t border-black/10 bg-background px-4 pt-3 pb-4 dark:border-white/10">
+        {error && (
+          <p
+            role="alert"
+            className="mb-2 text-sm font-medium text-red-600 dark:text-red-400"
+          >
+            {error}
+          </p>
+        )}
+        {pendingSets > 0 && pendingSets < rows.length && !error && (
+          <p className="mb-2 text-xs text-zinc-600 dark:text-zinc-400">
+            {plural(pendingSets, "série por fazer não fica guardada", "séries por fazer não ficam guardadas")}
+          </p>
+        )}
+        <div className="flex gap-2">
+        <RestTimer ref={restRef} userId={userId} />
+        <button
+          type="button"
+          className="btn-primary min-h-12 flex-1 px-2"
+          disabled={pending}
+          onClick={save}
+        >
+          {pending
+            ? "A guardar…"
+            : workoutId == null
+              ? "Guardar treino"
+              : "Guardar alterações"}
+        </button>
+        </div>
+      </div>
       <button type="button" className="btn-ghost" onClick={() => {
         if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, rows })) {
           setError(DRAFT_NOT_KEPT_ON_LEAVE);
