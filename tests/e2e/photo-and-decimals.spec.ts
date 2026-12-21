@@ -114,6 +114,7 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
 test("photo no match, service error and cancel leave manual selection available", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.route("**/api/exercises/recognize", (route) =>
     route.fulfill({
@@ -134,7 +135,9 @@ test("photo no match, service error and cancel leave manual selection available"
   await expect(
     page.getByAltText("Fotografia da máquina a identificar"),
   ).toHaveCount(0);
-  await expect(page.getByLabel("Pesquisar catálogo: 1")).toBeFocused();
+  const search = page.getByLabel("Pesquisar catálogo: 1");
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport();
   await chooseExercise(page);
   await upload(page);
   await page.getByRole("button", { name: "Analisar fotografia" }).click();

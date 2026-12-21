@@ -219,8 +219,11 @@ export function WorkoutForm({
   const addExerciseRow = (exerciseId: number) =>
     dispatch({ type: "useExercise", exerciseId });
   function chooseFromList() {
-    if (rows.every((row) => row.exerciseId !== 0))
-      flushSync(() => dispatch({ type: "addExerciseBlock" }));
+    // Render first, always: the photo card collapses and would move the target.
+    flushSync(() => {
+      if (rows.every((row) => row.exerciseId !== 0))
+        dispatch({ type: "addExerciseBlock" });
+    });
     const search = formRef.current?.querySelector<HTMLInputElement>(
       '[data-exercise-search="0"]',
     );
