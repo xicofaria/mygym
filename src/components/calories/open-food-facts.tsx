@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- attributed external product photos */
 import { useState, type RefObject } from "react";
-import { requestErrorMessage } from "@/lib/action-failure";
+import { readApiResponse, requestErrorMessage } from "@/lib/action-failure";
 import { foodStores, productSchema, type FoodProduct } from "@/lib/nutrition";
 import { fmtKcal } from "@/lib/format";
 
@@ -28,8 +28,7 @@ export function OpenFoodFactsLookup({
         ? "store=" + store
         : "barcode=" + encodeURIComponent(barcode.trim());
       const response = await fetch("/api/calories/products?" + params);
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error);
+      const body = await readApiResponse(response);
       const rows = (Array.isArray(body.products) ? body.products : []).flatMap(
         (p: unknown) => {
           const parsed = productSchema.safeParse(p);

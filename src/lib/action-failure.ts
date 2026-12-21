@@ -34,12 +34,35 @@ export function failureMessage(cause: unknown, detail?: string): string {
     : `${NOT_COMPLETED} ${detail ?? "Tenta mais tarde."}`;
 }
 
+/** An error whose text was written for the person and can be shown as is. */
+export class ReadableError extends Error {}
+
 /**
- * For `fetch` calls to our own API, where the `Error` thrown on a refused
- * response already carries text written for the person.
+ * Body of a response from our own API. The platform answers for it when a
+ * function times out or a body is too large, in plain text or HTML, so neither
+ * the JSON nor its `error` can be taken for granted.
  */
+export async function readApiResponse(
+  response: Response,
+): Promise<Record<string, unknown>> {
+  const body: unknown = await response.json().catch((cause) => {
+    if (cause instanceof SyntaxError) return null;
+    throw cause;
+  });
+  const fields =
+    typeof body === "object" && body !== null
+      ? (body as Record<string, unknown>)
+      : null;
+  if (response.ok && fields) return fields;
+  if (typeof fields?.error === "string") throw new ReadableError(fields.error);
+  throw new Error(`Unreadable response (${response.status})`);
+}
+
+/** What to show when a request to our own API fails, at any point. */
 export function requestErrorMessage(cause: unknown): string {
-  return cause instanceof Error && !isNetworkFailure(cause)
-    ? cause.message
-    : failureMessage(cause);
+  if (cause instanceof ReadableError) return cause.message;
+  // `AbortSignal.timeout`, whose own text is English and differs by browser.
+  if (cause instanceof DOMException && cause.name === "TimeoutError")
+    return "A análise demorou demasiado. Tenta novamente.";
+  return failureMessage(cause);
 }
