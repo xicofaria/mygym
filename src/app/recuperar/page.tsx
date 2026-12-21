@@ -19,7 +19,7 @@ export default async function RecoverPage({
         Indica o teu email para receberes um link de reposição.
       </p>
       {sent && (
-        <p className="mb-4 text-sm font-medium text-indigo-700 dark:text-indigo-300">
+        <p role="status" className="mb-4 text-sm font-medium text-indigo-700 dark:text-indigo-300">
           Se existir uma conta com esse email, enviámos as instruções.
         </p>
       )}

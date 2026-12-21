@@ -30,3 +30,26 @@ test("a confirmação sobrevive à navegação e não reaparece ao recarregar", 
   await expect(page.getByRole("heading", { name: "Treinos", exact: true })).toBeVisible();
   await expect(toast).toHaveCount(0);
 });
+
+test("o login valida por campo em pt-PT e permite ver a palavra-passe", async ({ page }) => {
+  await page.goto("/login");
+  const email = page.getByLabel("Email", { exact: true });
+  const password = page.getByLabel("Palavra-passe", { exact: true });
+  await page.getByRole("button", { name: "Iniciar sessão" }).click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAccessibleDescription("Introduz o teu email.");
+  await expect(password).toHaveAccessibleDescription("Introduz a tua palavra-passe.");
+  await email.fill("sem-dominio@exemplo");
+  await expect(email).not.toHaveAttribute("aria-invalid", "true");
+  await password.fill("segredo-errado");
+  await page.getByRole("button", { name: "Mostrar palavra-passe" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Ocultar palavra-passe" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Iniciar sessão" }).click();
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAccessibleDescription(/email válido/);
+  await email.fill("ninguem@example.com");
+  await page.getByRole("button", { name: "Iniciar sessão" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Email ou palavra-passe inválidos." })).toBeVisible();
+});

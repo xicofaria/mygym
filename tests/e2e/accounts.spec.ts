@@ -68,12 +68,12 @@ test("email duplicado e palavra-passe curta são recusados", async ({ page }) =>
   await page.getByLabel("Email").fill(uniqueEmail());
   await page.getByLabel("Palavra-passe").fill("curta");
   await page.getByRole("button", { name: "Criar conta" }).click();
-  // A validação nativa (minLength) bloqueia a submissão antes do servidor.
-  expect(
-    await page
-      .getByLabel("Palavra-passe")
-      .evaluate((el) => (el as HTMLInputElement).validationMessage),
-  ).not.toBe("");
+  const password = page.getByLabel("Palavra-passe");
+  await expect(password).toBeFocused();
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(password).toHaveAccessibleDescription(
+    /A palavra-passe precisa de pelo menos 8 caracteres\./,
+  );
   await expect(page).toHaveURL(/\/registo$/);
 });
 

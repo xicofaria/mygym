@@ -1,5 +1,7 @@
 "use client";
 
+import { AuthField, AuthFormError, useFieldErrors } from "@/components/auth-form";
+import { emailRule } from "@/lib/auth-input";
 import { useFormAction } from "@/lib/use-action";
 import { requestReset, type RecoverState } from "./actions";
 
@@ -9,39 +11,32 @@ const initialState: RecoverState = {
   unavailable: false,
 };
 
+const rules = { email: emailRule };
+
 export function RecoverForm({ unavailable }: { unavailable: boolean }) {
   const { state, submit: handleSubmit, pending } = useFormAction(
     requestReset,
     initialState,
     (error) => ({ error, notice: null, unavailable }),
   );
+  const fields = useFieldErrors(rules);
 
   return (
-    <form onSubmit={handleSubmit} className="card flex flex-col gap-4">
-      <div>
-        <label className="label" htmlFor="email">
-          Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          maxLength={254}
-          required
-          className="input"
-          placeholder="tu@exemplo.com"
-          disabled={unavailable || pending}
-        />
-      </div>
+    <form {...fields.formProps(handleSubmit)} className="card flex flex-col gap-4">
+      <AuthField
+        name="email"
+        label="Email"
+        type="email"
+        autoComplete="username"
+        maxLength={254}
+        placeholder="tu@exemplo.com"
+        disabled={unavailable || pending}
+        error={fields.errors.email}
+      />
 
-      {state.error && (
-        <p className="text-sm font-medium text-red-600 dark:text-red-400">
-          {state.error}
-        </p>
-      )}
+      <AuthFormError message={state.error} />
 
-      <button type="submit" className="btn-primary" disabled={unavailable || pending}>
+      <button type="submit" className="btn-primary min-h-11" disabled={unavailable || pending}>
         {unavailable
           ? "Indisponível sem envio de email"
           : pending
@@ -49,7 +44,7 @@ export function RecoverForm({ unavailable }: { unavailable: boolean }) {
             : "Enviar link de reposição"}
       </button>
       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-        <a href="/login" className="underline">
+        <a href="/login" className="inline-flex min-h-11 items-center underline">
           Voltar ao início de sessão
         </a>
       </p>

@@ -160,6 +160,9 @@ O contexto original mantém-se na retoma. «Começar um treino hoje» usa `?sess
 anterior. As autorizações de planos, exercícios e treinos continuam no servidor.
 Voltar e descartar têm ações distintas em treino e medidas.
 
+Os formulários públicos usam `components/auth-form.tsx`: validação por campo em
+pt-PT (`lib/auth-input.ts`) só para a mensagem; as actions continuam a validar tudo.
+
 O registo público está em `/registo`; nome, email, palavra-passe, eliminação RGPD
 e preferência de relatório semanal estão em `/conta`. A verificação de email e
 recuperação de palavra-passe ativam-se com `RESEND_API_KEY`, `EMAIL_FROM` e `APP_URL`.
