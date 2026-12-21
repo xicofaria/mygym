@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { requestErrorMessage } from "@/lib/action-failure";
 import { productSchema, type FoodProduct } from "@/lib/nutrition";
 import { preparePhoto } from "@/lib/prepare-photo";
 
@@ -129,7 +130,7 @@ export function usePhotoAnalysis({
     } catch (e) {
       if (current === generation.current) {
         setPhotoExpanded(true);
-        onError(e instanceof Error ? e.message : "Não foi possível analisar.");
+        onError(requestErrorMessage(e));
       }
     } finally {
       if (current === generation.current) {

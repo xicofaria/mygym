@@ -6,6 +6,7 @@ import {
   matchesExercise,
   type SearchableExercise,
 } from "@/lib/exercise-catalog";
+import { plural } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 
 export function TemplateForm({ exercises }: { exercises: SearchableExercise[] }) {
@@ -13,9 +14,7 @@ export function TemplateForm({ exercises }: { exercises: SearchableExercise[] })
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
-  const { pending, error, setError, run } = useAction(
-    "Sem ligação ao servidor. Tenta novamente.",
-  );
+  const { pending, error, setError, run } = useAction();
 
   if (!open) {
     return (
@@ -66,7 +65,7 @@ export function TemplateForm({ exercises }: { exercises: SearchableExercise[] })
 
       <div>
         <label className="label" htmlFor="template-search">
-          Exercícios {chosen.length > 0 && `(${chosen.length} ${chosen.length === 1 ? "escolhido" : "escolhidos"})`}
+          Exercícios {chosen.length > 0 && `(${plural(chosen.length, "escolhido", "escolhidos")})`}
         </label>
         <input
           id="template-search"

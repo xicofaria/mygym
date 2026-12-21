@@ -1,5 +1,6 @@
 "use client";
 import { useReducer } from "react";
+import { decimalInput } from "@/lib/format";
 import { parseWeight } from "@/lib/decimal";
 import type { getCalorieData } from "@/lib/calorie-queries";
 import {
@@ -91,7 +92,7 @@ function draftReducer(
         portionOverride: null,
         quantityMode: "weight",
         productId: String(action.entry.productId),
-        quantity: String(action.entry.quantity),
+        quantity: decimalInput(action.entry.quantity),
         meal: action.entry.meal,
       };
     case "repeat":
@@ -102,7 +103,7 @@ function draftReducer(
         portionOverride: null,
         productId: String(action.entry.productId),
         quantityMode: "weight",
-        quantity: String(action.entry.quantity),
+        quantity: decimalInput(action.entry.quantity),
         meal: action.entry.meal,
       };
     case "quantity":

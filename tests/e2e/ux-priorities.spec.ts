@@ -31,7 +31,7 @@ test("onboarding guarda peso, abre a meta e não reaparece no próximo login", a
   await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toBeFocused();
   await page.getByRole("textbox", { name: "Meta (kcal)", exact: true }).fill("2000");
   await page.getByRole("button", { name: "Guardar meta", exact: true }).click();
-  await expect(page.getByText(/2000 kcal até à meta/)).toBeVisible();
+  await expect(page.getByText(/2\s000\skcal até à meta/)).toBeVisible();
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel("Email").fill(email);
@@ -39,7 +39,7 @@ test("onboarding guarda peso, abre a meta e não reaparece no próximo login", a
   await page.getByRole("button", { name: "Iniciar sessão" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: "O teu ponto de partida" })).toHaveCount(0);
-  await expect(page.getByText("72.5 kg", { exact: true })).toBeVisible();
+  await expect(page.getByText("72,5 kg", { exact: true })).toBeVisible();
 });
 
 test("adiar onboarding é privado e não exige peso; meta vazia tem acesso direto", async ({ page }) => {
@@ -100,7 +100,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   }));
   expect(dimensions.height).toBeGreaterThanOrEqual(44);
   expect(Math.abs(dimensions.width - dimensions.rowWidth)).toBeLessThanOrEqual(1);
-  const series = page.getByText("8×40kg", { exact: true });
+  const series = page.getByText("40 kg × 8", { exact: true });
   await expect(series).toBeVisible();
   expect(await series.evaluate(element => element.closest("a"))).toBeNull();
   await progressLink.focus();
@@ -128,7 +128,7 @@ test("catálogo separa a última sessão do máximo e novo bloco não escolhe ex
   await expect(page).toHaveURL(/\/workouts$/);
   await page.goto("/exercises");
   const exercise = page.getByRole("article", { name: "Remada com barra", exact: true });
-  await expect(exercise).toContainText("Última sessão: 12/01 · 30kg × 8");
+  await expect(exercise).toContainText("Última sessão: 12/01 · 30 kg × 8");
   await expect(exercise).toContainText("Carga máxima registada: 40 kg");
 });
 
@@ -170,11 +170,35 @@ test("eliminação aguarda o servidor, apresenta falha e permite repetir", async
   await remove.click();
   await expect(remove).toBeDisabled();
   release();
-  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível eliminar" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Sem ligação ao servidor. Tenta novamente." })).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   page.once("dialog", dialog => dialog.accept());
   await remove.click();
   await expect(page.getByRole("link", { name: "Remada com barra — ver evolução" })).toHaveCount(0);
+});
+
+test("falha ao guardar distingue falta de rede de erro do servidor e mantém o rascunho", async ({ page }) => {
+  await register(page);
+  await newWorkout(page, "2026-01-05", "20");
+  const save = page.getByRole("button", { name: "Guardar treino", exact: true });
+
+  await page.route("**/workouts/new", route => route.abort());
+  await save.click();
+  await expect(page.getByText("Sem ligação ao servidor. O rascunho ficou guardado neste dispositivo.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+
+  // The payload Next sends when a Server Action throws in production.
+  await page.route("**/workouts/new", route => route.fulfill({
+    status: 500,
+    contentType: "text/x-component",
+    body: '0:{"a":"$@1","q":"","i":false,"b":"e2e"}\n1:E{"digest":"1"}\n',
+  }));
+  await save.click();
+  await expect(page.getByText("Não foi possível concluir. O rascunho ficou guardado neste dispositivo.")).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+
+  await save.click();
+  await expect(page).toHaveURL(/\/workouts$/);
 });
 
 test("retoma encontra o contexto e distingue continuar de começar hoje sem perder o anterior", async ({ page }) => {
@@ -264,6 +288,8 @@ test("validação alimentar identifica campos e editar consumo conserva o percur
   await page.getByLabel("Quantidade consumida", { exact: true }).fill("200");
   await page.getByRole("button", { name: "Guardar consumo", exact: true }).click();
   await expect(entry).toContainText("130 kcal");
+  // No brand: the line must not keep the separator that would precede it.
+  await expect(entry.getByText("200 g", { exact: true })).toBeVisible();
   await expect(edit).toBeFocused();
 });
 

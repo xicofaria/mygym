@@ -56,7 +56,7 @@ test("a PR only counts when the week beats previous history", () => {
     },
   });
   assert.deepEqual(beaten.prs, [
-    { exercise: "Bench Press", detail: "85kg × 5" },
+    { exercise: "Bench Press", detail: "85\u00a0kg\u00a0×\u00a05" },
   ]);
 
   const firstTime = calculateWeeklyReport({

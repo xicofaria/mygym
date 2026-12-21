@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { fmtDate, fmtInstant } from "@/lib/format";
 import { listWorkoutDrafts } from "@/lib/workout-draft";
 
 export function ResumeWorkout({ userId }: { userId: number }) {
@@ -25,9 +26,9 @@ export function ResumeWorkout({ userId }: { userId: number }) {
     <p className="text-xs text-zinc-500">Rascunhos neste dispositivo. Ainda não estão guardados no servidor.</p>
     {drafts.map(draft => <div key={draft.key}>
       <Link className="font-medium text-indigo-600 underline dark:text-indigo-400" href={draft.href}>
-        Continuar treino de {draft.date.split("-").reverse().join("/")}
+        Continuar treino de {fmtDate(draft.date)}
       </Link>
-      <p className="text-xs text-zinc-500">Guardado localmente em {new Date(draft.savedAt).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })}</p>
+      <p className="text-xs text-zinc-500">Guardado localmente em {fmtInstant(new Date(draft.savedAt))}</p>
     </div>)}
   </section>;
 }

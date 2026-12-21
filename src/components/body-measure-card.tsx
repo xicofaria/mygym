@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DeltaBadge } from "@/components/body-delta";
 import { Sparkline } from "@/components/sparkline";
+import { ENTERED_DIGITS, fmtNumber } from "@/lib/format";
 import { deltaTone, type BodyFieldProgress } from "@/lib/body-progress";
 
 const SPARKLINE_TONES = {
@@ -30,7 +31,7 @@ export function MeasureCard({
     >
       <span className="stat-label">{field.label}</span>
       <span className="text-lg font-bold tracking-tight tabular-nums">
-        {field.latest}
+        {fmtNumber(field.latest, ENTERED_DIGITS)}
         <span className="ml-1 text-xs font-medium text-zinc-400">
           {field.unit}
         </span>

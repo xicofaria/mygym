@@ -1,3 +1,4 @@
+import { decimalInput, round } from "@/lib/format";
 import { parseWeight } from "@/lib/decimal";
 import {
   emptyProductDetails,
@@ -15,7 +16,7 @@ type Source = FoodProduct["source"];
 
 // Normalizing to 100 g/ml leaves float noise (0.104 becomes 0.10400000000000001),
 // so the fields show a decimal the person could have typed themselves.
-const showNutrient = (value: number) => String(Math.round(value * 1e4) / 1e4);
+const showNutrient = (value: number) => decimalInput(round(value, 4));
 
 export const standardReference = (unit: Unit): NutritionReference => ({
   kind: "standard",

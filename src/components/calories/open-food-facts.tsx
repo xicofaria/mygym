@@ -1,8 +1,9 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- attributed external product photos */
 import { useState, type RefObject } from "react";
+import { requestErrorMessage } from "@/lib/action-failure";
 import { foodStores, productSchema, type FoodProduct } from "@/lib/nutrition";
-import { fmt } from "./format";
+import { fmtKcal } from "@/lib/format";
 
 export function OpenFoodFactsLookup({
   barcodeFieldRef,
@@ -41,7 +42,7 @@ export function OpenFoodFactsLookup({
           "Sem resultados com calorias disponíveis. Fotografa o rótulo ou adiciona manualmente.",
         );
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Pesquisa indisponível.");
+      onError(requestErrorMessage(e));
     } finally {
       setSearching(false);
     }
@@ -115,7 +116,9 @@ export function OpenFoodFactsLookup({
           <div className="flex-1">
             <p className="font-medium">{p.name}</p>
             <p className="text-xs text-zinc-500">
-              {p.brand} · {fmt(p.nutrients!.kcal)} kcal / 100 {p.unit}
+              {[p.brand, `${fmtKcal(p.nutrients!.kcal)} / 100 ${p.unit}`]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
             <a
               href={p.sourceUrl}

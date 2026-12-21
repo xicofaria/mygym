@@ -51,7 +51,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
     )
     .toBe(false);
   let workout = page.locator(".card").filter({ hasText: fixtureNotes });
-  await expect(workout.getByText("10×20kg")).toBeVisible();
+  await expect(workout.getByText("20 kg × 10")).toBeVisible();
 
   await page.goto("/dashboard");
   const calendarDay = page.locator(
@@ -80,7 +80,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await fillSet(page, "12");
   await page.getByRole("button", { name: "Guardar alterações" }).click();
   workout = page.locator(".card").filter({ hasText: fixtureNotes });
-  await expect(workout.getByText("12×20kg")).toBeVisible();
+  await expect(workout.getByText("20 kg × 12")).toBeVisible();
   const stored = await database.execute({
     sql: `SELECT reps, kind, rir FROM sets WHERE ${setsOfFixture}`,
     args: [fixtureNotes],
@@ -93,7 +93,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await page.getByRole("link", { name: "Repetir último" }).click();
   await expect(reps(page)).toHaveValue("12");
   await expect(weight(page)).toHaveValue("20");
-  await expect(page.getByText(/Última: 20kg × 12/)).toBeVisible();
+  await expect(page.getByText(/Última: 20\skg\s×\s12/)).toBeVisible();
 
   await page.goto("/workouts");
   workout = page.locator(".card").filter({ hasText: fixtureNotes });

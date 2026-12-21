@@ -1,13 +1,13 @@
 "use server";
 
 import { z } from "zod";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { plannedWorkoutGroups, plannedWorkouts, routineGroups } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { dateFromKey } from "@/lib/workout-calendar";
-import { isMonthKey } from "@/lib/month-calendar";
+import { dateFromKey, dateKey } from "@/lib/workout-calendar";
+import { isMonthKey, monthDateKeys } from "@/lib/month-calendar";
 import { groupNamesSchema } from "@/lib/muscle-group-input";
 import { normalizeGroupNames } from "@/lib/muscle-groups";
 import { getRoutine } from "@/lib/workout-queries";
@@ -71,41 +71,35 @@ export async function applyRoutineToMonth(month: string) {
     return { error: "Define primeiro o que treinas em cada dia da semana." };
   }
 
-  const toCreate = planRoutineApplication({
-    month,
-    routine,
-    // The conditional INSERT below is the authoritative occupancy check. An
-    // earlier read could race a manually created plan.
-    existingPlanDates: [],
-  });
-
-  if (toCreate.length === 0) {
-    return { success: true as const, created: 0 };
-  }
-
+  const monthDates = monthDateKeys(month).map(dateFromKey);
   let created = 0;
+  // libSQL opens this as a write transaction, so no other request can create a
+  // plan between reading the occupied days and inserting.
   await db.transaction(async (tx) => {
+    const existing = await tx
+      .select({ date: plannedWorkouts.date })
+      .from(plannedWorkouts)
+      .where(
+        and(
+          eq(plannedWorkouts.userId, user.id),
+          inArray(plannedWorkouts.date, monthDates),
+        ),
+      );
+    const toCreate = planRoutineApplication({
+      month,
+      routine,
+      existingPlanDates: existing.map((plan) => dateKey(plan.date)),
+    });
+
     for (const entry of toCreate) {
-      const routineDate = dateFromKey(entry.date);
-      const storedDate = Math.floor(routineDate.getTime() / 1000);
-      const [plan] = await tx.all<{ id: number }>(sql`
-        INSERT INTO ${plannedWorkouts} (
-          ${plannedWorkouts.userId},
-          ${plannedWorkouts.date},
-          ${plannedWorkouts.routineDate}
-        )
-        SELECT ${user.id}, ${storedDate}, ${storedDate}
-        WHERE NOT EXISTS (
-          SELECT 1
-          FROM ${plannedWorkouts}
-          WHERE ${plannedWorkouts.userId} = ${user.id}
-            AND ${plannedWorkouts.date} = ${storedDate}
-        )
-        ON CONFLICT (
-          ${plannedWorkouts.userId}, ${plannedWorkouts.routineDate}
-        ) DO NOTHING
-        RETURNING ${plannedWorkouts.id} AS id
-      `);
+      const date = dateFromKey(entry.date);
+      const [plan] = await tx
+        .insert(plannedWorkouts)
+        .values({ userId: user.id, date, routineDate: date })
+        .onConflictDoNothing({
+          target: [plannedWorkouts.userId, plannedWorkouts.routineDate],
+        })
+        .returning({ id: plannedWorkouts.id });
       if (!plan) continue;
 
       await tx.insert(plannedWorkoutGroups).values(

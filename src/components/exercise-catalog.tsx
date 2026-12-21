@@ -7,7 +7,7 @@ import { useAction } from "@/lib/use-action";
 import type { ExerciseStat } from "@/lib/exercise-queries";
 import { matchesExercise } from "@/lib/exercise-catalog";
 import { formatMuscleGroup } from "@/lib/muscle-groups";
-import { fmtShortDate } from "@/lib/format";
+import { fmtKg, fmtShortDate, plural } from "@/lib/format";
 import { setExerciseFavorite } from "@/app/(app)/exercises/actions";
 import { AddExercise } from "./add-exercise";
 
@@ -25,9 +25,7 @@ export function ExerciseCatalog({
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  const { pending, error, run } = useAction(
-    "Não foi possível atualizar o favorito. Tenta novamente.",
-  );
+  const { pending, error, run } = useAction();
   const favorites = new Set(favoriteIds);
   const visible = exercises
     .filter(
@@ -90,7 +88,7 @@ export function ExerciseCatalog({
         ))}
       </div>
       <p role="status" className="text-xs text-zinc-500">
-        {visible.length} {visible.length === 1 ? "exercício" : "exercícios"}
+        {plural(visible.length, "exercício", "exercícios")}
       </p>
       {error && (
         <p role="alert" className="text-sm text-red-600">
@@ -133,7 +131,7 @@ export function ExerciseCatalog({
                     : "Ainda não treinado"}
                 </p>
                 {ex.bestWeight != null && (
-                  <p className="text-xs text-zinc-500">Carga máxima registada: {ex.bestWeight} kg</p>
+                  <p className="text-xs text-zinc-500">Carga máxima registada: {fmtKg(ex.bestWeight)}</p>
                 )}
               </Link>
               {isSelf && (

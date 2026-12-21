@@ -1,3 +1,4 @@
+import { decimalInput } from "@/lib/format";
 import type { SetKind } from "@/lib/workout";
 
 export type WorkoutRow = {
@@ -75,7 +76,7 @@ export function initialWorkoutFormState({
         ? rows.map((row) => ({
             exerciseId: row.exerciseId,
             reps: row.reps == null ? "" : String(row.reps),
-            weight: row.weight == null ? "" : String(row.weight),
+            weight: row.weight == null ? "" : decimalInput(row.weight),
             kind: row.kind,
             rir: row.rir,
           }))

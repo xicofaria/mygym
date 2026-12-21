@@ -53,13 +53,13 @@ test("decimal weights survive save, edit and repeat; incomplete sets are not dro
   await expect(page).toHaveURL(/\/workouts$/);
   let workout = page.locator(".card").filter({ hasText: notes });
   await workout.getByRole("link", { name: "Editar" }).click();
-  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("2.8");
-  await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2.75");
+  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("2,8");
+  await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2,75");
   await page.getByLabel("Peso (kg) da série 1").fill("3.8");
   await page.getByRole("button", { name: "Guardar alterações" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.getByRole("link", { name: "Repetir último" }).click();
-  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("3.8");
+  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("3,8");
   await page.goto("/workouts");
   workout = page.locator(".card").filter({ hasText: notes });
   page.once("dialog", (d) => d.accept());

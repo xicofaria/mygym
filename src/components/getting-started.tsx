@@ -9,9 +9,7 @@ import { BodyMetricForm } from "./body-metric-form";
 export function GettingStarted({ userId, hasWeight }: { userId: number; hasWeight: boolean }) {
   const router = useRouter();
   const [savedWeight, setSavedWeight] = useState(false);
-  const { pending, error, run } = useAction(
-    "Não foi possível concluir a configuração. Tenta novamente.",
-  );
+  const { pending, error, run } = useAction();
   function finish(destination?: string) {
     run(
       async () => {

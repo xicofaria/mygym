@@ -11,6 +11,7 @@ import {
   productInputSchema,
   type FoodProduct,
 } from "@/lib/nutrition";
+import { decimalInput } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { NutritionTable } from "./calories/nutrition-table";
 import {
@@ -66,7 +67,7 @@ export function FoodProductForm({
   const formRef = useRef<HTMLFormElement>(null);
   const dirtyRef = useRef(false);
   const { pending, error, setError, run } = useAction(
-    "Sem ligação. Mantivemos os dados neste formulário; tenta guardar novamente.",
+    "Mantivemos os dados neste formulário; tenta guardar novamente.",
   );
   useUnsavedGuard(dirtyRef, "Sair e descartar as alterações deste produto?");
 
@@ -131,7 +132,7 @@ export function FoodProductForm({
             key,
             parsed.data.nutrients[key] === null
               ? ""
-              : String(parsed.data.nutrients[key]),
+              : decimalInput(parsed.data.nutrients[key]),
           ]),
         ),
       },

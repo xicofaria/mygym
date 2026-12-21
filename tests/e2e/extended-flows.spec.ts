@@ -63,8 +63,8 @@ test("uma medição corporal pode ser criada, isolada e eliminada", async ({
   // The fixture is backdated, so the full range is where its row shows up.
   await page.goto("/body?range=all");
   const row = page.locator("tr").filter({ hasText: formattedDate });
-  await expect(row).toContainText("81.4");
-  await expect(row).toContainText("88.5");
+  await expect(row).toContainText("81,4");
+  await expect(row).toContainText("88,5");
   await expect(page.getByText(notes)).toBeVisible();
 
   // Sem seletor: ?user é ignorado e a medição continua visível só para a conta.
