@@ -106,6 +106,15 @@ onward that have no plan yet**, so re-running it never duplicates or destroys
 anything. Editing `/workouts/routine` saves per weekday as you toggle chips
 (last write wins); there is no save button.
 
+**Workout write modules.** Each resource has its own `"use server"` file:
+sessions (`createWorkout`, `updateWorkout`, `deleteWorkout`) in
+`workouts/actions.ts`, planned workouts in `workouts/plan-actions.ts`, the
+weekly routine in `workouts/routine/actions.ts` and templates in
+`workouts/templates/actions.ts`. A rollback whose message is the answer to the
+person (a plan already completed, a template removed meanwhile) throws
+`TransactionRollback` from `src/lib/transaction.ts` with that message.
+`groupNamesSchema` in `muscle-groups.ts` holds the wire limits for groups.
+
 ## Contas e relatórios
 
 **Configuração inicial.** `users.onboarding_completed` (migração 0009) começa a

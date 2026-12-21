@@ -11,7 +11,7 @@ import { WorkoutCard } from "@/components/workout-card";
 import { MonthCalendar } from "@/components/month-calendar";
 import { PlanWorkoutForm } from "@/components/plan-workout-form";
 import { DeleteButton } from "@/components/delete-button";
-import { deletePlannedWorkout } from "./actions";
+import { deletePlannedWorkout } from "./plan-actions";
 import { fmtDate, lisbonDateKey, lisbonMonthKey } from "@/lib/format";
 import { formatGroupNames } from "@/lib/muscle-groups";
 import {

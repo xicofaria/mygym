@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import {
   applyRoutineToMonth,
   saveRoutineDay,
-} from "@/app/(app)/workouts/actions";
+} from "@/app/(app)/workouts/routine/actions";
 import { WEEKDAYS, type RoutineDay } from "@/lib/routine";
 import { formatGroupNames } from "@/lib/muscle-groups";
 import { GroupPicker } from "./group-picker";

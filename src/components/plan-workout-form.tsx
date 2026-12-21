@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createPlannedWorkout } from "@/app/(app)/workouts/actions";
+import { createPlannedWorkout } from "@/app/(app)/workouts/plan-actions";
 import { useAction } from "@/lib/use-action";
 import { GroupPicker } from "./group-picker";
 
