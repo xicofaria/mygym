@@ -198,4 +198,3 @@ export function isEmptyWeek(report: WeeklyReport): boolean {
     report.weighInDays === 0
   );
 }
-
