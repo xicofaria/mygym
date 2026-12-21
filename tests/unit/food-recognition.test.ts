@@ -461,6 +461,36 @@ test("the provider timeout budget is shared across the malformed-JSON retry", as
   assert.equal(result.product?.name, "Iogurte");
 });
 
+test("the explanation people read never repeats the technical null of the instructions", async () => {
+  const result = await recognizeFood({
+    photo,
+    apiKey: "test",
+    model: "test",
+    provider: "openrouter",
+    mode: "estimate",
+    fetcher: async () =>
+      Response.json({
+        choices: [
+          {
+            finish_reason: "stop",
+            message: {
+              content: JSON.stringify({
+                ...value,
+                barcode: null,
+                explanation:
+                  "Os restantes nutrientes ficaram null; fibra=null. Alimento anulado não muda.",
+              }),
+            },
+          },
+        ],
+      }),
+  });
+  assert.equal(
+    result.explanation,
+    "Os restantes nutrientes ficaram sem valor; fibra: sem valor. Alimento anulado não muda.",
+  );
+});
+
 test("DeepSeek runs without reasoning so it cannot spend the output budget thinking", async () => {
   let body: { reasoning?: unknown; response_format?: { type: string } } = {};
   await recognizeFood({
