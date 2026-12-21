@@ -50,6 +50,7 @@ export function SetGroup({
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
   const [touched, setTouched] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const pending = indices.filter((index) => isPending(rows[index]));
   // The set the ± buttons act on: the one just used, or else the next to do.
   const current =
@@ -118,10 +119,10 @@ export function SetGroup({
         </p>
       )}
       <div
-        className="mt-3 grid grid-cols-[1.75rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400"
+        className="mt-3 grid grid-cols-[2.75rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400"
         aria-hidden="true"
       >
-        <span className="text-center">#</span>
+        <span className="text-center">Série</span>
         <span className="text-center">Peso (kg)</span>
         <span className="text-center">Repetições</span>
         <span className="text-center">Feita</span>
@@ -140,7 +141,11 @@ export function SetGroup({
             error?.index === index && error.field !== "exercise" ? error : null
           }
           current={index === current}
+          expanded={expanded === index}
           onTouch={() => setTouched(index)}
+          onToggleDetails={() =>
+            setExpanded(expanded === index ? null : index)
+          }
           onConfirm={() => onConfirm([index])}
           dispatch={dispatch}
         />

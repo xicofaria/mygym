@@ -2,6 +2,7 @@
 
 import type { ComponentProps, Dispatch } from "react";
 import type { WorkoutFormAction } from "./form-state";
+import { SetDetails } from "./set-details";
 import { isPending, type RowError, type WorkoutRow } from "./set-rows";
 
 /** Clear of the app header and of the fixed bar when the browser scrolls to it. */
@@ -16,8 +17,10 @@ export function SetRow({
   last,
   removable,
   current,
+  expanded,
   error,
   onTouch,
+  onToggleDetails,
   onConfirm,
   dispatch,
 }: {
@@ -31,12 +34,16 @@ export function SetRow({
   removable: boolean;
   /** The ± buttons below act on this set. */
   current: boolean;
+  expanded: boolean;
   error: RowError | null;
   onTouch: () => void;
+  onToggleDetails: () => void;
   onConfirm: () => void;
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
   const done = Boolean(row.done) && !isPending(row);
+  const warmup = row.kind === "warmup";
+  const detailsId = `set-details-${index}`;
   const errorId = `set-error-${index}`;
 
   function field(name: "weight" | "reps", label: string) {
@@ -69,16 +76,27 @@ export function SetRow({
 
   return (
     <div className="mt-2">
-      <div className="grid grid-cols-[1.75rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2">
-        <span
-          className={`text-center text-sm tabular-nums ${
-            current
-              ? "font-bold text-indigo-600 dark:text-indigo-400"
-              : "text-zinc-600 dark:text-zinc-400"
-          }`}
+      <div className="grid grid-cols-[2.75rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2">
+        <button
+          type="button"
+          aria-label={`Aquecimento: ${name}`}
+          aria-pressed={warmup}
+          onClick={() =>
+            dispatch({
+              type: "updateRow",
+              index,
+              patch: { kind: warmup ? "working" : "warmup" },
+            })
+          }
+          className={`flex h-11 items-center justify-center gap-1 rounded-xl text-sm tabular-nums ${
+            warmup
+              ? "bg-amber-200 text-amber-950 dark:bg-amber-300"
+              : "bg-black/5 text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
+          } ${current ? "ring-2 ring-indigo-500" : ""}`}
         >
-          {number}
-        </span>
+          <span className="font-semibold">{number}</span>
+          <span className={warmup ? "font-bold" : "text-xs opacity-70"}>A</span>
+        </button>
         <input
           {...field("weight", `Peso (kg) da ${name}`)}
           inputMode="decimal"
@@ -120,12 +138,21 @@ export function SetRow({
         </button>
         <button
           type="button"
-          onClick={() => dispatch({ type: "removeRow", index })}
-          aria-label={`Remover ${name}`}
-          disabled={!removable}
-          className="min-h-11 rounded-lg text-lg text-zinc-600 hover:text-red-600 disabled:opacity-30 dark:text-zinc-400"
+          aria-label={`Mais opções: ${name}`}
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={onToggleDetails}
+          className="h-11 rounded-xl text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
         >
-          ×
+          {row.rir == null ? (
+            <span className="text-xl leading-none">⋯</span>
+          ) : (
+            <span className="block text-xs leading-tight">
+              RIR
+              <br />
+              <span className="text-sm font-semibold">{row.rir}</span>
+            </span>
+          )}
         </button>
       </div>
       {error && (
@@ -136,6 +163,20 @@ export function SetRow({
         >
           {error.message}
         </p>
+      )}
+      {expanded && (
+        <SetDetails
+          id={detailsId}
+          row={row}
+          name={name}
+          removable={removable}
+          onRir={(rir) => dispatch({ type: "updateRow", index, patch: { rir } })}
+          onRemove={() => {
+            // The next set takes this place: its options must not open.
+            onToggleDetails();
+            dispatch({ type: "removeRow", index });
+          }}
+        />
       )}
     </div>
   );

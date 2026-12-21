@@ -364,8 +364,8 @@ export function WorkoutForm({
         </span>
       </div>
       <p className="-mt-2 text-xs text-zinc-600 dark:text-zinc-400">
-        Toca em ✓ quando acabares a série. Os valores a cinzento são só
-        sugestões e não ficam guardados.
+        ✓ marca a série como feita. A marca aquecimento. Os valores a cinzento
+        são sugestões: não ficam guardados.
       </p>
       <div className="flex flex-col gap-5">
         {groupRows(rows).map((group, position) => (
