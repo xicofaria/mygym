@@ -14,7 +14,8 @@ import {
 import { EmptyState, PageHeader } from "@/components/ui";
 import { WorkoutForm } from "@/components/workout-form";
 import { AddExercise } from "@/components/add-exercise";
-import { dateKey, readDateKey } from "@/lib/workout-calendar";
+import { lisbonDateKey } from "@/lib/format";
+import { dateFromKey, dateKey, readDateKey } from "@/lib/workout-calendar";
 
 export const metadata = { title: "Registar treino" };
 
@@ -59,6 +60,7 @@ export default async function NewWorkoutPage({
     ? await getPlannedWorkout(plannedWorkoutId, user.id)
     : null;
   const initialDate = linkedPlan ? dateKey(linkedPlan.date) : requestedDate;
+  const workoutDate = initialDate ?? lisbonDateKey();
 
   const [catalog, templates, activeTemplate, repeatedWorkout, lastPerformance] =
     await Promise.all([
@@ -70,7 +72,9 @@ export default async function NewWorkoutPage({
       shouldRepeat
         ? getWorkoutForRepeat(user.id, repeatId ?? undefined)
         : Promise.resolve(null),
-      getLastPerformanceByExercise(user.id),
+      getLastPerformanceByExercise(user.id, {
+        before: dateFromKey(workoutDate),
+      }),
     ]);
 
   if (
@@ -196,6 +200,7 @@ export default async function NewWorkoutPage({
         initialDate={initialDate ?? undefined}
         draftScope={draftScope}
         lastPerformance={lastPerformance}
+        lastPerformanceDate={workoutDate}
         plannedWorkoutId={linkedPlan?.id}
       />
 

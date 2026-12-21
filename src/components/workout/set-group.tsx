@@ -3,7 +3,7 @@
 import type { Dispatch } from "react";
 import { ExercisePicker } from "@/components/exercise-picker";
 import type { SearchableExercise } from "@/lib/exercise-catalog";
-import type { LastPerformance } from "@/lib/exercise-queries";
+import type { LastPerformance } from "@/lib/last-performance";
 import type { WorkoutFormAction, WorkoutRow } from "./form-state";
 
 /** One exercise block of the workout form: its picker and its sets. */
@@ -23,7 +23,7 @@ export function SetGroup({
   exercises: SearchableExercise[];
   favoriteIds: number[];
   recentIds: number[];
-  lastPerformance: LastPerformance;
+  lastPerformance?: LastPerformance[number];
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
   return (
@@ -41,9 +41,9 @@ export function SetGroup({
           dispatch({ type: "setGroupExercise", indices, exerciseId: next })
         }
       />
-      {lastPerformance[exerciseId] && (
+      {lastPerformance && (
         <p className="my-2 text-xs text-zinc-500">
-          Última: {lastPerformance[exerciseId].summary}
+          Última: {lastPerformance.summary}
         </p>
       )}
       <div

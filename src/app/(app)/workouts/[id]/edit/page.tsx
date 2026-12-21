@@ -7,9 +7,8 @@ import {
   getFavoriteExerciseIds,
   getLastPerformanceByExercise,
 } from "@/lib/exercise-queries";
-import {
-  getWorkoutForEdit,
-} from "@/lib/workout-queries";
+import { getWorkoutForEdit } from "@/lib/workout-queries";
+import { dateFromKey } from "@/lib/workout-calendar";
 
 export const metadata = { title: "Editar treino" };
 
@@ -26,12 +25,15 @@ export default async function EditWorkoutPage({
   const workoutId = Number(id);
   if (!Number.isInteger(workoutId) || workoutId <= 0) notFound();
 
-  const [workout, catalog, lastPerformance] = await Promise.all([
+  const [workout, catalog] = await Promise.all([
     getWorkoutForEdit(workoutId, user.id),
     getExerciseCatalog(),
-    getLastPerformanceByExercise(user.id),
   ]);
   if (!workout) notFound();
+  const lastPerformance = await getLastPerformanceByExercise(user.id, {
+    before: dateFromKey(workout.date),
+    excludeWorkoutId: workout.id,
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -50,6 +52,7 @@ export default async function EditWorkoutPage({
         initialNotes={workout.notes}
         initialRows={workout.entries}
         lastPerformance={lastPerformance}
+        lastPerformanceDate={workout.date}
       />
     </div>
   );

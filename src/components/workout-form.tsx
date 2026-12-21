@@ -23,7 +23,7 @@ import {
   removeLocalDraft,
   writeLocalDraft,
 } from "@/lib/local-draft";
-import type { LastPerformance } from "@/lib/exercise-queries";
+import type { LastPerformance } from "@/lib/last-performance";
 import { parseWeight } from "@/lib/decimal";
 import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
@@ -41,6 +41,7 @@ import {
   type InitialWorkoutRow,
 } from "./workout/form-state";
 import { SetGroup } from "./workout/set-group";
+import { useLastPerformance } from "./workout/use-last-performance";
 
 type Ex = SearchableExercise;
 
@@ -51,7 +52,8 @@ export function WorkoutForm({
   initialDate,
   initialNotes,
   draftScope = "",
-  lastPerformance = {},
+  lastPerformance: initialPerformance,
+  lastPerformanceDate,
   workoutId,
   plannedWorkoutId,
   favoriteIds = [],
@@ -65,7 +67,9 @@ export function WorkoutForm({
   /** Distinguishes drafts of forms opened with different prefills, so a draft
    * left on the blank form never overwrites an explicit date or template. */
   draftScope?: string;
-  lastPerformance?: LastPerformance;
+  /** What came before `lastPerformanceDate`; asked again if the date changes. */
+  lastPerformance: LastPerformance;
+  lastPerformanceDate: string;
   workoutId?: number;
   /** Exact plan this new session completes. Never accepted when editing. */
   plannedWorkoutId?: number;
@@ -93,6 +97,11 @@ export function WorkoutForm({
     draftSaved,
     needsResumeChoice,
   } = state;
+  const lastPerformance = useLastPerformance(
+    { date: lastPerformanceDate, performance: initialPerformance },
+    date,
+    workoutId,
+  );
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const submittingRef = useRef(false);
@@ -232,7 +241,7 @@ export function WorkoutForm({
     search?.scrollIntoView({ block: "center" });
     search?.focus({ preventScroll: true });
   }
-  const recentIds = Object.entries(lastPerformance)
+  const recentIds = Object.entries(lastPerformance ?? initialPerformance)
     .sort((a, b) => b[1].date.localeCompare(a[1].date))
     .map(([id]) => Number(id));
 
@@ -305,7 +314,7 @@ export function WorkoutForm({
             exercises={allExercises}
             favoriteIds={favoriteIds}
             recentIds={recentIds}
-            lastPerformance={lastPerformance}
+            lastPerformance={lastPerformance?.[group.exerciseId]}
             dispatch={dispatch}
           />
         ))}
