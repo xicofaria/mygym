@@ -27,7 +27,10 @@ import type { LastPerformance } from "@/lib/last-performance";
 import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
 import { RestTimer, type RestTimerHandle } from "@/components/rest-timer";
-import type { SearchableExercise } from "@/lib/exercise-catalog";
+import {
+  labelOwnDuplicates,
+  type SearchableExercise,
+} from "@/lib/exercise-catalog";
 import {
   isWorkoutDraft,
   removeLegacyWorkoutDrafts,
@@ -90,7 +93,10 @@ export function WorkoutForm({
   const [extraExercises, setExtraExercises] = useState<Ex[]>([]);
   const allExercises = useMemo(() => {
     const known = new Set(exercises.map((ex) => ex.id));
-    return [...exercises, ...extraExercises.filter((ex) => !known.has(ex.id))];
+    return labelOwnDuplicates([
+      ...exercises,
+      ...extraExercises.filter((ex) => !known.has(ex.id)),
+    ]);
   }, [exercises, extraExercises]);
   const [state, dispatch] = useReducer(
     workoutFormReducer,
@@ -308,7 +314,7 @@ export function WorkoutForm({
     >
       {needsResumeChoice && <section aria-label="Retomar rascunho" className="card flex flex-col gap-3">
         <h2 className="font-semibold">Tens um treino de {fmtDate(date)} por guardar</h2>
-        <p className="text-sm">Continuar mantém a data original. Começar hoje conserva este rascunho para retomares no Início.</p>
+        <p className="text-sm">Continuar mantém a data original. Começar hoje conserva este rascunho para o retomares em Treinos.</p>
         <button type="button" className="btn-primary" onClick={() => dispatch({ type: "resume" })}>Continuar este treino</button>
         <button type="button" className="btn-ghost" onClick={() => router.push(`/workouts/new?session=${crypto.randomUUID()}`)}>Começar um treino hoje</button>
       </section>}
@@ -355,7 +361,7 @@ export function WorkoutForm({
           setExtraExercises((current) =>
             current.some((ex) => ex.id === exercise.id)
               ? current
-              : [...current, exercise],
+              : [...current, { ...exercise, userId }],
           );
           addExerciseRow(exercise.id);
         }}

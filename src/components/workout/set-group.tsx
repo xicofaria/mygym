@@ -140,7 +140,7 @@ export function SetGroup({
           error={
             error?.index === index && error.field !== "exercise" ? error : null
           }
-          current={index === current}
+          current={index === touched}
           expanded={expanded === index}
           onTouch={() => setTouched(index)}
           onToggleDetails={() =>

@@ -42,11 +42,11 @@ test("decimal weights survive save, edit and repeat; incomplete sets are not dro
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("10");
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
-  await page.getByRole("button", { name: "+ Adicionar série" }).click();
-  await page.getByLabel("Peso (kg) da série 2").fill("");
+  await page.getByRole("button", { name: "+ Série de" }).click();
+  await page.getByLabel("Repetições da série 2").fill("10");
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Verifica a série 2" }),
+    page.getByRole("alert").filter({ hasText: "Falta o peso da série 2" }),
   ).toBeVisible();
   await page.getByLabel("Peso (kg) da série 2").fill("2.75");
   await page.getByRole("button", { name: "Guardar treino" }).click();
@@ -59,7 +59,10 @@ test("decimal weights survive save, edit and repeat; incomplete sets are not dro
   await page.getByRole("button", { name: "Guardar alterações" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.getByRole("link", { name: "Repetir último" }).click();
-  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("3,8");
+  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveAttribute(
+    "placeholder",
+    "3,8",
+  );
   await page.goto("/workouts");
   workout = page.locator(".card").filter({ hasText: notes });
   page.once("dialog", (d) => d.accept());
@@ -77,7 +80,7 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
   const id = Number(
     await page
-      .getByLabel("Exercício da série 1")
+      .getByLabel("Exercício 1")
       .locator("option")
       .filter({ hasText: /^Prensa de pernas$/ })
       .getAttribute("value"),
@@ -100,9 +103,9 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
   await expect(
     page.getByText("Confirma o exercício", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Exercício da série 2")).toHaveCount(0);
+  await expect(page.getByLabel("Exercício 2")).toHaveCount(0);
   await page.getByRole("button", { name: /Usar Prensa de pernas/ }).click();
-  await expect(page.getByLabel("Exercício da série 2")).toHaveValue(String(id));
+  await expect(page.getByLabel("Exercício 2")).toHaveValue(String(id));
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("2,8");
   expect(
     await page.evaluate(
@@ -162,7 +165,7 @@ test("photo no match, service error and cancel leave manual selection available"
   await expect(
     page.getByAltText("Fotografia da máquina a identificar"),
   ).toHaveCount(0);
-  await expect(page.getByLabel("Exercício da série 1")).toBeEnabled();
+  await expect(page.getByLabel("Exercício 1")).toBeEnabled();
 });
 
 test("photo suggestion creates a private exercise and adds it to the set", async ({
@@ -204,7 +207,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
   await expect(
     page.getByText("criado e adicionado à série"),
   ).toBeVisible();
-  const select = page.getByLabel("Exercício da série 1");
+  const select = page.getByLabel("Exercício 1");
   const createdId = Number(
     await select
       .locator("option")

@@ -99,14 +99,14 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   await partner.goto("/workouts/new");
   await expect(
     partner
-      .getByLabel("Exercício da série 1", { exact: true })
+      .getByLabel("Exercício 1", { exact: true })
       .locator(`option[value="${id}"]`),
   ).toHaveCount(0);
   const partnerId = await createExercise(partner, name);
   expect(partnerId).not.toBe(id);
   await page.goto("/workouts/new");
   await page
-    .getByLabel("Exercício da série 1", { exact: true })
+    .getByLabel("Exercício 1", { exact: true })
     .selectOption(String(id));
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("12");

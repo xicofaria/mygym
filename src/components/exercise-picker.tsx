@@ -95,7 +95,7 @@ export function ExercisePicker({
       {value !== 0 && (
         <button
           type="button"
-          aria-label={`${label}: pesquisar outro`}
+          aria-label={`Trocar ${selected?.name ?? "exercício"}`}
           aria-expanded={searching}
           className="btn-ghost h-12 w-12 shrink-0 px-0"
           onClick={() => {

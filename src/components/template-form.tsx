@@ -3,13 +3,19 @@
 import { useState } from "react";
 import { createTemplate } from "@/app/(app)/workouts/templates/actions";
 import {
+  labelOwnDuplicates,
   matchesExercise,
   type SearchableExercise,
 } from "@/lib/exercise-catalog";
 import { plural } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 
-export function TemplateForm({ exercises }: { exercises: SearchableExercise[] }) {
+export function TemplateForm({
+  exercises: catalog,
+}: {
+  exercises: SearchableExercise[];
+}) {
+  const exercises = labelOwnDuplicates(catalog);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");

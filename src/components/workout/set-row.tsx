@@ -32,7 +32,7 @@ export function SetRow({
   /** Last of its exercise: the keyboard closes instead of going on. */
   last: boolean;
   removable: boolean;
-  /** The ± buttons below act on this set. */
+  /** Last one used: the ± buttons below act on it. */
   current: boolean;
   expanded: boolean;
   error: RowError | null;
