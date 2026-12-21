@@ -4,8 +4,9 @@ import {
   dayResult,
   nutrientLabels,
   nutritionTotal,
-  type CalorieGoal,
+  type DailyGoal,
 } from "@/lib/nutrition";
+import { GoalBar } from "./goal-bar";
 import { fmtDate, fmtKcal, fmtNumber, fmtUnit } from "@/lib/format";
 
 type Totals = ReturnType<typeof nutritionTotal>["totals"];
@@ -28,7 +29,7 @@ export function DaySummary({
   today: string;
   totals: Totals;
   incomplete: string[];
-  goal: CalorieGoal | null;
+  goal: DailyGoal | null;
   /** Start of the first goal set after this day, when none was in force yet. */
   laterGoalFrom: string | null;
   entryCount: number;
@@ -38,6 +39,10 @@ export function DaySummary({
   goalFieldRef: RefObject<HTMLInputElement | null>;
   onToggleComplete: () => void;
 }) {
+  // With a target, protein already has its own line above.
+  const shown = (["protein", "carbs", "fat"] as const).filter(
+    (key) => key !== "protein" || goal?.proteinG == null,
+  );
   return (
     <section
       aria-label="Resumo do dia"
@@ -92,8 +97,22 @@ export function DaySummary({
           </button>
         </div>
       )}
+      {goal?.proteinG != null && (
+        <div className="mt-4">
+          <GoalBar
+            label="Proteína"
+            progressLabel="Progresso de proteína do dia"
+            value={totals.protein}
+            goal={goal.proteinG}
+          >
+            {fmtNumber(totals.protein)}
+            {incomplete.includes("protein") ? "*" : ""} /{" "}
+            {fmtUnit(goal.proteinG, "g")}
+          </GoalBar>
+        </div>
+      )}
       <div className="mt-4 grid grid-cols-3 gap-3">
-        {(["protein", "carbs", "fat"] as const).map((key) => (
+        {shown.map((key) => (
           <div key={key}>
             <p className="text-xs text-zinc-500">{nutrientLabels[key]}</p>
             <p className="font-semibold">

@@ -228,6 +228,30 @@ export type CalorieGoal = {
   kcal: number;
   tolerance: number;
 };
+/** What the diary compares a day with. `proteinPerKg` only records how `proteinG` was chosen. */
+export type DailyGoal = CalorieGoal & {
+  proteinG: number | null;
+  proteinPerKg: number | null;
+};
+export const goalInputSchema = z.object({
+  kcal: z.number().finite().min(100).max(10000),
+  tolerance: z.number().finite().min(0).max(30),
+  // Absent keeps the target in force; "none" removes it from today on.
+  protein: z
+    .discriminatedUnion("mode", [
+      z.object({ mode: z.literal("none") }),
+      z.object({
+        mode: z.literal("grams"),
+        value: z.number().finite().min(10).max(500),
+      }),
+      z.object({
+        mode: z.literal("perKg"),
+        value: z.number().finite().min(0.5).max(4),
+      }),
+    ])
+    .optional(),
+});
+export type GoalInput = z.infer<typeof goalInputSchema>;
 export function scaleNutrition(
   nutrients: Nutrients,
   quantity: number,

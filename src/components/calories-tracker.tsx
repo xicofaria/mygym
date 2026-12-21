@@ -16,6 +16,8 @@ import {
   type FoodProduct,
 } from "@/lib/nutrition";
 import { parseWeight } from "@/lib/decimal";
+import type { ReferenceWeight } from "@/lib/protein-goal";
+import { showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
 import { FoodProductForm } from "./food-product-form";
 import { DaySummary } from "./calories/day-summary";
@@ -33,6 +35,7 @@ export function CaloriesTracker({
   today,
   period,
   provider,
+  weight,
   openGoal = false,
 }: {
   data: CalorieData;
@@ -40,6 +43,7 @@ export function CaloriesTracker({
   today: string;
   period: "day" | "week" | "month";
   provider: AIProvider;
+  weight: ReferenceWeight | null;
   openGoal?: boolean;
 }) {
   const router = useRouter();
@@ -288,12 +292,16 @@ export function CaloriesTracker({
             today={today}
             dayGoal={goal}
             currentGoal={currentGoal}
+            weight={weight}
             openGoal={openGoal}
             pending={pending}
             goalDetailsRef={goalDetailsRef}
             goalFieldRef={goalFieldRef}
-            onSave={(kcal, tolerance) =>
-              save(() => saveCalorieGoal({ kcal, tolerance }))
+            onSave={(goal) =>
+              save(
+                () => saveCalorieGoal(goal),
+                () => showToast("Meta guardada."),
+              )
             }
           />
         </>

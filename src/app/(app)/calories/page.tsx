@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { getCalorieData } from "@/lib/calorie-queries";
+import { getCalorieData, getReferenceWeight } from "@/lib/calorie-queries";
 import { lisbonDateKey } from "@/lib/format";
 import { isDateKey } from "@/lib/workout-calendar";
 import { periodDates } from "@/lib/nutrition";
@@ -22,13 +22,17 @@ export default async function CaloriesPage({
       ? params.period
       : "day";
   const dates = periodDates(date, period);
-  const data = await getCalorieData(user.id, dates[0], dates.at(-1)!);
+  const [data, weight] = await Promise.all([
+    getCalorieData(user.id, dates[0], dates.at(-1)!),
+    getReferenceWeight(user.id),
+  ]);
   return (
     <CaloriesTracker
       data={data}
       date={date}
       today={today}
       period={period}
+      weight={weight}
       openGoal={params.setup === "goal"}
       provider={
         process.env.AI_PROVIDER === "openrouter" ? "openrouter" : "openai"

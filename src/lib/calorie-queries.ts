@@ -2,12 +2,17 @@ import "server-only";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calorieGoals, foodDays, foodEntries, foodProducts } from "@/db/schema";
+import { getBodyMetrics } from "./body-queries";
+import { lisbonDateKey } from "./format";
 import {
   emptyProductDetails,
+  goalForDate,
+  nutritionTotal,
   productSchema,
   type FoodEntry,
   type FoodProduct,
 } from "./nutrition";
+import { referenceWeight } from "./protein-goal";
 
 export async function getCalorieData(
   userId: number,
@@ -51,6 +56,8 @@ export async function getCalorieData(
         effectiveFrom: calorieGoals.effectiveFrom,
         kcal: calorieGoals.kcal,
         tolerance: calorieGoals.tolerance,
+        proteinG: calorieGoals.proteinG,
+        proteinPerKg: calorieGoals.proteinPerKg,
       })
       .from(calorieGoals)
       .where(eq(calorieGoals.userId, userId))
@@ -101,4 +108,24 @@ export async function hasCalorieGoal(userId: number): Promise<boolean> {
     .limit(1)
     .get();
   return goal !== undefined;
+}
+
+/** Weight used to turn a g/kg protein target into grams. */
+export async function getReferenceWeight(userId: number) {
+  const metrics = await getBodyMetrics(userId);
+  return referenceWeight(
+    metrics.flatMap(({ date, weightKg }) =>
+      weightKg == null
+        ? []
+        : [{ dateKey: date.toISOString().slice(0, 10), kg: weightKg }],
+    ),
+    lisbonDateKey(),
+  );
+}
+
+/** Today's totals and the goal in force, for the dashboard card. */
+export async function getTodayNutrition(userId: number) {
+  const today = lisbonDateKey();
+  const { entries, goals } = await getCalorieData(userId, today, today);
+  return { goal: goalForDate(goals, today), ...nutritionTotal(entries) };
 }

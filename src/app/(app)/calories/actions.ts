@@ -10,12 +10,15 @@ import {
   emptyProductDetails,
   applyDiaryPortion,
   entryInputSchema,
+  goalInputSchema,
   photoSchema,
   productSchema,
   productInputSchema,
 } from "@/lib/nutrition";
 import { isCurrentOrPastDateKey } from "@/lib/workout-calendar";
 import { lisbonDateKey } from "@/lib/format";
+import { getReferenceWeight } from "@/lib/calorie-queries";
+import { proteinGrams } from "@/lib/protein-goal";
 
 const idSchema = z.number().int().positive();
 function refresh() {
@@ -210,37 +213,48 @@ export async function deleteFoodEntry(id: unknown) {
 }
 export async function saveCalorieGoal(input: unknown) {
   const user = await requireUser();
-  const parsed = z
-    .object({
-      kcal: z.number().finite().min(100).max(10000),
-      tolerance: z.number().finite().min(0).max(30),
-    })
-    .safeParse(input);
+  const parsed = goalInputSchema.safeParse(input);
   if (!parsed.success) return invalid;
+  const { protein, ...energy } = parsed.data;
+  let target: { proteinG: number | null; proteinPerKg: number | null } | null =
+    null;
+  if (protein?.mode === "none") target = { proteinG: null, proteinPerKg: null };
+  if (protein?.mode === "grams")
+    target = { proteinG: protein.value, proteinPerKg: null };
+  if (protein?.mode === "perKg") {
+    // Resolved here, never taken from the client, and then frozen in grams.
+    const weight = await getReferenceWeight(user.id);
+    if (!weight)
+      return {
+        error: "Regista o teu peso em Corpo para usares gramas por kg.",
+      };
+    target = {
+      proteinG: proteinGrams(protein.value, weight.kg),
+      proteinPerKg: protein.value,
+    };
+  }
   await db.transaction(async (tx) => {
     // A new version replaces the whole goal: keep the protein target in force,
     // or changing only the energy would silently drop it.
-    const current = await tx
-      .select({
-        proteinG: calorieGoals.proteinG,
-        proteinPerKg: calorieGoals.proteinPerKg,
-      })
-      .from(calorieGoals)
-      .where(eq(calorieGoals.userId, user.id))
-      .orderBy(desc(calorieGoals.effectiveFrom))
-      .limit(1)
-      .get();
+    const current =
+      target ??
+      (await tx
+        .select({
+          proteinG: calorieGoals.proteinG,
+          proteinPerKg: calorieGoals.proteinPerKg,
+        })
+        .from(calorieGoals)
+        .where(eq(calorieGoals.userId, user.id))
+        .orderBy(desc(calorieGoals.effectiveFrom))
+        .limit(1)
+        .get());
+    const values = { ...current, ...energy };
     await tx
       .insert(calorieGoals)
-      .values({
-        ...current,
-        ...parsed.data,
-        userId: user.id,
-        effectiveFrom: lisbonDateKey(),
-      })
+      .values({ ...values, userId: user.id, effectiveFrom: lisbonDateKey() })
       .onConflictDoUpdate({
         target: [calorieGoals.userId, calorieGoals.effectiveFrom],
-        set: parsed.data,
+        set: values,
       });
   });
   refresh();
