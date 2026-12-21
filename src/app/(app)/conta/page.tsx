@@ -21,20 +21,24 @@ export default async function AccountPage() {
           </button>
         </form>
       </div>
+      <Link
+        href="/relatorios"
+        className="card flex items-center justify-between gap-3 text-sm transition-colors hover:border-indigo-500/50"
+      >
+        <span>
+          <span className="font-semibold">Ver o relatório semanal</span>
+          <span className="block text-zinc-500 dark:text-zinc-400">
+            O resumo da tua semana de treinos e alimentação.
+          </span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </Link>
       <AccountForms
         name={user.name}
         email={user.email}
         emailVerified={user.emailVerifiedAt != null}
         weeklyReport={user.weeklyReportEnabled}
       />
-      <div className="mt-8 border-t border-black/10 pt-4 text-sm dark:border-white/10">
-        <Link href="/relatorios" className="underline">
-          Relatório semanal
-        </Link>
-        <span className="text-zinc-500 dark:text-zinc-400">
-          {" "}— o resumo da tua semana de treinos e calorias.
-        </span>
-      </div>
     </div>
   );
 }
