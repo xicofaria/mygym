@@ -163,7 +163,9 @@ function TrainingSection({ training }: { training: WeeklyReport["training"] }) {
                       <path d="m5 9 7 7 7-7" />
                     </svg>
                   </summary>
-                  <RecordList records={training.records.slice(TOP_RECORDS)} />
+                  <div className="border-t border-black/5 dark:border-white/10">
+                    <RecordList records={training.records.slice(TOP_RECORDS)} />
+                  </div>
                 </details>
               )}
             </div>
