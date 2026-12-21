@@ -2,7 +2,11 @@
 
 import type { AIProvider } from "@/lib/ai-config";
 import { useEffect, useRef, useState } from "react";
-import { requestErrorMessage } from "@/lib/action-failure";
+import {
+  ReadableError,
+  readApiResponse,
+  requestErrorMessage,
+} from "@/lib/action-failure";
 import { preparePhoto } from "@/lib/prepare-photo";
 import { AIThinking } from "./ai-thinking";
 import { AIPhotoPrompt, photoRecipient } from "./ai-photo-prompt";
@@ -122,20 +126,13 @@ export function MachinePhotoPicker({
         body: photo,
         signal: controller.signal,
       });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(
-          typeof data.error === "string"
-            ? data.error
-            : "Não foi possível analisar a fotografia.",
-        );
-      const parsed = recognitionSchema.parse(data);
+      const parsed = recognitionSchema.parse(await readApiResponse(response));
       if (
         parsed.candidates.some(
           (c) => !exercises.some((ex) => ex.id === c.exerciseId),
         )
       ) {
-        throw new Error(
+        throw new ReadableError(
           "O catálogo mudou. Reabre o treino ou escolhe o exercício na lista.",
         );
       }

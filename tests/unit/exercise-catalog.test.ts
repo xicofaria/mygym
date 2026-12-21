@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  labelOwnDuplicates,
   matchesExercise,
   exerciseInputSchema,
 } from "../../src/lib/exercise-catalog";
@@ -28,5 +29,16 @@ test("exercise input limits aliases and equipment", () => {
     exerciseInputSchema.safeParse({ name: "Test", equipment: "unknown" })
       .success,
     false,
+  );
+});
+
+test("a private exercise is told apart from the common one with the same name", () => {
+  assert.deepEqual(
+    labelOwnDuplicates([
+      { id: 1, userId: null, name: "Supino com barra" },
+      { id: 90, userId: 7, name: "supino com Barra" },
+      { id: 91, userId: 7, name: "Hack squat" },
+    ]).map((exercise) => exercise.name),
+    ["Supino com barra", "supino com Barra (meu)", "Hack squat"],
   );
 });

@@ -46,7 +46,21 @@ estão em [AGENTS.md](../AGENTS.md).
   Show them with `fmtKg` (up to 3 decimals); only aggregates such as volume drop decimals.
 - Keep decimal input as text with `inputMode="decimal"` so comma entry works
   consistently. Empty weight is invalid; explicitly entered 0 is valid.
-- Validate every row; never filter away incomplete/invalid sets during save.
+- A row holds only what was done (typed, or confirmed with ✓). Suggestions live
+  apart in `row.suggestion`, shown in grey as placeholders, and are never sent.
+  A row with nothing typed is not a set: it neither blocks saving nor is
+  recorded, and the bar above the save button says how many there are. A
+  half-filled or invalid row is an error on its field, never dropped.
+- Suggestions come from the last session of the exercise strictly before the
+  workout date, never from the workout being edited, one row per set with
+  warm-ups kept as warm-ups. "Última" lists its working sets only and skips
+  sessions with nothing but warm-ups. Changing the date asks again and replaces
+  suggestions, never typed values. "Repetir último" suggests that workout
+  whatever the date. RIR is never suggested or copied to the next set.
+- Existing workouts open with their sets done. "+ Série" adds a suggestion with
+  the values of the set above. Sets are numbered 1..n per exercise.
+- Nothing in the form submits it: Enter moves to the next field and only the
+  save button saves.
   Keep server limits (1–1000 integer reps, 0–2000 kg, max 500 sets).
 - Local drafts are namespaced by authenticated user and form scope. Clear
   only after confirmed persistence; images must never enter local drafts.
@@ -54,16 +68,21 @@ estão em [AGENTS.md](../AGENTS.md).
   uses an explicit unselected placeholder, never the first catalogue entry.
 - Returning from workout/body forms explicitly keeps the local draft; discarding
   modified input requires confirmation. Do not claim preservation when storage fails.
-- Dashboard recovery lists only the session user's local keys, preserving their
-  date/template/plan/repeat context. Resuming another date requires a choice;
+- Recovery (Início and Treinos) lists only the session user's local keys,
+  preserving their date/template/plan/repeat context. Its links carry `resume=1`,
+  which is the choice to continue; opening a draft of another date any other way asks.
   starting today uses a separate local session scope and never deletes the old draft.
 - `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
   0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
   the form and every submitted entry must carry both, or editing would erase them.
 - Group only consecutive sets of the same exercise; never reorder supersets.
-  A group selector updates that block; duplication preserves decimal strings.
+  A group selector updates that block and keeps its typed sets.
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
   saves or mutates workout sets. Use elapsed wall time, not interval counts.
+  Confirming a set starts it unless the person turned that off, and only when
+  the workout date is today. Vibration only where the browser supports it.
+- A private exercise with the name of a common one is shown as "Nome (meu)" in
+  pick lists (`labelOwnDuplicates`); stored names never change.
 - Catalogue search includes aliases, equipment and translated muscle groups.
   It ignores accents and hyphens.
 
@@ -142,6 +161,8 @@ estão em [AGENTS.md](../AGENTS.md).
   viewed-user switcher or accept a caller-supplied owner ID.
 - Nutrition is per 100 g OR per 100 ml; the consumed quantity uses that exact
   unit. Never treat one ml as one gram, kJ as kcal, or missing nutrients as zero.
+  Sole exception: with 0 kcal, unstated protein, carbs and fat count as 0 g, here and
+  in the weekly report; with energy, they make that nutrient partial for the day.
 - Product input can declare a standard, serving, package or custom reference
   quantity. Validate raw values and normalize once on the server via
   `productInputSchema`; apply canonical nutrient limits after conversion.
@@ -197,6 +218,12 @@ estão em [AGENTS.md](../AGENTS.md).
   Saving consumption computes grams server-side from the validated count/factor,
   snapshots that factor and remembers it for future new entries in one transaction.
   Editing history never updates catalogue conversion metadata or nutrition.
+- The first food photo needs an explicit tap after reading who receives it. That
+  consent is stored per device, account and provider, and only then are new photos
+  analysed at once. Keep the recipient visible and the way back available. Never
+  auto-analyse over typed or saved values. Consent never skips the review.
+- `label-ai` requires a label reference and no estimated nutrient, whichever mode
+  was requested; anything else is `estimate-ai`.
 - Food photo input is one OS file picker (camera/gallery choices vary by device).
   Default analysis permits estimates; label-only mode rejects any estimated fields.
   Mark estimates per nutrient and for package/unit sizes. No package weight without
@@ -207,11 +234,20 @@ estão em [AGENTS.md](../AGENTS.md).
   volumetric evidence), visibly marked assumed and requiring review. Never attach
   readable per-serving numbers to a guessed 100 g basis; ask for the missing mass.
   Strict label mode rejects assumed bases. Unit estimation retains trusted nutrition.
-- Repeating a recent consumption is a new, explicitly confirmed entry from an
-  owned server-side snapshot, including archived products. It never rewrites the
-  catalogue or original consumption, and reopens the destination day. Recent reads
-  are private and limited to ten entries. Catalogue-origin saves stay in Products;
-  diary-origin creation returns to quantity confirmation, preserving day/meal.
+- One-tap logging repeats an owned entry chosen by id: the server rebuilds it, never
+  trusting nutrition or quantities from the client. It uses the current catalogue
+  product while active (same unit), or the entry's own snapshot once archived, and
+  keeps the count and unit weight. The original entry and the catalogue never change.
+- Frequent foods are private, ranked over the latest 200 entries and independent of
+  the day on screen. Undo deletes one entry by id and owner, and completes the day
+  again only when that logging reopened it. Double taps are ignored while writing.
+- An entry snapshot may carry `portion` (`pieces`, `package` or `serving`, with the
+  amount). It only describes how the quantity was entered; `quantity` stays the
+  truth, and older snapshots without it remain valid. A label serving uses
+  `nutritionReference` from the server; the client sends the amount only. Default
+  mode: serving, then package, then g/ml.
+- Catalogue-origin saves stay in Products; diary-origin creation returns to
+  quantity confirmation, preserving day/meal.
 - OFF store filters cover Continente, Lidl, Pingo Doce, Mercadona and Aldi. These
   are collaborative samples, not complete retailer catalogues.
 - AI waiting UI shows elapsed time, reduced-motion-safe animation and cancellation,

@@ -12,6 +12,7 @@ import {
   type FoodProduct,
 } from "@/lib/nutrition";
 import { decimalInput } from "@/lib/format";
+import { hasPhotoConsent, savePhotoConsent } from "@/lib/photo-consent";
 import { useAction } from "@/lib/use-action";
 import { NutritionTable } from "./calories/nutrition-table";
 import {
@@ -35,11 +36,13 @@ import {
 
 export function FoodProductForm({
   initial,
+  userId,
   provider,
   onSaved,
   onCancel,
 }: {
   initial?: Partial<FoodProduct>;
+  userId: number;
   provider: AIProvider;
   onSaved: (id: number, product: Pick<FoodProduct, "details">) => void;
   onCancel: () => void;
@@ -66,6 +69,11 @@ export function FoodProductForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null);
   const dirtyRef = useRef(false);
+  // Values the person typed, or saved before, are never replaced without a tap.
+  const typedRef = useRef(Boolean(initial?.nutrients));
+  const [consented, setConsented] = useState(() =>
+    hasPhotoConsent(localStorage, userId, provider),
+  );
   const { pending, error, setError, run } = useAction(
     "Mantivemos os dados neste formulário; tenta guardar novamente.",
   );
@@ -74,6 +82,7 @@ export function FoodProductForm({
   function applyAnalysis(data: AnalyzedProduct) {
     const next =
       data.details.nutritionReference ?? standardReference(data.unit);
+    typedRef.current = false;
     dispatch({
       type: "propose",
       fields: {
@@ -90,6 +99,7 @@ export function FoodProductForm({
   const photoAnalysis = usePhotoAnalysis({
     pending,
     dirtyRef,
+    autoAnalyze: () => consented && !typedRef.current,
     onError: setError,
     onNotice: setNotice,
     onCandidates: setCandidates,
@@ -256,10 +266,19 @@ export function FoodProductForm({
           photoExpanded={photoAnalysis.photoExpanded}
           mode={photoAnalysis.mode}
           provider={provider}
+          consented={consented}
+          onAskAgain={() => {
+            savePhotoConsent(localStorage, userId, null);
+            setConsented(false);
+          }}
           onMode={photoAnalysis.setMode}
           onExpand={() => photoAnalysis.setPhotoExpanded(true)}
           onFile={(file) => void photoAnalysis.choose(file)}
-          onAnalyze={() => void photoAnalysis.analyze()}
+          onAnalyze={() => {
+            savePhotoConsent(localStorage, userId, provider);
+            setConsented(true);
+            void photoAnalysis.analyze();
+          }}
           onRemove={photoAnalysis.remove}
           onCancel={photoAnalysis.cancel}
         />
@@ -291,7 +310,10 @@ export function FoodProductForm({
             required
             maxLength={120}
             value={name}
-            onChange={(e) => dispatch({ type: "name", value: e.target.value })}
+            onChange={(e) => {
+              typedRef.current = true;
+              dispatch({ type: "name", value: e.target.value });
+            }}
           />
           {fieldErrors.name && (
             <span
@@ -313,7 +335,10 @@ export function FoodProductForm({
             className="input"
             maxLength={80}
             value={brand}
-            onChange={(e) => dispatch({ type: "brand", value: e.target.value })}
+            onChange={(e) => {
+              typedRef.current = true;
+              dispatch({ type: "brand", value: e.target.value });
+            }}
             placeholder="Ex.: Continente, Pingo Doce, Mercadona"
             list="food-store-suggestions"
           />
@@ -343,9 +368,13 @@ export function FoodProductForm({
             setError("");
             setFieldErrors({});
             dirtyRef.current = true;
+            typedRef.current = true;
             dispatch({ type: "reference", next, convert });
           }}
-          onValue={(key, value) => dispatch({ type: "value", key, value })}
+          onValue={(key, value) => {
+            typedRef.current = true;
+            dispatch({ type: "value", key, value });
+          }}
           onConfirm={(value) => dispatch({ type: "confirm", value })}
         />
         {initial?.sourceUrl && (

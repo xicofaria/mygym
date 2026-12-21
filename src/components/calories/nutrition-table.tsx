@@ -115,7 +115,13 @@ export function NutritionTable({
             onChange={(e) => onConfirm(e.target.checked)}
           />
           Confirmei o produto, a base de {fmtUnit(reference.quantity, unit, 4)} e os
-          valores {source === "estimate-ai" ? "estimados" : "sugeridos"}.
+          valores{" "}
+          {source === "estimate-ai"
+            ? "estimados"
+            : source === "label-ai"
+              ? "lidos do rótulo"
+              : "sugeridos"}
+          .
         </label>
       )}
     </>

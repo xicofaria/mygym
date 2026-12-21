@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { requestErrorMessage } from "@/lib/action-failure";
-import { productSchema, type FoodProduct } from "@/lib/nutrition";
+import { readApiResponse, requestErrorMessage } from "@/lib/action-failure";
+import { analysisSource, productSchema, type FoodProduct } from "@/lib/nutrition";
 import { preparePhoto } from "@/lib/prepare-photo";
 
 export type AnalyzedProduct = ReturnType<typeof productSchema.parse>;
@@ -15,6 +15,7 @@ export type ProductCandidate = Omit<FoodProduct, "id" | "hasPhoto">;
 export function usePhotoAnalysis({
   pending,
   dirtyRef,
+  autoAnalyze,
   onError,
   onNotice,
   onCandidates,
@@ -23,6 +24,8 @@ export function usePhotoAnalysis({
 }: {
   pending: boolean;
   dirtyRef: RefObject<boolean>;
+  /** Asked once the photo is ready: false waits for the button. */
+  autoAnalyze: () => boolean;
   onError: (message: string) => void;
   onNotice: (message: string) => void;
   onCandidates: (candidates: ProductCandidate[]) => void;
@@ -57,6 +60,7 @@ export function usePhotoAnalysis({
     onInvalidate();
     setAnalyzing(false);
     setPhotoExpanded(true);
+    let ready: Blob | null = null;
     try {
       const prepared = await preparePhoto(file);
       const thumb = await preparePhoto(file, {
@@ -73,6 +77,7 @@ export function usePhotoAnalysis({
       if (current !== generation.current) return;
       setBlob(prepared);
       setPhoto(data);
+      ready = prepared;
     } catch (e) {
       if (current === generation.current)
         onError(
@@ -83,10 +88,11 @@ export function usePhotoAnalysis({
     } finally {
       if (current === generation.current) setBusy(false);
     }
+    if (ready && autoAnalyze()) await analyze(ready);
   }
 
-  async function analyze() {
-    if (!blob || busy || pending) return;
+  async function analyze(image = blob) {
+    if (!image || busy || pending) return;
     const current = ++generation.current;
     const controller = new AbortController();
     request.current = controller;
@@ -97,16 +103,15 @@ export function usePhotoAnalysis({
     try {
       const response = await fetch("/api/calories/recognize", {
         method: "POST",
-        body: blob,
+        body: image,
         headers: { "Content-Type": "image/jpeg", "x-food-mode": mode },
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(130000),
         ]),
       });
-      const body = await response.json();
+      const body = await readApiResponse(response);
       if (current !== generation.current) return;
-      if (!response.ok) throw new Error(body.error || "Análise indisponível.");
       onNotice(
         typeof body.explanation === "string"
           ? body.explanation
@@ -119,12 +124,17 @@ export function usePhotoAnalysis({
         setPhotoExpanded(true);
         return;
       }
-      const data = productSchema.parse({
+      const parsed = productSchema.parse({
         ...body.product,
-        source: mode === "label" ? "label-ai" : "estimate-ai",
+        source: "estimate-ai",
         sourceUrl: "",
         imageUrl: "",
       });
+      const data = {
+        ...parsed,
+        source:
+          mode === "label" ? ("label-ai" as const) : analysisSource(parsed.details),
+      };
       setPhotoExpanded(false);
       onProduct(data);
     } catch (e) {

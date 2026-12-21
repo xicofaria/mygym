@@ -18,7 +18,8 @@ export function PageHeader({
           <p className="text-sm text-zinc-500 dark:text-zinc-400">{subtitle}</p>
         )}
       </div>
-      {action}
+      {/* The title wraps instead: a button broken in two lines is harder to read. */}
+      <div className="shrink-0">{action}</div>
     </div>
   );
 }

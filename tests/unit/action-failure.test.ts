@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { failureMessage, isNetworkFailure } from "../../src/lib/action-failure";
+import {
+  failureMessage,
+  isNetworkFailure,
+  readApiResponse,
+  requestErrorMessage,
+} from "../../src/lib/action-failure";
 
 function withOnLine(onLine: boolean, run: () => void) {
   const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -47,4 +52,42 @@ test("the detail of the caller follows either cause", () => {
     assert.ok(offline.startsWith("Sem ligação") && offline.endsWith(detail));
     assert.ok(!server.includes("ligação") && server.endsWith(detail));
   });
+});
+
+test("only text written by our own API reaches the person", async () => {
+  const shown = (response: Response) =>
+    readApiResponse(response).then(
+      () => assert.fail("must reject"),
+      (cause) => requestErrorMessage(cause),
+    );
+  assert.equal(
+    await shown(Response.json({ error: "Aguarda um minuto." }, { status: 429 })),
+    "Aguarda um minuto.",
+  );
+  const generic = failureMessage(new Error("any"));
+  for (const response of [
+    new Response("An error occurred with your deployment", { status: 504 }),
+    new Response("<!DOCTYPE html><h1>413</h1>", { status: 413 }),
+    new Response("<html></html>", { status: 200 }),
+    Response.json({ error: { code: 500 } }, { status: 500 }),
+    Response.json(null),
+  ])
+    assert.equal(await shown(response), generic);
+  assert.deepEqual(await readApiResponse(Response.json({ ok: 1 })), { ok: 1 });
+});
+
+test("a client timeout is explained instead of showing the browser's own text", async () => {
+  const timeout = await new Promise((resolve) => {
+    const signal = AbortSignal.timeout(1);
+    // The timer alone does not keep the process alive.
+    const alive = setTimeout(() => {}, 1000);
+    signal.addEventListener("abort", () => {
+      clearTimeout(alive);
+      resolve(signal.reason);
+    });
+  });
+  assert.equal(
+    requestErrorMessage(timeout),
+    "A análise demorou demasiado. Tenta novamente.",
+  );
 });

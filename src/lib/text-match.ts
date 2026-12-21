@@ -1,4 +1,4 @@
-function normalizeTextMatch(value: string) {
+export function normalizeTextMatch(value: string) {
   return value
     .toLowerCase()
     .normalize("NFD")

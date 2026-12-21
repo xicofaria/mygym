@@ -112,6 +112,8 @@ Exercícios criados após confirmação ficam privados e só o dono pode editá-
    usado na criação de produtos alimentares.
 2. Enquadrar a máquina completa e, se possível, a placa. Evitar pessoas.
 3. Rever a imagem. Só Analisar fotografia envia a imagem ao servidor/fornecedor.
+   Nos alimentos, isto aplica-se à primeira fotografia; ver
+   [Fotografia e IA](CALORIES.md#fotografia-e-ia).
 4. Rever até três exercícios existentes, ou uma indicação de ausência de correspondência.
 5. Confirmar: preenche a primeira série totalmente vazia ou acrescenta uma nova.
    As séries preenchidas são preservadas.

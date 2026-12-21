@@ -1,11 +1,12 @@
 "use client";
 import {
+  aboveGoal,
   dayResult,
   goalForDate,
   nutritionTotal,
   periodDates,
 } from "@/lib/nutrition";
-import { fmtDate, fmtKcal, fmtShortDate, plural } from "@/lib/format";
+import { fmtDate, fmtKcal, fmtNumber, fmtShortDate, plural } from "@/lib/format";
 import type { CalorieData } from "./entry-draft";
 
 export function OverviewTab({
@@ -102,11 +103,15 @@ export function OverviewTab({
               <span>
                 {fmtShortDate(day.day)} · {day.result}
               </span>
-              <span>{fmtKcal(day.kcal)}</span>
+              <span className="shrink-0 tabular-nums">
+                {day.target
+                  ? `${fmtNumber(day.kcal, 0)} / ${fmtKcal(day.target.kcal)}`
+                  : fmtKcal(day.kcal)}
+              </span>
             </span>
             <progress
               aria-label={`Consumo em ${fmtDate(day.day)}`}
-              className="nutrition-progress h-1.5 w-full"
+              className={`nutrition-progress h-1.5 w-full ${day.target && aboveGoal(day.kcal, day.target) ? "nutrition-progress-over" : ""}`}
               max={day.target?.kcal ?? Math.max(day.kcal, 1)}
               value={Math.min(day.kcal, day.target?.kcal ?? day.kcal)}
             />
