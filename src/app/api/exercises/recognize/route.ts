@@ -1,6 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/db";
-import { visibleExercises } from "@/lib/exercise-access";
+import { selectableExercises } from "@/lib/exercise-access";
 import { exercises } from "@/db/schema";
 import { LoginRateLimiter } from "@/lib/login-rate-limit-core";
 import { recognizeMachine } from "@/lib/machine-recognition";
@@ -9,7 +9,6 @@ import { hasSameOrigin } from "@/lib/request-origin";
 import { getAIConfig } from "@/lib/ai-config";
 import { reserveAIQuota } from "@/lib/ai-quota";
 import { lisbonDateKey } from "@/lib/format";
-import { enrichExercise } from "@/lib/exercise-catalog";
 
 export const runtime = "nodejs";
 export const maxDuration = 150;
@@ -62,7 +61,7 @@ export async function POST(request: Request) {
         equipment: exercises.equipment,
       })
       .from(exercises)
-      .where(visibleExercises(user.id))
+      .where(selectableExercises(user.id))
       .orderBy(exercises.name)
       .limit(501)
       .all();
@@ -88,7 +87,7 @@ export async function POST(request: Request) {
     return json(
       await recognizeMachine({
         photo,
-        catalog: catalog.map(enrichExercise),
+        catalog,
         apiKey,
         provider,
         model,

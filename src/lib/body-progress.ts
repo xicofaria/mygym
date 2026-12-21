@@ -181,7 +181,7 @@ export function buildBodyProgress(
       ...def,
       latest: latest.value,
       delta:
-        baseline === latest ? null : round(latest.value - baseline.value, 1),
+        baseline === latest ? null : round(latest.value - baseline.value, 2),
       points: values.slice(baselineIndex).map((point) => ({
         date: point.date.toISOString().slice(0, 10),
         value: point.value,
@@ -198,7 +198,7 @@ export function buildBodyProgress(
       const previous = seen.get(def.key);
       cells[def.key] = {
         value,
-        delta: previous == null ? null : round(value - previous, 1),
+        delta: previous == null ? null : round(value - previous, 2),
       };
       seen.set(def.key, value);
     }

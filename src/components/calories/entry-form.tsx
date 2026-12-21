@@ -3,7 +3,7 @@ import type { AIProvider } from "@/lib/ai-config";
 import type { Dispatch, RefObject } from "react";
 import { meals, nutrientKeys, nutrientLabels } from "@/lib/nutrition";
 import { DiaryPortion } from "../diary-portion";
-import { fmt } from "./format";
+import { fmtDate, fmtKcal, fmtUnit } from "@/lib/format";
 import type {
   CalorieData,
   DraftAction,
@@ -68,8 +68,8 @@ export function EntryForm({
           role="status"
           className="text-sm text-indigo-700 dark:text-indigo-300"
         >
-          Valores do registo de {repeating.date}. Confirma a quantidade e a
-          refeição para {date}; ainda não foi registado.
+          Valores do registo de {fmtDate(repeating.date)}. Confirma a quantidade e a
+          refeição para {fmtDate(date)}; ainda não foi registado.
         </p>
       )}
       <label className="label">
@@ -203,8 +203,7 @@ export function EntryForm({
       )}
       {preview && (
         <p role="status" className="text-sm text-indigo-700 dark:text-indigo-300">
-          {fmt(preview.kcal)} kcal para{" "}
-          {quantityMode === "weight" ? quantity : fmt(amount)} {chosen!.unit}
+          {fmtKcal(preview.kcal)} para {fmtUnit(amount, chosen!.unit)}
           {chosen!.source === "estimate-ai" ? " · estimativa" : ""}
         </p>
       )}
@@ -224,7 +223,7 @@ export function EntryForm({
                   <dd>
                     {preview[key] === null
                       ? "Desconhecido"
-                      : `${fmt(preview[key])} g`}
+                      : fmtUnit(preview[key], "g")}
                   </dd>
                 </div>
               ))}

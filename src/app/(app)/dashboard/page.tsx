@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { hasCalorieGoal } from "@/lib/calorie-queries";
+import { fmtKg, fmtKgChange, fmtVolume } from "@/lib/format";
 import { getDashboard } from "@/lib/dashboard-queries";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { WorkoutCard } from "@/components/workout-card";
@@ -25,8 +26,7 @@ export default async function DashboardPage() {
       <span
         className="text-zinc-700 dark:text-zinc-300"
       >
-        {data.weightChange > 0 ? "+" : ""}
-        {data.weightChange} kg desde a última
+        {fmtKgChange(data.weightChange)} desde a última
       </span>
     );
 
@@ -49,12 +49,12 @@ export default async function DashboardPage() {
         <StatCard label="Treinos esta semana" value={data.workoutsThisWeek} />
         <StatCard
           label="Volume esta semana"
-          value={`${data.volumeThisWeek.toLocaleString()} kg`}
+          value={fmtVolume(data.volumeThisWeek)}
           sub="peso × repetições"
         />
         <StatCard
           label="Peso corporal"
-          value={data.latestWeight != null ? `${data.latestWeight} kg` : "—"}
+          value={data.latestWeight != null ? fmtKg(data.latestWeight) : "—"}
           sub={weightSub}
         />
         <StatCard label="Total de treinos" value={data.totalWorkouts} />
@@ -68,7 +68,7 @@ export default async function DashboardPage() {
           <ProgressChart
             data={data.weightSeries}
             lines={[{ key: "weightKg", name: "Peso" }]}
-            unit=" kg"
+            unit="kg"
             height={200}
           />
         </div>

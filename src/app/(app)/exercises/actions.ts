@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { exercises, exerciseFavorites } from "@/db/schema";
@@ -55,7 +55,7 @@ export async function updateExercise(id: unknown, input: unknown) {
   // A transaction makes the duplicate check and update one write unit.
   const result = await db.transaction(async (tx) => {
     const owned = await tx
-      .select({ id: exercises.id })
+      .select({ name: exercises.name })
       .from(exercises)
       .where(
         and(eq(exercises.id, parsedId.data), eq(exercises.userId, user.id)),
@@ -66,9 +66,16 @@ export async function updateExercise(id: unknown, input: unknown) {
     const duplicate = await tx
       .select({ id: exercises.id })
       .from(exercises)
-      .where(and(eq(exercises.name, name), visibleExercises(user.id)))
+      .where(
+        and(
+          eq(exercises.name, name),
+          ne(exercises.id, parsedId.data),
+          visibleExercises(user.id),
+        ),
+      )
       .get();
-    if (duplicate && duplicate.id !== parsedId.data)
+    // The base catalogue may have gained this name later: keeping it is fine.
+    if (duplicate && name !== owned.name)
       return { error: "Já existe um exercício com esse nome." };
     const updated = await tx
       .update(exercises)

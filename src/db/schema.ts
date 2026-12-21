@@ -68,6 +68,8 @@ export const exercises = sqliteTable(
     }),
     name: text("name").notNull(),
     muscleGroup: text("muscle_group"),
+    /** Assisting group; null when there is none worth counting. */
+    secondaryMuscleGroup: text("secondary_muscle_group"),
     aliases: text("aliases").notNull().default(""),
     equipment: text("equipment").notNull().default(""),
     createdAt: integer("created_at", { mode: "timestamp" })
@@ -140,6 +142,12 @@ export const sets = sqliteTable("sets", {
   setNumber: integer("set_number").notNull(),
   reps: integer("reps").notNull(),
   weight: real("weight").notNull(),
+  // Validated in the workout actions: a CHECK would force a table rebuild.
+  kind: text("kind", { enum: ["working", "warmup"] })
+    .notNull()
+    .default("working"),
+  /** Repetitions in reserve, 0–5; null when not recorded. */
+  rir: integer("rir"),
 });
 
 export const bodyMetrics = sqliteTable("body_metrics", {
@@ -378,6 +386,13 @@ export const calorieGoals = sqliteTable(
     effectiveFrom: text("effective_from").notNull(),
     kcal: real("kcal").notNull(),
     tolerance: real("tolerance").notNull().default(10),
+    /**
+     * Daily protein target in grams, or null without one. Always the number a
+     * day is compared with, so a later weight change never rewrites history.
+     */
+    proteinG: real("protein_g"),
+    /** The g/kg ratio `proteinG` was resolved from; null when typed in grams. */
+    proteinPerKg: real("protein_per_kg"),
   },
   (table) => [
     uniqueIndex("calorie_goals_user_date_unique").on(

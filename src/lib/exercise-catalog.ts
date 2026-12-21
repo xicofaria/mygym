@@ -22,67 +22,23 @@ export type SearchableExercise = {
   aliases?: string;
   equipment?: string;
 };
-const STARTER_METADATA: Record<string, { aliases: string; equipment: string }> =
-  {
-    "Bench Press": { aliases: "Supino, Supino com barra", equipment: "Barra" },
-    "Incline Dumbbell Press": {
-      aliases: "Supino inclinado com halteres",
-      equipment: "Halteres",
-    },
-    Squat: { aliases: "Agachamento", equipment: "Barra" },
-    "Leg Press": { aliases: "Prensa de pernas, Prensa", equipment: "Máquina" },
-    "Romanian Deadlift": { aliases: "Peso morto romeno", equipment: "Barra" },
-    Deadlift: { aliases: "Peso morto", equipment: "Barra" },
-    "Barbell Row": { aliases: "Remada com barra", equipment: "Barra" },
-    "Pull Up": {
-      aliases: "Elevações, Elevação na barra",
-      equipment: "Peso corporal",
-    },
-    "Lat Pulldown": {
-      aliases: "Puxada alta, Puxada dorsal",
-      equipment: "Polia / cabo",
-    },
-    "Overhead Press": {
-      aliases: "Press militar, Desenvolvimento de ombros",
-      equipment: "Barra",
-    },
-    "Lateral Raise": { aliases: "Elevações laterais", equipment: "Halteres" },
-    "Bicep Curl": {
-      aliases: "Flexão de bíceps, Rosca bíceps",
-      equipment: "Halteres",
-    },
-    "Tricep Pushdown": {
-      aliases: "Extensão de tríceps na polia",
-      equipment: "Polia / cabo",
-    },
-    Plank: { aliases: "Prancha", equipment: "Peso corporal" },
-  };
-export function enrichExercise<T extends Omit<SearchableExercise, "id">>(
-  exercise: T,
-) {
-  const defaults = STARTER_METADATA[exercise.name];
-  return {
-    ...exercise,
-    aliases: exercise.aliases ?? defaults?.aliases ?? "",
-    equipment: exercise.equipment ?? defaults?.equipment ?? "",
-  };
-}
 function normalizeSearch(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-PT")
+    // "pull-up" and "pull up" are the same search.
+    .replace(/-/g, " ")
     .trim();
 }
 export function matchesExercise(exercise: SearchableExercise, search: string) {
-  const value = enrichExercise(exercise);
   const haystack = normalizeSearch(
     [
-      value.name,
-      value.aliases,
-      value.equipment,
-      value.muscleGroup,
-      formatMuscleGroup(value.muscleGroup ?? ""),
+      exercise.name,
+      exercise.aliases,
+      exercise.equipment,
+      exercise.muscleGroup,
+      formatMuscleGroup(exercise.muscleGroup ?? ""),
     ].join(" "),
   );
   return normalizeSearch(search)

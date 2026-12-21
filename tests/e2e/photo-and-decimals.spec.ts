@@ -53,13 +53,13 @@ test("decimal weights survive save, edit and repeat; incomplete sets are not dro
   await expect(page).toHaveURL(/\/workouts$/);
   let workout = page.locator(".card").filter({ hasText: notes });
   await workout.getByRole("link", { name: "Editar" }).click();
-  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("2.8");
-  await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2.75");
+  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("2,8");
+  await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2,75");
   await page.getByLabel("Peso (kg) da série 1").fill("3.8");
   await page.getByRole("button", { name: "Guardar alterações" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.getByRole("link", { name: "Repetir último" }).click();
-  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("3.8");
+  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("3,8");
   await page.goto("/workouts");
   workout = page.locator(".card").filter({ hasText: notes });
   page.once("dialog", (d) => d.accept());
@@ -79,7 +79,7 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
     await page
       .getByLabel("Exercício da série 1")
       .locator("option")
-      .filter({ hasText: /^Leg Press$/ })
+      .filter({ hasText: /^Prensa de pernas$/ })
       .getAttribute("value"),
   );
   let calls = 0;
@@ -101,7 +101,7 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
     page.getByText("Confirma o exercício", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Exercício da série 2")).toHaveCount(0);
-  await page.getByRole("button", { name: /Usar Leg Press/ }).click();
+  await page.getByRole("button", { name: /Usar Prensa de pernas/ }).click();
   await expect(page.getByLabel("Exercício da série 2")).toHaveValue(String(id));
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("2,8");
   expect(
@@ -114,6 +114,7 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
 test("photo no match, service error and cancel leave manual selection available", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.route("**/api/exercises/recognize", (route) =>
     route.fulfill({
@@ -125,10 +126,34 @@ test("photo no match, service error and cancel leave manual selection available"
   await expect(
     page.getByText("Sem correspondência no catálogo", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Criar exercício" }),
+  ).toHaveCount(0);
+
+  // The manual list is the way out: a set without exercise is ready to search.
+  await page.getByRole("button", { name: "Escolher da lista" }).click();
+  await expect(
+    page.getByAltText("Fotografia da máquina a identificar"),
+  ).toHaveCount(0);
+  const search = page.getByLabel("Pesquisar catálogo: 1");
+  await expect(search).toBeFocused();
+  await expect(search).toBeInViewport();
+  await chooseExercise(page);
+  await upload(page);
+  await page.getByRole("button", { name: "Analisar fotografia" }).click();
+  await page.getByRole("button", { name: "Escolher da lista" }).click();
+  await expect(page.getByLabel("Pesquisar catálogo: 2")).toBeFocused();
+
+  await upload(page);
+  await page.getByRole("button", { name: "Analisar fotografia" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Tentar outra foto" }).click();
+  await chooser;
   await page.unroute("**/api/exercises/recognize");
   await page.route("**/api/exercises/recognize", (route) =>
     route.fulfill({ status: 503, json: { error: "IA indisponível." } }),
   );
+  await upload(page);
   await page.getByRole("button", { name: "Analisar fotografia" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "IA indisponível" }),
@@ -166,7 +191,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
     page.getByText("Sem correspondência no catálogo", { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: /Criar «Pec Deck E2E»/ })
+    .getByRole("button", { name: "Criar exercício" })
     .click();
   await expect(page.getByLabel("Nome do exercício")).toHaveValue(
     "Pec Deck E2E",
@@ -227,7 +252,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
   );
   await upload(page);
   await page.getByRole("button", { name: "Analisar fotografia" }).click();
-  await page.getByRole("button", { name: /Criar «Pec Deck E2E»/ }).click();
+  await page.getByRole("button", { name: "Criar exercício" }).click();
   await page
     .getByRole("button", { name: "Criar e adicionar à série" })
     .click();

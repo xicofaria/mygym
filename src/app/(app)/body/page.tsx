@@ -7,6 +7,7 @@ import { BodyMetricForm } from "@/components/body-metric-form";
 import { BodyHistoryTable } from "@/components/body-history-table";
 import { DeltaBadge } from "@/components/body-delta";
 import { MeasureCard } from "@/components/body-measure-card";
+import { ENTERED_DIGITS, fmtKg, fmtNumber, fmtUnit } from "@/lib/format";
 import { deleteBodyMetric } from "./actions";
 import {
   BODY_RANGES,
@@ -125,7 +126,7 @@ export default async function BodyPage({
           <div className="grid grid-cols-2 gap-3">
             <StatCard
               label="Peso"
-              value={weight ? `${weight.latest} kg` : "—"}
+              value={weight ? fmtKg(weight.latest) : "—"}
               sub={
                 weight && (
                   <DeltaBadge
@@ -138,7 +139,7 @@ export default async function BodyPage({
             />
             <StatCard
               label="Gordura corporal"
-              value={bodyFat ? `${bodyFat.latest} %` : "—"}
+              value={bodyFat ? fmtUnit(bodyFat.latest, "%", ENTERED_DIGITS) : "—"}
               sub={
                 bodyFat ? (
                   <DeltaBadge
@@ -153,10 +154,10 @@ export default async function BodyPage({
             />
             <StatCard
               label="IMC"
-              value={progress.bmi ?? "—"}
+              value={progress.bmi != null ? fmtNumber(progress.bmi) : "—"}
               sub={
                 progress.heightCm
-                  ? `altura ${progress.heightCm} cm`
+                  ? `altura ${fmtUnit(progress.heightCm, "cm", ENTERED_DIGITS)}`
                   : "adiciona a altura para calcular"
               }
             />
@@ -201,7 +202,7 @@ export default async function BodyPage({
                     color: CHART_COLORS.weightKg,
                   },
                 ]}
-                unit=" kg"
+                unit="kg"
               />
             </div>
           )}
@@ -246,7 +247,7 @@ export default async function BodyPage({
                       color: CHART_COLORS[selected.key],
                     },
                   ]}
-                  unit={` ${selected.unit}`}
+                  unit={selected.unit}
                 />
               ) : (
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">

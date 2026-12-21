@@ -20,6 +20,12 @@
   the upgrade from 0007 with legacy rows: common exercises stay read-only, IDs,
   decimal sets and template/plan links survive, equal names across accounts are
   allowed and deleting an account removes only its private exercises.
+- Migration 0011 renames the base catalogue to pt-PT and extends it. Test the
+  upgrade from 0009 on a populated database: IDs, sets, templates and favourites
+  survive, typed aliases/equipment are kept, and legacy common entries that already
+  are one of the movements do not get a second entry. A migration with only data
+  would leave two ledger positions with the same schema, and the import of a
+  database without a ledger refuses that ambiguity: ship data with its DDL.
 - Next/eslint-config-next 16.5.3, postcss 8.5.35, esbuild >=0.28.2 and sharp
   0.35.6 resolve the audited dependency findings; the sharp override tracks the
   libheif/librsvg advisories reached through Next's optional image optimizer and

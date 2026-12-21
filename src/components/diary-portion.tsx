@@ -1,6 +1,7 @@
 "use client";
 import type { AIProvider } from "@/lib/ai-config";
 import { useEffect, useRef, useState } from "react";
+import { ENTERED_DIGITS, decimalInput, fmtUnit } from "@/lib/format";
 import { parseWeight } from "@/lib/decimal";
 import { unitSuggestionSchema } from "@/lib/nutrition";
 import { AIThinking } from "./ai-thinking";
@@ -22,7 +23,9 @@ export function DiaryPortion({
   provider: AIProvider;
   onChange: (value: { unitQuantity: number; estimated: boolean }) => void;
 }) {
-  const [value, setValue] = useState(initialQuantity?.toString() ?? "");
+  const [value, setValue] = useState(
+    initialQuantity === null ? "" : decimalInput(initialQuantity),
+  );
   const [estimated, setEstimated] = useState(initialEstimated);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,7 +66,7 @@ export function DiaryPortion({
         throw new Error("Unidade incompatível. Indica o peso manualmente.");
       setNotice(result.explanation);
       if (result.quantity === null) return;
-      setValue(String(result.quantity));
+      setValue(decimalInput(result.quantity));
       setEstimated(result.estimated);
       onChange({ unitQuantity: result.quantity, estimated: result.estimated });
     } catch {
@@ -80,7 +83,7 @@ export function DiaryPortion({
       <details open={initialQuantity === null}>
         <summary className="cursor-pointer text-zinc-500">
           {valid
-            ? `1 ${mode === "pieces" ? "unidade" : "embalagem"} = ${value} ${unit}${estimated ? " (estimativa)" : ""} · ajustar`
+            ? `1 ${mode === "pieces" ? "unidade" : "embalagem"} = ${fmtUnit(parseWeight(value), unit, ENTERED_DIGITS)}${estimated ? " (estimativa)" : ""} · ajustar`
             : "Falta o peso para converter esta quantidade"}
         </summary>
         <p className="my-2 text-xs text-zinc-500">

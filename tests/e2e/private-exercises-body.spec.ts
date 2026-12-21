@@ -61,9 +61,9 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   await expect(
     article.getByText("Máquina só minha", { exact: true }),
   ).toBeVisible();
-  const base = page.getByRole("article", { name: "Leg Press", exact: true });
+  const base = page.getByRole("article", { name: "Prensa de pernas", exact: true });
   await expect(
-    base.getByRole("button", { name: "Editar Leg Press" }),
+    base.getByRole("button", { name: "Editar Prensa de pernas" }),
   ).toHaveCount(0);
   const baseId = Number(
     (await base.getByRole("link").getAttribute("href"))!.split("/").at(-1),

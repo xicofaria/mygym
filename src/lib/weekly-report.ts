@@ -1,4 +1,4 @@
-import { epley1RM, round } from "./format";
+import { epley1RM, fmtSet, round } from "./format";
 import { goalForDate, withinGoal, type CalorieGoal } from "./nutrition";
 
 type WeeklySetRow = {
@@ -80,7 +80,7 @@ export function calculateWeeklyReport(input: WeeklyReportInput): WeeklyReport {
       weekBests.set(row.exercise, {
         epley: oneRm,
         weight,
-        detail: `${round(weight)}kg × ${reps}`,
+        detail: fmtSet({ weight, reps }),
       });
     }
   }
@@ -126,7 +126,7 @@ export function calculateWeeklyReport(input: WeeklyReportInput): WeeklyReport {
     weightChange =
       lastBefore == null
         ? null
-        : round(lastInWeek.kg - lastBefore.kg);
+        : round(lastInWeek.kg - lastBefore.kg, 2);
   }
 
   return {

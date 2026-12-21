@@ -4,16 +4,10 @@ import { getRoutine } from "@/lib/workout-queries";
 import { PageHeader } from "@/components/ui";
 import { RoutineEditor } from "@/components/routine-editor";
 import { monthKeyOf } from "@/lib/month-calendar";
-import { lisbonMonthKey } from "@/lib/format";
+import { fmtMonth, lisbonMonthKey } from "@/lib/format";
 import { dateFromKey } from "@/lib/workout-calendar";
 
 export const metadata = { title: "Rotina semanal" };
-
-const monthFormatter = new Intl.DateTimeFormat("pt-PT", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 /** This month plus the next two — the horizon worth planning ahead. */
 function upcomingMonths(today: Date) {
@@ -26,10 +20,9 @@ function upcomingMonths(today: Date) {
         1,
       ),
     );
-    const label = monthFormatter.format(date);
     return {
       key: monthKeyOf(date),
-      label: label.charAt(0).toUpperCase() + label.slice(1),
+      label: fmtMonth(date),
     };
   });
 }

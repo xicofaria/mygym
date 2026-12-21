@@ -19,7 +19,7 @@ test("product editor shows stored per-100 nutrients at the saved reference", () 
       nutritionReference: { kind: "package", quantity: 30, unit: "g", origin: "label" },
     },
   });
-  assert.equal(state.values.kcal, "15.6");
+  assert.equal(state.values.kcal, "15,6");
   assert.equal(state.values.protein, "");
   assert.equal(state.nutritionChanged, false);
 });

@@ -1,6 +1,6 @@
 "use client";
 import type { FoodEntry } from "@/lib/nutrition";
-import { fmt } from "./format";
+import { fmtDate, fmtUnit } from "@/lib/format";
 
 export function RepeatRecent({
   recent,
@@ -32,8 +32,8 @@ export function RepeatRecent({
               onRepeat(entry, event.currentTarget);
             }}
           >
-            Repetir {entry.snapshot.name} · {fmt(entry.quantity)}{" "}
-            {entry.snapshot.unit} · {entry.date}
+            Repetir {entry.snapshot.name} ·{" "}
+            {fmtUnit(entry.quantity, entry.snapshot.unit)} · {fmtDate(entry.date)}
           </button>
         ))}
       </div>

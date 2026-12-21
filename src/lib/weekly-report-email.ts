@@ -4,7 +4,13 @@ import {
   previousLisbonWeekRange,
 } from "./report-queries";
 import { calculateWeeklyReport } from "./weekly-report";
-import { fmtDate } from "./format";
+import {
+  fmtDate,
+  fmtKcal,
+  fmtKgChange,
+  fmtVolume,
+  plural,
+} from "./format";
 import { appUrl } from "./email";
 
 /** Builds the weekly summary email body for one account (no-op empty weeks). */
@@ -23,11 +29,11 @@ export async function buildWeeklyReportEmail(
   const lines = [
     `Olá ${name}, o teu resumo de ${fromLabel} a ${toLabel}:`,
     "",
-    `- Treinos: ${report.workouts} (${report.sets} séries, ${report.volume.toLocaleString()} kg de volume)`,
-    report.kcalRecordedDays > 0
-      ? `- Calorias: média ${report.kcalAvg} kcal/dia em ${report.kcalRecordedDays} dia(s) com registo`
+    `- Treinos: ${report.workouts} (${plural(report.sets, "série", "séries")}, ${fmtVolume(report.volume)} de volume)`,
+    report.kcalAvg != null
+      ? `- Calorias: média ${fmtKcal(report.kcalAvg)}/dia em ${plural(report.kcalRecordedDays, "dia", "dias")} com registo`
       : "- Calorias: sem registos na semana",
-    `- Dias na meta: ${report.daysWithinGoal} (de ${report.daysCompleted} concluídos)`,
+    `- Dias na meta: ${report.daysWithinGoal} (de ${plural(report.daysCompleted, "concluído", "concluídos")})`,
   ];
   if (report.prs.length > 0) {
     lines.push("", "Recordes batidos:");
@@ -36,7 +42,7 @@ export async function buildWeeklyReportEmail(
   if (report.weightChange != null) {
     lines.push(
       "",
-      `Peso: ${report.weightChange > 0 ? "+" : ""}${report.weightChange} kg na semana`,
+      `Peso: ${fmtKgChange(report.weightChange)} na semana`,
     );
   }
   lines.push("", `Relatório completo: ${appUrl()}/relatorios`);

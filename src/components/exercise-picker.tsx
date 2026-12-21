@@ -37,6 +37,7 @@ export function ExercisePicker({
         type="search"
         className="input text-sm"
         aria-label={`Pesquisar catálogo: ${label.match(/\d+/)?.[0] ?? ""}`}
+        data-exercise-search={value}
         placeholder="Pesquisar nome ou equipamento"
         value={search}
         onChange={(e) => setSearch(e.target.value)}

@@ -2,13 +2,17 @@
 
 import { useState } from "react";
 import { createTemplate } from "@/app/(app)/workouts/templates/actions";
+import {
+  matchesExercise,
+  type SearchableExercise,
+} from "@/lib/exercise-catalog";
+import { plural } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 
-type Ex = { id: number; name: string };
-
-export function TemplateForm({ exercises }: { exercises: Ex[] }) {
+export function TemplateForm({ exercises }: { exercises: SearchableExercise[] }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
+  const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
   const { pending, error, setError, run } = useAction();
 
@@ -19,6 +23,8 @@ export function TemplateForm({ exercises }: { exercises: Ex[] }) {
       </button>
     );
   }
+
+  const matching = exercises.filter((ex) => matchesExercise(ex, search));
 
   function toggle(id: number) {
     setChosen((cs) =>
@@ -58,11 +64,28 @@ export function TemplateForm({ exercises }: { exercises: Ex[] }) {
       </div>
 
       <div>
-        <label className="label">
-          Exercícios {chosen.length > 0 && `(${chosen.length} escolhidos)`}
+        <label className="label" htmlFor="template-search">
+          Exercícios {chosen.length > 0 && `(${plural(chosen.length, "escolhido", "escolhidos")})`}
         </label>
+        <input
+          id="template-search"
+          type="search"
+          className="input mb-2"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          // Enter only searches; it must not save a half-built model.
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
+          placeholder="Nome, músculo ou equipamento"
+        />
         <div className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-xl border border-black/10 p-1.5 dark:border-white/10">
-          {exercises.map((ex) => {
+          {matching.length === 0 && (
+            <p role="status" className="px-3 py-2 text-sm text-zinc-500">
+              Sem resultados. Experimenta outro nome.
+            </p>
+          )}
+          {matching.map((ex) => {
             const idx = chosen.indexOf(ex.id);
             const active = idx !== -1;
             return (
@@ -70,7 +93,7 @@ export function TemplateForm({ exercises }: { exercises: Ex[] }) {
                 key={ex.id}
                 type="button"
                 onClick={() => toggle(ex.id)}
-                className={`flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                className={`flex min-h-11 items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                   active
                     ? "bg-indigo-600 text-white"
                     : "hover:bg-black/5 dark:hover:bg-white/10"

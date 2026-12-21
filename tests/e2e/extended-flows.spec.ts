@@ -63,8 +63,8 @@ test("uma medição corporal pode ser criada, isolada e eliminada", async ({
   // The fixture is backdated, so the full range is where its row shows up.
   await page.goto("/body?range=all");
   const row = page.locator("tr").filter({ hasText: formattedDate });
-  await expect(row).toContainText("81.4");
-  await expect(row).toContainText("88.5");
+  await expect(row).toContainText("81,4");
+  await expect(row).toContainText("88,5");
   await expect(page.getByText(notes)).toBeVisible();
 
   // Sem seletor: ?user é ignorado e a medição continua visível só para a conta.
@@ -100,23 +100,24 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
   await page.getByRole("button", { name: "+ Novo modelo" }).click();
 
   const form = page.locator("form").filter({ hasText: "Nome do modelo" });
-  await form.locator("input").fill(name);
-  await form.getByRole("button", { name: "Bench Press", exact: true }).click();
-  await form.getByRole("button", { name: "Squat", exact: true }).click();
+  await form.getByLabel("Nome do modelo").fill(name);
+  await form.getByRole("button", { name: "Supino com barra", exact: true }).click();
+  await form.getByLabel("Exercícios").fill("squat");
+  await form.getByRole("button", { name: "Agachamento com barra", exact: true }).click();
   await form.getByRole("button", { name: "Guardar modelo" }).click();
   await expect(page).toHaveURL(/\/workouts\/templates$/);
 
   const template = page.locator(".card").filter({ hasText: name });
-  await expect(template).toContainText("Bench Press, Squat");
+  await expect(template).toContainText("Supino com barra, Agachamento com barra");
   await template.getByRole("link", { name: "Usar" }).click();
   await expect(page).toHaveURL(/\/workouts\/new\?template=\d+$/);
   await expect(page.getByLabel("Exercício da série 1")).toHaveValue(/\d+/);
   await expect(
     page.getByLabel("Exercício da série 1").locator("option:checked"),
-  ).toHaveText("Bench Press");
+  ).toHaveText("Supino com barra");
   await expect(
     page.getByLabel("Exercício da série 2").locator("option:checked"),
-  ).toHaveText("Squat");
+  ).toHaveText("Agachamento com barra");
 
   // A plan can keep using the model while switching prefills without losing
   // either its date or its identity in the URL.

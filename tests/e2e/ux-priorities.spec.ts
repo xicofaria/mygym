@@ -34,7 +34,7 @@ test("onboarding guarda peso, abre a meta e não reaparece no próximo login", a
   await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toBeInViewport();
   await page.getByRole("textbox", { name: "Meta (kcal)", exact: true }).fill("2000");
   await page.getByRole("button", { name: "Guardar meta", exact: true }).click();
-  await expect(page.getByText(/2000 kcal até à meta/)).toBeVisible();
+  await expect(page.getByText(/2\s000\skcal até à meta/)).toBeVisible();
   await page.goto("/conta");
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
@@ -43,7 +43,7 @@ test("onboarding guarda peso, abre a meta e não reaparece no próximo login", a
   await page.getByRole("button", { name: "Iniciar sessão" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: "O teu ponto de partida" })).toHaveCount(0);
-  await expect(page.getByText("72.5 kg", { exact: true })).toBeVisible();
+  await expect(page.getByText("72,5 kg", { exact: true })).toBeVisible();
 });
 
 test("adiar onboarding é privado e não exige peso; meta vazia tem acesso direto", async ({ page }) => {
@@ -91,10 +91,10 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("gym-tracker:workout-draft:user-")))).toEqual([]);
-  await expect(page.getByRole("link", { name: "Barbell Row — ver evolução" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Remada com barra — ver evolução" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  const progressLink = page.getByRole("link", { name: "Barbell Row — ver evolução", exact: true });
+  const progressLink = page.getByRole("link", { name: "Remada com barra — ver evolução", exact: true });
   await expect(progressLink).toBeVisible();
   await expect(progressLink).toHaveCSS("text-decoration-line", "none");
   await expect(progressLink.locator("svg")).toHaveAttribute("aria-hidden", "true");
@@ -105,7 +105,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   }));
   expect(dimensions.height).toBeGreaterThanOrEqual(44);
   expect(Math.abs(dimensions.width - dimensions.rowWidth)).toBeLessThanOrEqual(1);
-  const series = page.getByText("8×40kg", { exact: true });
+  const series = page.getByText("40 kg × 8", { exact: true });
   await expect(series).toBeVisible();
   expect(await series.evaluate(element => element.closest("a"))).toBeNull();
   await progressLink.focus();
@@ -116,7 +116,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   expect(await progressLink.evaluate(link => parseFloat(getComputedStyle(link).outlineWidth))).toBeGreaterThanOrEqual(2);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/exercises\/\d+$/);
-  await expect(page.getByRole("heading", { name: "Barbell Row", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Remada com barra", exact: true })).toBeVisible();
 });
 
 test("catálogo separa a última sessão do máximo e novo bloco não escolhe exercício", async ({ page }) => {
@@ -132,8 +132,8 @@ test("catálogo separa a última sessão do máximo e novo bloco não escolhe ex
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.goto("/exercises");
-  const exercise = page.getByRole("article", { name: "Barbell Row", exact: true });
-  await expect(exercise).toContainText("Última sessão: 12/01 · 30kg × 8");
+  const exercise = page.getByRole("article", { name: "Remada com barra", exact: true });
+  await expect(exercise).toContainText("Última sessão: 12/01 · 30 kg × 8");
   await expect(exercise).toContainText("Carga máxima registada: 40 kg");
 });
 
@@ -179,7 +179,7 @@ test("eliminação aguarda o servidor, apresenta falha e permite repetir", async
   await page.unrouteAll({ behavior: "wait" });
   page.once("dialog", dialog => dialog.accept());
   await remove.click();
-  await expect(page.getByRole("link", { name: "Barbell Row — ver evolução" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Remada com barra — ver evolução" })).toHaveCount(0);
 });
 
 test("falha ao guardar distingue falta de rede de erro do servidor e mantém o rascunho", async ({ page }) => {
@@ -294,6 +294,8 @@ test("validação alimentar identifica campos e editar consumo conserva o percur
   await page.getByLabel("Quantidade consumida", { exact: true }).fill("200");
   await page.getByRole("button", { name: "Guardar consumo", exact: true }).click();
   await expect(entry).toContainText("130 kcal");
+  // No brand: the line must not keep the separator that would precede it.
+  await expect(entry.getByText("200 g", { exact: true })).toBeVisible();
   await expect(edit).toBeFocused();
 });
 

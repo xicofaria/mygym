@@ -5,7 +5,7 @@ import {
   nutritionTotal,
   periodDates,
 } from "@/lib/nutrition";
-import { fmt } from "./format";
+import { fmtDate, fmtKcal, fmtShortDate, plural } from "@/lib/format";
 import type { CalorieData } from "./entry-draft";
 
 export function OverviewTab({
@@ -66,21 +66,22 @@ export function OverviewTab({
       </div>
       <section aria-label="Resumo do período">
         <p className="text-sm text-zinc-500">
-          {dates[0]} — {dates.at(-1)}
+          {dates.length > 0 &&
+            `${fmtDate(dates[0])} — ${fmtDate(dates[dates.length - 1])}`}
         </p>
         <p className="my-3 text-4xl font-semibold">
           {within}{" "}
           <span className="text-base font-normal text-zinc-500">
-            dias dentro da meta
+            {within === 1 ? "dia" : "dias"} dentro da meta
           </span>
         </p>
         <p className="text-sm">
-          {closed} dias concluídos · {recorded} com registos ·{" "}
+          {plural(closed, "dia concluído", "dias concluídos")} · {recorded} com registos ·{" "}
           {dates.length - recorded} sem registos
         </p>
         <p className="mt-2 text-sm text-zinc-500">
-          {fmt(totalKcal)} kcal registadas · média de{" "}
-          {fmt(recorded ? totalKcal / recorded : 0)} kcal por dia com registos
+          {fmtKcal(totalKcal)} registadas · média de{" "}
+          {fmtKcal(recorded ? totalKcal / recorded : 0)} por dia com registos
           (pode ser parcial)
         </p>
         <progress
@@ -99,12 +100,12 @@ export function OverviewTab({
           >
             <span className="flex justify-between gap-3 text-sm">
               <span>
-                {day.day.slice(8)}/{day.day.slice(5, 7)} · {day.result}
+                {fmtShortDate(day.day)} · {day.result}
               </span>
-              <span>{fmt(day.kcal)} kcal</span>
+              <span>{fmtKcal(day.kcal)}</span>
             </span>
             <progress
-              aria-label={`Consumo em ${day.day}`}
+              aria-label={`Consumo em ${fmtDate(day.day)}`}
               className="nutrition-progress h-1.5 w-full"
               max={day.target?.kcal ?? Math.max(day.kcal, 1)}
               value={Math.min(day.kcal, day.target?.kcal ?? day.kcal)}

@@ -56,9 +56,18 @@ sempre como o mesmo atalho opcional. O indicador de espera partilhado é
 `ai-thinking.tsx`. Na identificação de máquinas, a revisão e criação do exercício
 sugerido pela IA é `suggested-exercise-form.tsx`, que chama `createExercise` via `useAction`.
 
+**Numbers, dates and plurals.** Everything shown to people goes through
+`src/lib/format.ts`: `fmtKg`/`fmtVolume`/`fmtKcal`/`fmtUnit`/`fmtNumber`, `fmtSet`
+("62,5 kg × 8"), `fmtDate` and friends, and `plural`. Prefilled decimal fields use
+`decimalInput`, which `parseWeight` reads back exactly. The helpers do not use
+`Intl` for output: pt-PT leaves "1500" ungrouped and separators vary by ICU
+version, which would break hydration. Thousands and units are joined by U+00A0,
+so exact string comparisons in unit tests must use it and E2E regexes need `\s`
+(Playwright normalizes it in string matchers).
+
 **Charts.** `src/components/progress-chart.tsx` is the only Recharts surface
 (`'use client'`); server pages pass plain `{ date, … }[]` arrays into it. Its
-`unit` prop is just the chart's display suffix (e.g. `"kg"`, `" cm"`) — not
+`unit` prop is just the chart's display suffix (e.g. `"kg"`, `"cm"`; `fmtUnit` adds the space) — not
 related to the (removed) per-exercise unit field. For a trend line with no axes
 or interaction, prefer `src/components/sparkline.tsx`: plain SVG, renders on the
 server, ships no JS.
@@ -76,7 +85,7 @@ green never means "the number went down" by itself.
 
 **Workout templates.** `workoutTemplates` + `workoutTemplateExercises` (schema)
 are per-user, ordered lists of exercises with no reps/weight (e.g. "Treino de
-Pernas" → Squat, Leg Press). `getWorkoutTemplates`/`getWorkoutTemplate` in
+Pernas" → Agachamento com barra, Prensa de pernas). `getWorkoutTemplates`/`getWorkoutTemplate` in
 `workout-queries.ts` read them; `src/app/(app)/workouts/templates/` has the manage
 page + actions (`createTemplate`, `deleteTemplate`). `/workouts/new` accepts
 `?template=<id>`, fetches it server-side, and passes `initialRows` into
@@ -208,7 +217,10 @@ A migração 0008 acrescenta `exercises.user_id` e índices de nome por âmbito.
 Exercícios base e legados (`user_id = null`) são comuns e só de leitura; adições
 manuais/IA são privadas. `exercise-access.ts` concentra o filtro de visibilidade
 usado nas leituras, no catálogo enviado à IA e nas validações de IDs recebidos.
-A migração garante os exercícios base sem exigir contas de seed.
+As migrações são a única fonte dos exercícios base: a 0011 passou-os para os nomes
+usados em Portugal, com o inglês nos sinónimos, e acrescentou o grupo muscular
+secundário. `selectableExercises` esconde das listas um exercício base com o nome
+de um privado da conta, exceto se a conta já o usa.
 
 `body-metric-input.ts` partilha a validação entre formulário e ação: ponto/vírgula,
 limites originais, vazio opcional e rejeição de qualquer campo inválido. Os

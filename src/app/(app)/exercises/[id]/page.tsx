@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { getExerciseProgression } from "@/lib/exercise-queries";
 import { PageHeader, StatCard } from "@/components/ui";
 import { ProgressChart } from "@/components/progress-chart";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtKg, fmtVolume } from "@/lib/format";
 
 export const metadata = { title: "Evolução do exercício" };
 
@@ -44,9 +44,9 @@ export default async function ExerciseDetailPage({
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-3">
-            <StatCard label="Melhor série" value={`${bestWeight}kg`} />
-            <StatCard label="1RM estimado" value={`${best1RM}kg`} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <StatCard label="Melhor série" value={fmtKg(bestWeight)} />
+            <StatCard label="1RM estimado" value={fmtKg(best1RM)} />
             <StatCard label="Sessões" value={points.length} />
           </div>
 
@@ -67,6 +67,7 @@ export default async function ExerciseDetailPage({
             <ProgressChart
               data={points}
               unit="kg"
+              digits={0}
               lines={[{ key: "volume", name: "Volume", color: "#db2777" }]}
               height={160}
             />
@@ -87,7 +88,7 @@ export default async function ExerciseDetailPage({
                   </span>
                   <span className="font-medium">{p.topSet}</span>
                   <span className="text-zinc-500 dark:text-zinc-400">
-                    {p.volume.toLocaleString()}kg vol.
+                    {fmtVolume(p.volume)} vol.
                   </span>
                 </div>
               ))}

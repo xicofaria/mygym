@@ -61,9 +61,7 @@ export default async function TemplatesPage() {
         </div>
       )}
 
-      <TemplateForm
-        exercises={catalog.map((e) => ({ id: e.id, name: e.name }))}
-      />
+      <TemplateForm exercises={catalog} />
     </div>
   );
 }

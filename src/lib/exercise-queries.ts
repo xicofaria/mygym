@@ -3,20 +3,18 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { exercises, exerciseFavorites, sets, workouts } from "@/db/schema";
 import { requireUser } from "./auth";
-import { visibleExercises } from "./exercise-access";
-import { epley1RM, round } from "./format";
+import { selectableExercises, visibleExercises } from "./exercise-access";
+import { epley1RM, fmtSet, round } from "./format";
 import { chooseTopSet } from "./workout";
-import { enrichExercise } from "./exercise-catalog";
 
 export async function getExerciseCatalog() {
   const user = await requireUser();
-  const catalog = await db
+  return db
     .select()
     .from(exercises)
-    .where(visibleExercises(user.id))
+    .where(selectableExercises(user.id))
     .orderBy(asc(exercises.name))
     .all();
-  return catalog.map(enrichExercise);
 }
 
 /** Private preferences: callers cannot choose another account. */
@@ -84,7 +82,7 @@ export async function getLastPerformanceByExercise(
         workoutId: value.workoutId,
         date: value.date.toISOString().slice(0, 10),
         summary: value.sets
-          .map((set) => `${round(set.weight)}kg × ${set.reps}`)
+          .map(fmtSet)
           .join(" · "),
       },
     ]),
@@ -155,7 +153,7 @@ export async function getExercisesWithStats(
       aliases: e.aliases,
       equipment: e.equipment,
       totalSets: st?.total ?? 0,
-      bestWeight: st ? round(st.bestWeight) : null,
+      bestWeight: st ? st.bestWeight : null,
       best1RM: st ? round(st.best1RM) : null,
       lastPerformed: st?.last ?? null,
       lastPerformance: lastPerformance[e.id]?.summary ?? null,
@@ -171,7 +169,7 @@ type ProgressionPoint = {
   maxWeight: number;
   best1RM: number;
   volume: number;
-  topSet: string; // e.g. "24kg × 12"
+  topSet: string; // e.g. "24 kg × 12"
 };
 
 /** Per-session progression for one exercise + user (oldest → newest). */
@@ -244,10 +242,10 @@ export async function getExerciseProgression(
     .map((s) => ({
       workoutId: s.workoutId,
       date: s.date.toISOString().slice(0, 10),
-      maxWeight: round(s.maxWeight),
+      maxWeight: s.maxWeight,
       best1RM: round(s.best1RM),
       volume: round(s.volume),
-      topSet: `${round(s.maxWeight)}kg × ${s.topReps}`,
+      topSet: fmtSet({ weight: s.maxWeight, reps: s.topReps }),
     }));
 
   return { exercise, points };

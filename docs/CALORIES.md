@@ -29,6 +29,12 @@ identificados. Não confundir zero com ausência de informação.
   A app não calcula necessidades energéticas nem recomenda uma dieta.
 - Uma meta alterada entra em vigor no dia atual em Lisboa. Não reescreve dias
   anteriores. Antes da primeira meta, os dias apresentam “Sem meta”.
+- A meta pode guardar também um alvo opcional de proteína, versionado na mesma
+  linha (`calorie_goals`, migração 0010). `protein_g` são sempre os gramas a
+  comparar com o dia; se o alvo foi escolhido em g/kg, `protein_per_kg` guarda o
+  rácio e `protein_g` o resultado com o peso conhecido ao gravar. Uma variação
+  de peso posterior não altera dias passados: só uma nova gravação cria outra
+  versão. Ainda não existe interface para este alvo.
 - Só dias explicitamente concluídos e dentro do intervalo contam como cumpridos.
   Um dia sem refeições não é um sucesso; ingerir abaixo da margem também não.
 - Alterar/eliminar um consumo reabre o respetivo dia. Dias futuros não entram
