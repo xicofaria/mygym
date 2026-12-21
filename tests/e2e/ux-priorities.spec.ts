@@ -31,6 +31,7 @@ test("onboarding guarda peso, abre a meta e não reaparece no próximo login", a
   await page.getByRole("link", { name: "Definir meta", exact: true }).click();
   await expect(page).toHaveURL(/\/calories\?setup=goal$/);
   await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toBeInViewport();
   await page.getByRole("textbox", { name: "Meta (kcal)", exact: true }).fill("2000");
   await page.getByRole("button", { name: "Guardar meta", exact: true }).click();
   await expect(page.getByText(/2000 kcal até à meta/)).toBeVisible();
