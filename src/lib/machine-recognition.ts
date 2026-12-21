@@ -49,6 +49,7 @@ export async function recognizeMachine({
     "Não identifiques pessoas. Não deduzas peso, séries ou repetições. " +
     "Uma máquina pode permitir vários exercícios: explica a ambiguidade e usa confiança medium ou low. " +
     "Se não houver equipamento reconhecível ou correspondência no catálogo, devolve candidates vazio. " +
+    "Se a imagem não mostrar equipamento de ginásio (por exemplo comida, animais, veículos ou objetos do dia a dia), devolve candidates vazio e suggestion=null. " +
     "Se o equipamento fotografado não corresponder a nenhum exercício do catálogo, devolve também suggestion com um exercício novo adequado à máquina: " +
     "name em português de Portugal; muscleGroup preferindo exatamente um destes termos: " +
     '["Peito", "Dorsal", "Ombros", "Bíceps", "Tríceps", "Pernas", "Glúteos", "Gémeos", "Abdominais", "Lombar", "Antebraço", "Cardio", "Corpo inteiro", "Mobilidade"]; ' +
