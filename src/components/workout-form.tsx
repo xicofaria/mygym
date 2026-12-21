@@ -37,10 +37,17 @@ import { isDateKey } from "@/lib/workout-calendar";
 import {
   initialWorkoutFormState,
   workoutFormReducer,
-  type InitialWorkoutRow,
+  type WorkoutStart,
 } from "./workout/form-state";
 import { SetGroup } from "./workout/set-group";
-import { groupRows, readRows, setNumbers } from "./workout/set-rows";
+import {
+  confirmRow,
+  groupRows,
+  isPending,
+  readRow,
+  readRows,
+  setNumbers,
+} from "./workout/set-rows";
 import { useLastPerformance } from "./workout/use-last-performance";
 
 type Ex = SearchableExercise;
@@ -48,7 +55,7 @@ type Ex = SearchableExercise;
 export function WorkoutForm({
   userId,
   exercises,
-  initialRows,
+  start: initialSets,
   initialDate,
   initialNotes,
   draftScope = "",
@@ -61,7 +68,7 @@ export function WorkoutForm({
 }: {
   userId: number;
   exercises: Ex[];
-  initialRows?: InitialWorkoutRow[];
+  start: WorkoutStart;
   initialDate?: string;
   initialNotes?: string;
   /** Distinguishes drafts of forms opened with different prefills, so a draft
@@ -84,7 +91,12 @@ export function WorkoutForm({
   }, [exercises, extraExercises]);
   const [state, dispatch] = useReducer(
     workoutFormReducer,
-    { rows: initialRows, date: initialDate ?? toDateInputValue(), notes: initialNotes },
+    {
+      start: initialSets,
+      date: initialDate ?? toDateInputValue(),
+      notes: initialNotes,
+      performance: initialPerformance,
+    },
     initialWorkoutFormState,
   );
   const {
@@ -107,6 +119,10 @@ export function WorkoutForm({
     date,
     workoutId,
   );
+  useEffect(() => {
+    if (lastPerformance)
+      dispatch({ type: "performance", performance: lastPerformance });
+  }, [lastPerformance]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const submittingRef = useRef(false);
@@ -162,6 +178,12 @@ export function WorkoutForm({
       return;
     }
     const { entries } = read;
+    if (entries.length === 0) {
+      setError(
+        "Ainda não há séries feitas. Toca em ✓ nas que fizeste ou escreve o peso e as repetições.",
+      );
+      return;
+    }
 
     const draft = { date, notes, rows };
     submittingRef.current = true;
@@ -217,7 +239,11 @@ export function WorkoutForm({
   }
 
   const addExerciseRow = (exerciseId: number) =>
-    dispatch({ type: "useExercise", exerciseId });
+    dispatch({
+      type: "useExercise",
+      exerciseId,
+      session: lastPerformance?.[exerciseId]?.sets,
+    });
   function chooseFromList() {
     // Render first, always: the photo card collapses and would move the target.
     flushSync(() => {
@@ -235,6 +261,22 @@ export function WorkoutForm({
     .map(([id]) => Number(id));
 
   const numbers = setNumbers(rows);
+  const pendingSets = rows.filter(isPending).length;
+
+  function confirmSets(indices: number[]) {
+    for (const index of indices) {
+      const read = readRow(
+        confirmRow(rows[index]),
+        numbers[index],
+        exerciseNames.get(rows[index].exerciseId),
+      );
+      if ("error" in read) {
+        dispatch({ type: "invalid", error: { ...read.error, index } });
+        return;
+      }
+    }
+    dispatch({ type: "confirm", indices });
+  }
 
   return (
     // Nothing here submits the form: Enter ("Ir" on a phone keyboard) in the
@@ -303,9 +345,15 @@ export function WorkoutForm({
       <div className="flex items-baseline justify-between">
         <h2 className="font-semibold">Exercícios e séries</h2>
         <span className="text-xs text-zinc-500">
-          {plural(rows.length, "série", "séries")}
+          {pendingSets > 0
+            ? `${rows.length - pendingSets} de ${plural(rows.length, "série feita", "séries feitas")}`
+            : plural(rows.length, "série", "séries")}
         </span>
       </div>
+      <p className="-mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+        Toca em ✓ quando acabares a série. Os valores a cinzento são só
+        sugestões e não ficam guardados.
+      </p>
       <div className="flex flex-col gap-5">
         {groupRows(rows).map((group, position) => (
           <SetGroup
@@ -320,7 +368,9 @@ export function WorkoutForm({
             exercises={allExercises}
             favoriteIds={favoriteIds}
             recentIds={recentIds}
-            lastPerformance={lastPerformance?.[group.exerciseId]}
+            lastPerformance={lastPerformance}
+            onConfirm={confirmSets}
+            onAddSet={(after) => dispatch({ type: "addSet", after })}
             dispatch={dispatch}
           />
         ))}
@@ -357,6 +407,11 @@ export function WorkoutForm({
             className="mb-2 text-sm font-medium text-red-600 dark:text-red-400"
           >
             {error}
+          </p>
+        )}
+        {pendingSets > 0 && pendingSets < rows.length && !error && (
+          <p className="mb-2 text-xs text-zinc-600 dark:text-zinc-400">
+            {plural(pendingSets, "série por fazer não fica guardada", "séries por fazer não ficam guardadas")}
           </p>
         )}
         <button

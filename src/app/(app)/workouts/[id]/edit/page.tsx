@@ -50,7 +50,7 @@ export default async function EditWorkoutPage({
         exercises={catalog}
         initialDate={workout.date}
         initialNotes={workout.notes}
-        initialRows={workout.entries}
+        start={{ type: "edit", sets: workout.entries }}
         lastPerformance={lastPerformance}
         lastPerformanceDate={workout.date}
       />

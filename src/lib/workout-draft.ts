@@ -12,6 +12,8 @@ type WorkoutDraft = {
     exerciseId: number;
     reps: string;
     weight: string;
+    suggestion?: { reps: string; weight: string };
+    done?: boolean;
     kind?: SetKind;
     rir?: number | null;
   }[];
@@ -27,7 +29,11 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
     Array.isArray(draft.rows) && draft.rows.length > 0 &&
     draft.rows.every(row => row !== null && typeof row === "object" &&
       Number.isSafeInteger(row.exerciseId) && row.exerciseId >= 0 &&
-      typeof row.reps === "string" && typeof row.weight === "string");
+      typeof row.reps === "string" && typeof row.weight === "string" &&
+      (row.suggestion === undefined || (row.suggestion !== null &&
+        typeof row.suggestion === "object" &&
+        typeof row.suggestion.reps === "string" &&
+        typeof row.suggestion.weight === "string")));
 }
 
 /** Account-scoped key; `scope` separates forms opened with different prefills. */

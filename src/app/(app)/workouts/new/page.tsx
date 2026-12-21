@@ -13,6 +13,7 @@ import {
 } from "@/lib/workout-queries";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { WorkoutForm } from "@/components/workout-form";
+import type { WorkoutStart } from "@/components/workout/form-state";
 import { AddExercise } from "@/components/add-exercise";
 import { lisbonDateKey } from "@/lib/format";
 import { dateFromKey, dateKey, readDateKey } from "@/lib/workout-calendar";
@@ -111,11 +112,14 @@ export default async function NewWorkoutPage({
   }
 
   const exercises = catalog;
-  const initialRows =
-    repeatedWorkout?.entries ??
-    activeTemplate?.exercises.map((exercise) => ({
-      exerciseId: exercise.id,
-    }));
+  const start: WorkoutStart = repeatedWorkout
+    ? { type: "repeat", sets: repeatedWorkout.entries }
+    : activeTemplate
+      ? {
+          type: "template",
+          exerciseIds: activeTemplate.exercises.map((exercise) => exercise.id),
+        }
+      : { type: "blank" };
 
   /**
    * Drafts are scoped to what the URL asked for. Without this, a draft left on
@@ -196,7 +200,7 @@ export default async function NewWorkoutPage({
         favoriteIds={favoriteIds}
         aiProvider={aiProvider}
         exercises={exercises}
-        initialRows={initialRows}
+        start={start}
         initialDate={initialDate ?? undefined}
         draftScope={draftScope}
         lastPerformance={lastPerformance}

@@ -42,3 +42,25 @@ test("an incomplete set is reported by exercise, number and field", () => {
   assert.equal(failure([row(0, "60", "8")])?.field, "exercise");
   assert.equal(failure([row(1, "0", "8")]), null);
 });
+
+test("a set nobody confirmed is not saved and does not block the others", () => {
+  const suggestion = { weight: "60", reps: "8" };
+  const read = readRows(
+    [
+      row(1, "60", "8", { done: true, rir: 2 }),
+      row(1, "", "", { suggestion }),
+      row(2, "100", "10", { kind: "warmup" }),
+      row(0, "", ""),
+    ],
+    names,
+  );
+  assert.ok("entries" in read);
+  assert.deepEqual(read.entries, [
+    { exerciseId: 1, weight: 60, reps: 8, kind: undefined, rir: 2 },
+    { exerciseId: 2, weight: 100, reps: 10, kind: "warmup", rir: undefined },
+  ]);
+
+  // Half typed is not a suggestion any more: it has to be finished.
+  const half = readRows([row(1, "65", "", { suggestion })], names);
+  assert.ok("error" in half && half.error.field === "reps");
+});

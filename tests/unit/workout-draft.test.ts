@@ -28,4 +28,7 @@ test("lista só os rascunhos válidos da conta, ordenados pela última gravaçã
   assert.equal(records["gym-tracker:workout-draft:user-7:9"], "broken");
   assert.ok(isWorkoutDraft({ ...data, date: "", notes: "x".repeat(1001) }));
   assert.ok(!isWorkoutDraft({ ...data, rows: [null] }));
+  const suggested = (suggestion: unknown) => ({ ...data, rows: [{ ...data.rows[0], suggestion }] });
+  assert.ok(isWorkoutDraft(suggested({ reps: "8", weight: "60" })));
+  assert.ok(!isWorkoutDraft(suggested({ reps: 8 })));
 });
