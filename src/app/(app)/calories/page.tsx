@@ -1,5 +1,9 @@
 import { requireUser } from "@/lib/auth";
-import { getCalorieData, getReferenceWeight } from "@/lib/calorie-queries";
+import {
+  getCalorieData,
+  getFrequentFoods,
+  getReferenceWeight,
+} from "@/lib/calorie-queries";
 import { lisbonDateKey } from "@/lib/format";
 import { isDateKey } from "@/lib/workout-calendar";
 import { periodDates } from "@/lib/nutrition";
@@ -22,13 +26,16 @@ export default async function CaloriesPage({
       ? params.period
       : "day";
   const dates = periodDates(date, period);
-  const [data, weight] = await Promise.all([
+  const [data, weight, frequent] = await Promise.all([
     getCalorieData(user.id, dates[0], dates.at(-1)!),
     getReferenceWeight(user.id),
+    getFrequentFoods(user.id),
   ]);
   return (
     <CaloriesTracker
+      userId={user.id}
       data={data}
+      frequent={frequent}
       date={date}
       today={today}
       period={period}

@@ -7,34 +7,38 @@ import {
   meals,
   portionQuantity,
   scaleNutrition,
+  servingQuantity,
+  type DiaryPortion,
   type FoodEntry,
+  type FoodProduct,
+  type Meal,
+  type PortionMode,
 } from "@/lib/nutrition";
 
 export type CalorieData = Awaited<ReturnType<typeof getCalorieData>>;
-export type QuantityMode = "weight" | "package" | "pieces";
+export type QuantityMode = "weight" | PortionMode;
 type PortionOverride = {
   key: string;
   unitQuantity: number;
   estimated: boolean;
 } | null;
 
-/** Everything the diary form needs, and that the catalogue and the product editor also write to. */
+/** Everything the add sheet needs, and that the catalogue and the product editor also write to. */
 export type EntryDraft = {
   productId: string;
   quantity: string;
   quantityMode: QuantityMode;
   meal: string;
   editing: FoodEntry | null;
-  repeating: FoodEntry | null;
   portionOverride: PortionOverride;
+  /** The person typed something that closing the sheet would lose. */
+  touched: boolean;
 };
 
 export type DraftAction =
-  | { type: "reset" }
-  | { type: "choose"; productId: string; packaged: boolean }
-  | { type: "consume"; productId: string; packaged: boolean }
+  | { type: "start"; meal: Meal }
+  | { type: "choose"; productId: number; details: FoodProduct["details"] }
   | { type: "edit"; entry: FoodEntry }
-  | { type: "repeat"; entry: FoodEntry }
   | { type: "quantity"; value: string }
   | { type: "mode"; value: QuantityMode }
   | { type: "meal"; value: string }
@@ -46,79 +50,65 @@ const initial: EntryDraft = {
   quantityMode: "weight",
   meal: meals[0],
   editing: null,
-  repeating: null,
   portionOverride: null,
+  touched: false,
 };
 
-function draftReducer(
+export function draftReducer(
   state: EntryDraft,
   action: DraftAction,
 ): EntryDraft {
   switch (action.type) {
-    case "reset":
+    case "start":
+      return { ...initial, meal: action.meal };
+    // Keeps the meal, and an edit in progress: the food was swapped, not the entry.
+    case "choose": {
+      // A label read per serving is eaten in servings, even from a big pack.
+      const mode =
+        servingQuantity(action.details) !== null
+          ? "serving"
+          : action.details.packageQuantity !== null
+            ? "package"
+            : "weight";
       return {
         ...state,
-        productId: "",
-        quantity: "",
-        quantityMode: "weight",
-        editing: null,
-        repeating: null,
+        productId: String(action.productId),
         portionOverride: null,
+        quantityMode: mode,
+        quantity: mode === "weight" ? "" : "1",
+        touched: state.editing !== null,
       };
-    // Picking in the select keeps an edit in progress; consuming starts a new entry.
-    case "choose":
+    }
+    case "edit": {
+      const { portion } = action.entry.snapshot;
       return {
-        ...state,
-        productId: action.productId,
-        portionOverride: null,
-        quantityMode: action.packaged ? "package" : "weight",
-        quantity: action.packaged ? "1" : "",
-      };
-    case "consume":
-      return {
-        ...state,
-        productId: action.productId,
-        portionOverride: null,
-        quantityMode: action.packaged ? "package" : "weight",
-        quantity: action.packaged ? "1" : "",
-        editing: null,
-        repeating: null,
-      };
-    case "edit":
-      return {
-        ...state,
+        ...initial,
         editing: action.entry,
-        repeating: null,
-        portionOverride: null,
-        quantityMode: "weight",
         productId: String(action.entry.productId),
-        quantity: decimalInput(action.entry.quantity),
+        quantityMode: portion?.mode ?? "weight",
+        quantity: decimalInput(portion?.amount ?? action.entry.quantity),
         meal: action.entry.meal,
       };
-    case "repeat":
-      return {
-        ...state,
-        repeating: action.entry,
-        editing: null,
-        portionOverride: null,
-        productId: String(action.entry.productId),
-        quantityMode: "weight",
-        quantity: decimalInput(action.entry.quantity),
-        meal: action.entry.meal,
-      };
+    }
     case "quantity":
-      return { ...state, quantity: action.value };
+      return { ...state, quantity: action.value, touched: true };
     case "mode":
       return {
         ...state,
         quantityMode: action.value,
         portionOverride: null,
         quantity: "",
+        touched: true,
       };
     case "meal":
-      return { ...state, meal: action.value };
+      // Picking a meal for a new entry is one tap, not work worth a question.
+      return {
+        ...state,
+        meal: action.value,
+        touched: state.touched || state.editing !== null,
+      };
     case "portion":
-      return { ...state, portionOverride: action.value };
+      return { ...state, portionOverride: action.value, touched: true };
   }
 }
 
@@ -127,16 +117,16 @@ export function useEntryDraft() {
 }
 
 /**
- * An edited or repeated entry reads from its immutable snapshot, so archiving or
- * editing the catalogue product never rewrites what was already recorded.
+ * An edited entry reads from its immutable snapshot, so archiving or editing
+ * the catalogue product never rewrites what was already recorded.
  */
 export function deriveEntry(draft: EntryDraft, products: CalorieData["products"]) {
-  const snapshotEntry = draft.editing ?? draft.repeating;
+  const { editing } = draft;
   const chosen =
-    snapshotEntry?.productId === Number(draft.productId)
-      ? snapshotEntry.snapshot
+    editing?.productId === Number(draft.productId)
+      ? editing.snapshot
       : products.find((p) => p.id === Number(draft.productId));
-  const portionKey = `${draft.productId}:${snapshotEntry?.id ?? "new"}:${draft.quantityMode}`;
+  const portionKey = `${draft.productId}:${editing?.id ?? "new"}:${draft.quantityMode}`;
   const override =
     draft.portionOverride?.key === portionKey ? draft.portionOverride : null;
   const details = chosen
@@ -162,5 +152,33 @@ export function deriveEntry(draft: EntryDraft, products: CalorieData["products"]
     chosen && Number.isFinite(amount) && amount > 0
       ? scaleNutrition(chosen.nutrients, amount)
       : null;
-  return { snapshotEntry, chosen, portionKey, details, amount, preview };
+  return { chosen, portionKey, details, amount, preview };
+}
+
+/** How the quantity was counted, for the server to convert; undefined for g/ml. */
+export function draftPortion(
+  draft: EntryDraft,
+  details: FoodProduct["details"],
+): DiaryPortion | undefined {
+  const amount = parseWeight(draft.quantity);
+  switch (draft.quantityMode) {
+    case "weight":
+      return undefined;
+    case "serving":
+      return { mode: "serving", amount };
+    case "pieces":
+      return {
+        mode: "pieces",
+        amount,
+        unitQuantity: details.pieceQuantity!,
+        estimated: details.pieceEstimated,
+      };
+    case "package":
+      return {
+        mode: "package",
+        amount,
+        unitQuantity: details.packageQuantity!,
+        estimated: details.packageEstimated,
+      };
+  }
 }

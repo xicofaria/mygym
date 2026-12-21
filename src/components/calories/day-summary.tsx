@@ -1,6 +1,7 @@
 "use client";
 import type { RefObject } from "react";
 import {
+  aboveGoal,
   dayResult,
   nutrientLabels,
   nutritionTotal,
@@ -39,6 +40,9 @@ export function DaySummary({
   goalFieldRef: RefObject<HTMLInputElement | null>;
   onToggleComplete: () => void;
 }) {
+  const partial = (["protein", "carbs", "fat"] as const).filter((key) =>
+    incomplete.includes(key),
+  );
   // With a target, protein already has its own line above.
   const shown = (["protein", "carbs", "fat"] as const).filter(
     (key) => key !== "protein" || goal?.proteinG == null,
@@ -64,7 +68,7 @@ export function DaySummary({
         <>
           <progress
             aria-label="Progresso calórico do dia"
-            className="nutrition-progress h-2 w-full"
+            className={`nutrition-progress h-2 w-full ${aboveGoal(totals.kcal, goal) ? "nutrition-progress-over" : ""}`}
             max={goal.kcal}
             value={Math.min(totals.kcal, goal.kcal)}
           />
@@ -122,9 +126,10 @@ export function DaySummary({
           </div>
         ))}
       </div>
-      {incomplete.length > 0 && (
+      {partial.length > 0 && (
         <p className="mt-2 text-xs text-zinc-500">
-          * Total parcial: há alimentos com nutrientes desconhecidos.
+          * Total parcial: há alimentos sem valor de{" "}
+          {partial.map((key) => nutrientLabels[key].toLowerCase()).join(", ")}.
         </p>
       )}
       <div className="mt-4 flex flex-col items-start gap-2">

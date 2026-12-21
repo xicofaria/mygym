@@ -14,7 +14,7 @@ export async function TodayNutrition({ userId }: { userId: number }) {
           Hoje
         </h2>
         <Link href="/calories?add=1" className="btn-primary min-h-11 shrink-0">
-          + Registar comida
+          + Adicionar comida
         </Link>
       </div>
       <div className="flex flex-col gap-3">

@@ -81,6 +81,16 @@ export function GoalForm({
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    // "2.200" reads as 2,2: a decimal separator followed by three digits is
+    // never what anyone means for a whole day of energy.
+    if (/^\d{1,3}([.,\s]\d{3})+$/.test(kcal.trim())) {
+      setError({
+        field: "kcal",
+        message: `Escreve ${kcal.replace(/\D/g, "")}, sem separador de milhares.`,
+      });
+      goalFieldRef.current?.focus();
+      return;
+    }
     const parsed = goalInputSchema.safeParse({
       kcal: parseWeight(kcal),
       tolerance: parseWeight(tolerance),

@@ -62,6 +62,13 @@ body {
   background: #4f46e5;
   border-radius: 999px;
 }
+/* Above the range: stripes, so that it does not depend on telling colours apart. */
+.nutrition-progress-over::-webkit-progress-value {
+  background: repeating-linear-gradient(135deg, #b45309 0 6px, #fbbf24 6px 10px);
+}
+.nutrition-progress-over::-moz-progress-bar {
+  background: repeating-linear-gradient(135deg, #b45309 0 6px, #fbbf24 6px 10px);
+}
 @media (prefers-color-scheme: dark) {
   .nutrition-progress,
   .nutrition-progress::-webkit-progress-bar {
@@ -111,6 +118,39 @@ body {
   }
   .stat-label {
     @apply text-xs font-medium text-zinc-500 dark:text-zinc-400;
+  }
+}
+
+/* `display` only while open: setting it unconditionally would show a closed
+   dialog. The browser's own size limits for dialogs leave gaps at the edges. */
+.bottom-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 36rem;
+  max-height: calc(100dvh - env(safe-area-inset-top) - 2rem);
+  margin: 0 auto;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  border-radius: 1rem 1rem 0 0;
+  background: var(--background);
+  color: var(--foreground);
+}
+.bottom-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.bottom-sheet::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-sheet[open] {
+    animation: sheet-in 0.2s ease-out;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(2rem);
+    opacity: 0;
   }
 }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  analysisSource,
   dayResult,
   emptyNutrients,
   emptyProductDetails,
@@ -169,6 +170,19 @@ test("goal history and completion do not reward missing or incomplete days", () 
   assert.equal(dayResult(1800, old, true, true), "Abaixo do intervalo");
   assert.equal(dayResult(2400, old, true, true), "Acima do intervalo");
   assert.equal(dayResult(2100, null, true, true), "Sem meta");
+});
+test("provenance follows what the model declared to have read", () => {
+  const read = {
+    ...emptyProductDetails,
+    nutritionReference: { kind: "standard", quantity: 100, unit: "g", origin: "label" },
+  } as const;
+  assert.equal(analysisSource(read), "label-ai");
+  assert.equal(analysisSource({ ...read, nutrientEstimates: ["fiber"] }), "estimate-ai");
+  assert.equal(
+    analysisSource({ ...read, nutritionReference: { ...read.nutritionReference, origin: "assumed" } }),
+    "estimate-ai",
+  );
+  assert.equal(analysisSource(emptyProductDetails), "estimate-ai");
 });
 test("periods use Monday weeks and calendar months including leap years", () => {
   assert.deepEqual(periodDates("2026-01-01", "week"), [

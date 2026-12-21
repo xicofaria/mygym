@@ -7,7 +7,7 @@ import { reserveAIQuota } from "@/lib/ai-quota";
 import { lisbonDateKey } from "@/lib/format";
 import { hasSameOrigin } from "@/lib/request-origin";
 import { recognizeFood } from "@/lib/food-recognition";
-import { emptyProductDetails, productSchema } from "@/lib/nutrition";
+import { storedProduct } from "@/lib/food-rows";
 import { LoginRateLimiter } from "@/lib/login-rate-limit-core";
 
 export const runtime = "nodejs";
@@ -50,11 +50,7 @@ export async function POST(
       )
       .get();
     if (!row) return json({ error: "Produto não encontrado." }, 404);
-    const product = productSchema.parse({
-      ...row,
-      nutrients: JSON.parse(row.nutrients),
-      details: { ...emptyProductDetails, ...JSON.parse(row.details) },
-    });
+    const product = storedProduct(row);
     if (product.details.pieceQuantity)
       return json({
         quantity: product.details.pieceQuantity,

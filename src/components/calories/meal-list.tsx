@@ -6,6 +6,7 @@ import {
   scaleNutrition,
   type FoodEntry,
 } from "@/lib/nutrition";
+import { consumedLabel } from "./portion-label";
 import { fmtKcal, fmtUnit, plural } from "@/lib/format";
 
 export function MealList({
@@ -46,16 +47,25 @@ export function MealList({
                     <p className="font-medium">{entry.snapshot.name}</p>
                     <p className="text-xs text-zinc-500">
                       {[
-                        fmtUnit(entry.quantity, entry.snapshot.unit),
+                        consumedLabel(entry.snapshot, entry.quantity),
                         entry.snapshot.brand,
                         entry.snapshot.source === "estimate-ai"
                           ? "Estimativa IA"
-                          : "",
+                          : entry.snapshot.source === "label-ai"
+                            ? "Lido do rótulo"
+                            : "",
                       ]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
-                    {entry.snapshot.details.pieceQuantity && (
+                    {entry.snapshot.portion?.mode === "pieces"
+                      ? entry.snapshot.details.pieceEstimated && (
+                          <p className="text-xs text-zinc-500">
+                            Peso por unidade estimado
+                          </p>
+                        )
+                      : !entry.snapshot.portion &&
+                        entry.snapshot.details.pieceQuantity && (
                       <p className="text-xs text-zinc-500">
                         ≈{" "}
                         {plural(

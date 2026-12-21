@@ -177,6 +177,11 @@ const lisbonTime = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
+/** Hour of the day (0–23) on Lisbon's clock. */
+export function lisbonHour(instant: Date = new Date()): number {
+  return Number(lisbonTime.format(instant).slice(0, 2));
+}
+
 /** "15/12/2026, 14:30": a real instant on Lisbon's clock. */
 export function fmtInstant(instant: Date): string {
   return `${fmtDate(lisbonDateKey(instant))}, ${lisbonTime.format(instant)}`;
