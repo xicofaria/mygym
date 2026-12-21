@@ -12,7 +12,7 @@ export default async function AppLayout({
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col">
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-black/5 bg-background/80 px-4 py-2 backdrop-blur dark:border-white/10">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-black/5 bg-background/80 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 backdrop-blur dark:border-white/10">
         <span className="text-lg font-bold tracking-tight">Gym Tracker</span>
           <Link
             href="/conta"
@@ -34,7 +34,7 @@ export default async function AppLayout({
           </Link>
       </header>
 
-      <main className="flex-1 px-4 pb-28 pt-4">{children}</main>
+      <main className="flex-1 px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] pt-4">{children}</main>
 
       <BottomNav />
       <Toaster />

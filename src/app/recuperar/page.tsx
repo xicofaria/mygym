@@ -15,7 +15,7 @@ export default async function RecoverPage({
   const sent = (await searchParams).enviado === "1";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-12">
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-safe-12">
       <h1 className="text-2xl font-bold tracking-tight">Recuperar acesso</h1>
       <p className="mt-1 mb-6 text-sm text-zinc-500 dark:text-zinc-400">
         Indica o teu email para receberes um link de reposição.

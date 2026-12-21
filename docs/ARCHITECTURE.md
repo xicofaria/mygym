@@ -173,6 +173,13 @@ Com email ativo, a alteração de endereço só é aplicada após confirmação 
 O email semanal é opt-in: `weekly_report_enabled` começa a `false` (migração 0007).
 O relatório no ecrã continua disponível sem subscrição de email.
 
+**Ícones e áreas seguras.** `public/icon.svg` é a origem. `public/icon-192.png` e
+`icon-512.png` são rasterizações diretas (`rsvg-convert -w N -h N`);
+`icon-maskable-512.png` e `src/app/apple-icon.png` (180 px, opaco) usam o mesmo desenho
+sem cantos arredondados (`rx`), que o sistema recorta. Ícones novos têm de ficar fora do
+matcher de `src/proxy.ts`. Com `viewportFit: "cover"`, tudo o que é fixo no topo ou no
+fundo soma `env(safe-area-inset-*)`.
+
 ## Convenções técnicas
 
 - Alias `@/*` corresponde a `src/*`.

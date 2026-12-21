@@ -21,7 +21,7 @@ export default async function ResetPage({
   const email = Array.isArray(rawEmail) ? rawEmail[0] : rawEmail;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-12">
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-safe-12">
       <h1 className="text-2xl font-bold tracking-tight">Nova palavra-passe</h1>
       <p className="mt-1 mb-6 text-sm text-zinc-500 dark:text-zinc-400">
         Escolhe uma palavra-passe com pelo menos 8 caracteres.

@@ -12,7 +12,7 @@ export default async function OfflinePage() {
   await connection();
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg items-center px-5 py-12">
+    <main className="mx-auto flex min-h-dvh max-w-lg items-center px-5 py-safe-12">
       <section className="card w-full text-center">
         <p className="mb-2 text-4xl" aria-hidden="true">
           📶

@@ -338,7 +338,7 @@ export function WorkoutForm({
 
       <button
         type="submit"
-        className="btn-primary sticky bottom-24 w-full shadow-lg"
+        className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+6rem)] w-full shadow-lg"
         disabled={pending}
       >
         {pending

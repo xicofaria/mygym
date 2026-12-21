@@ -88,7 +88,7 @@ export function BottomNav() {
 
   return (
     <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-20 border-t border-black/5 bg-background/90 backdrop-blur dark:border-white/10">
-      <div className="mx-auto flex max-w-xl items-stretch justify-around pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto flex max-w-xl items-stretch justify-around pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
         {items.map((it) => {
           const active =
             pathname === it.href || pathname.startsWith(it.href + "/");
