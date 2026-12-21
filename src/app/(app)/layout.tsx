@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { BottomNav } from "@/components/bottom-nav";
+import { DraftOwner } from "@/components/draft-owner";
 import { Toaster } from "@/components/toaster";
 
 export default async function AppLayout({
@@ -8,7 +9,7 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  await requireUser();
+  const me = await requireUser();
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col">
@@ -38,6 +39,7 @@ export default async function AppLayout({
 
       <BottomNav />
       <Toaster />
+      <DraftOwner userId={me.id} />
     </div>
   );
 }

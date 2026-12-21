@@ -7,6 +7,7 @@ import {
   BODY_METRIC_FIELDS as FIELDS,
   bodyMetricInputSchema,
 } from "@/lib/body-metric-input";
+import { bodyMetricDraftKey } from "@/lib/body-metric-draft";
 import { toDateInputValue } from "@/lib/format";
 import {
   DRAFT_NOT_KEPT_ON_LEAVE,
@@ -52,7 +53,7 @@ function isBodyMetricDraft(value: unknown): value is BodyMetricDraft {
 
 export function BodyMetricForm({ userId }: { userId: number }) {
   const router = useRouter();
-  const draftKey = `gym-tracker:body-metric-draft:user-${userId}`;
+  const draftKey = bodyMetricDraftKey(userId);
   const [open, setOpen] = useState(false);
   const [otherMeasuresOpen, setOtherMeasuresOpen] = useState(false);
   const [date, setDate] = useState(toDateInputValue());

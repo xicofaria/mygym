@@ -2,7 +2,7 @@
 
 // This cache must contain public application code only. In particular, never
 // add authenticated pages, API responses, Server Action responses or user data.
-const CACHE_VERSION = "gym-public-v1";
+const CACHE_VERSION = "gym-public-v2";
 const OFFLINE_URL = "/offline";
 const OFFLINE_REQUEST = new Request(OFFLINE_URL, {
   credentials: "omit",
@@ -17,6 +17,17 @@ function isImmutableStaticAsset(request) {
     url.pathname.startsWith("/_next/static/") &&
     request.destination !== "document"
   );
+}
+
+async function storeImmutable(cache, request) {
+  const response = await fetch(request);
+  // Next.js content-hashed assets advertise themselves as immutable. Check
+  // the response instead of trusting the path alone before persisting it.
+  const isImmutable = (response.headers.get("cache-control") ?? "")
+    .split(",")
+    .some((directive) => directive.trim().toLowerCase() === "immutable");
+  if (response.ok && isImmutable) await cache.put(request, response.clone());
+  return response;
 }
 
 self.addEventListener("install", (event) => {
@@ -34,8 +45,17 @@ self.addEventListener("install", (event) => {
         throw new Error("Não foi possível preparar a página offline.");
       }
 
+      const html = await response.clone().text();
       const cache = await caches.open(CACHE_VERSION);
       await cache.put(OFFLINE_REQUEST, response);
+
+      // The page lists local drafts with its own script, which nobody would
+      // have downloaded before being offline. Without it the text still works,
+      // so a failed asset must not stop the installation.
+      const assets = new Set(
+        html.match(/\/_next\/static\/[\w./~%@()[\]-]+(?:\?[\w=.%-]+)?/g),
+      );
+      await Promise.allSettled([...assets].map((url) => storeImmutable(cache, url)));
     })(),
   );
 });
@@ -96,20 +116,7 @@ self.addEventListener("fetch", (event) => {
       const cached = await caches.match(request);
       if (cached) return cached;
 
-      const response = await fetch(request);
-      const cacheControl = response.headers.get("cache-control") ?? "";
-      const isImmutable = cacheControl
-        .split(",")
-        .some((directive) => directive.trim().toLowerCase() === "immutable");
-
-      // Next.js content-hashed assets advertise themselves as immutable. Check
-      // the response instead of trusting the path alone before persisting it.
-      if (response.ok && isImmutable) {
-        const cache = await caches.open(CACHE_VERSION);
-        await cache.put(request, response.clone());
-      }
-
-      return response;
+      return storeImmutable(await caches.open(CACHE_VERSION), request);
     })(),
   );
 });

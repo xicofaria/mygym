@@ -69,3 +69,34 @@ test("a navegação indica a página atual e os rótulos cabem a 360 px", async 
   await page.getByRole("button", { name: "Terminar sessão", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("sem rede, a página offline lista só os rascunhos da conta com sessão", async ({ page, context }) => {
+  await register(page);
+  await page.goto("/workouts/new?date=2026-01-05");
+  await chooseExercise(page);
+  await page.getByLabel("Repetições da série 1").fill("8");
+  await page.getByRole("button", { name: "Voltar — manter rascunho", exact: true }).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+
+  const offline = page.getByRole("heading", { name: "Estás sem ligação", exact: true });
+  const drafts = page.getByRole("region", { name: "Por guardar neste telemóvel", exact: true });
+  await context.setOffline(true);
+  await page.goto("/dashboard");
+  await expect(offline).toBeVisible();
+  await expect(drafts.getByRole("listitem")).toHaveText([/^Treino de /]);
+
+  await context.setOffline(false);
+  await page.goto("/conta");
+  await page.getByRole("button", { name: "Terminar sessão", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await register(page);
+  await context.setOffline(true);
+  await page.goto("/dashboard");
+  await expect(offline).toBeVisible();
+  // Only hydrated code shows this notice, so the list had its chance to appear.
+  await expect(page.getByRole("status").filter({ hasText: "Sem ligação ao servidor." })).toBeVisible();
+  await expect(drafts).toHaveCount(0);
+  await context.setOffline(false);
+});

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { DraftOwner } from "@/components/draft-owner";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Iniciar sessão" };
@@ -88,6 +89,7 @@ export default async function LoginPage({
         </p>
       )}
       <LoginForm />
+      <DraftOwner userId={null} />
     </main>
   );
 }

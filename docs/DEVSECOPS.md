@@ -93,6 +93,14 @@ responses, Server Actions, non-GET requests and cross-origin resources. Do not
 expand that cache to user-specific pages: multiple accounts can use the same installed
 PWA and a shared HTML cache would leak one person's history to the other.
 
+At install the worker also stores the immutable scripts and styles that the
+`/offline` HTML references, so the page can read local drafts without a network.
+It is public and has no session, so it lists them (kind and date only, no
+contents or links) solely for the account in `gym-tracker:draft-owner`
+(`src/lib/draft-owner.ts`): written by the protected layout, removed when
+`/login` renders, i.e. after sign-out, account deletion or an expired session.
+Without that marker nothing is listed; other accounts' drafts are never read.
+
 Workout and body-measurement forms persist drafts in device-local storage. A
 draft is convenience recovery, not a confirmed write: it only becomes part of
 the database after the authenticated Server Action succeeds.
