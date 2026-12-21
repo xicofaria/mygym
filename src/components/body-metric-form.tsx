@@ -50,10 +50,10 @@ function isBodyMetricDraft(value: unknown): value is BodyMetricDraft {
   );
 }
 
-export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { userId: number; initiallyOpen?: boolean; onSaved?: () => void }) {
+export function BodyMetricForm({ userId }: { userId: number }) {
   const router = useRouter();
   const draftKey = `gym-tracker:body-metric-draft:user-${userId}`;
-  const [open, setOpen] = useState(initiallyOpen);
+  const [open, setOpen] = useState(false);
   const [otherMeasuresOpen, setOtherMeasuresOpen] = useState(false);
   const [date, setDate] = useState(toDateInputValue());
   const [values, setValues] = useState<Record<FieldKey, string>>(emptyValues);
@@ -147,7 +147,6 @@ export function BodyMetricForm({ userId, initiallyOpen = false, onSaved }: { use
         removeLocalDraft(localStorage, draftKey);
         submittingRef.current = false;
         resetForm();
-        onSaved?.();
         showToast("Medição guardada.");
         router.refresh();
       } catch (cause) {

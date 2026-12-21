@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { hasCalorieGoal } from "@/lib/calorie-queries";
 import { getDashboard } from "@/lib/dashboard-queries";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { WorkoutCard } from "@/components/workout-card";
@@ -11,6 +12,9 @@ import { ResumeWorkout } from "@/components/resume-workout";
 export default async function DashboardPage() {
   const me = await requireUser();
   const data = await getDashboard(me.id);
+  const hasWeight = data.latestWeight != null;
+  const showSetup =
+    !me.onboardingCompleted && !(hasWeight && (await hasCalorieGoal(me.id)));
 
   const weightSub =
     data.weightChange == null ? (
@@ -37,7 +41,7 @@ export default async function DashboardPage() {
       />
 
       <ResumeWorkout userId={me.id} />
-      {!me.onboardingCompleted && <GettingStarted userId={me.id} hasWeight={data.latestWeight != null} />}
+      {showSetup && <GettingStarted hasWeight={hasWeight} />}
 
       <div className="grid grid-cols-2 gap-3">
         <StatCard label="Treinos esta semana" value={data.workoutsThisWeek} />

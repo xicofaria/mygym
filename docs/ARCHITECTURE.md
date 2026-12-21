@@ -126,10 +126,11 @@ person (a plan already completed, a template removed meanwhile) throws
 
 **Configuração inicial.** `users.onboarding_completed` (migração 0009) começa a
 `true` para contas existentes; o registo público cria novas contas com `false`.
-O dashboard apresenta `GettingStarted` até a pessoa concluir ou adiar o passo.
-`completeOnboarding` obtém a conta da sessão e altera apenas essa preferência.
-Guardar peso é uma ação independente, com validação/rascunho do formulário de
-medidas; adiar não exige dados corporais. Configurar alimentação abre
+O dashboard apresenta `GettingStarted` a essas contas até existirem peso e meta de
+calorias (guardados aqui, em Corpo ou em Calorias) ou até a pessoa tocar em «Saltar».
+`completeOnboarding` serve só o «Saltar»: obtém a conta da sessão e altera apenas
+essa preferência. O passo do peso pede um único campo, validado pelo schema das
+medidas e sem rascunho local; saltar não exige dados corporais. «Definir meta» abre
 `/calories?setup=goal`, que apenas apresenta/foca o formulário: não escreve uma
 meta nem aceita um dono fornecido no URL. A verificação de email continua intacta.
 

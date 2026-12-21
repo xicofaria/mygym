@@ -22,11 +22,13 @@ async function newWorkout(page: Page, date: string, weight: string) {
 
 test("onboarding guarda peso, abre a meta e não reaparece no próximo login", async ({ page }) => {
   const email = await register(page);
-  await expect(page.getByLabel("Cintura (cm)")).not.toBeVisible();
+  await page.getByLabel("Peso (kg)", { exact: true }).fill("785");
+  await page.getByRole("button", { name: "Guardar peso", exact: true }).click();
+  await expect(page.getByLabel("Peso (kg)", { exact: true })).toBeFocused();
+  await expect(page.getByRole("alert").filter({ hasText: "Indica um peso válido" })).toBeVisible();
   await page.getByLabel("Peso (kg)", { exact: true }).fill("72,5");
-  await page.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(page.getByText("Peso inicial registado.", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Configurar alimentação", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar peso", exact: true }).click();
+  await page.getByRole("link", { name: "Definir meta", exact: true }).click();
   await expect(page).toHaveURL(/\/calories\?setup=goal$/);
   await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toBeFocused();
   await page.getByRole("textbox", { name: "Meta (kcal)", exact: true }).fill("2000");
@@ -44,7 +46,7 @@ test("onboarding guarda peso, abre a meta e não reaparece no próximo login", a
 
 test("adiar onboarding é privado e não exige peso; meta vazia tem acesso direto", async ({ page }) => {
   await register(page);
-  await page.getByRole("button", { name: "Agora não", exact: true }).click();
+  await page.getByRole("button", { name: "Saltar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "O teu ponto de partida" })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("link", { name: "Registar peso inicial", exact: true })).toBeVisible();

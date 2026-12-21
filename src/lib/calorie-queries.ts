@@ -92,3 +92,13 @@ export async function getCalorieData(
     days,
   };
 }
+
+export async function hasCalorieGoal(userId: number): Promise<boolean> {
+  const goal = await db
+    .select({ effectiveFrom: calorieGoals.effectiveFrom })
+    .from(calorieGoals)
+    .where(eq(calorieGoals.userId, userId))
+    .limit(1)
+    .get();
+  return goal !== undefined;
+}
