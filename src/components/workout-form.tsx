@@ -63,6 +63,7 @@ export function WorkoutForm({
   lastPerformanceDate,
   workoutId,
   plannedWorkoutId,
+  resuming = false,
   favoriteIds = [],
   aiProvider = "openai",
 }: {
@@ -80,6 +81,8 @@ export function WorkoutForm({
   workoutId?: number;
   /** Exact plan this new session completes. Never accepted when editing. */
   plannedWorkoutId?: number;
+  /** Came from a "Continuar treino" link: the choice is already made. */
+  resuming?: boolean;
   favoriteIds?: number[];
   aiProvider?: AIProvider;
 }) {
@@ -142,13 +145,16 @@ export function WorkoutForm({
         type: "loaded",
         draft,
         needsResumeChoice:
-          draft != null && workoutId == null && draft.date !== toDateInputValue(),
+          draft != null &&
+          workoutId == null &&
+          !resuming &&
+          draft.date !== toDateInputValue(),
       });
     });
     return () => {
       cancelled = true;
     };
-  }, [draftKey, draftScope, workoutId]);
+  }, [draftKey, draftScope, resuming, workoutId]);
 
   useEffect(() => {
     if (!draftReady || !dirty || needsResumeChoice || submittingRef.current) return;

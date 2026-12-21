@@ -97,8 +97,10 @@ export function workoutDraftHref(key: string, userId: number): string | null {
       else return null;
     }
   }
+  // They have already chosen to continue: the form must not ask it again.
+  params.set("resume", "1");
   const query = params.toString();
-  return `/workouts/new${query ? `?${query}` : ""}`;
+  return `/workouts/new?${query}`;
 }
 
 export function listWorkoutDrafts(storage: Storage, userId: number) {

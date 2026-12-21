@@ -282,6 +282,6 @@ test("draft keys keep the stored format the Início resume list reads", () => {
   assert.equal(workoutDraftKey(7, 24, ""), "gym-tracker:workout-draft:user-7:24");
   assert.equal(
     workoutDraftHref(workoutDraftKey(7, undefined, "tpl:2"), 7),
-    "/workouts/new?template=2",
+    "/workouts/new?template=2&resume=1",
   );
 });

@@ -38,6 +38,7 @@ export default async function NewWorkoutPage({
     date?: string | string[];
     plan?: string | string[];
     session?: string;
+    resume?: string;
   }>;
 }) {
   const user = await requireUser();
@@ -50,6 +51,7 @@ export default async function NewWorkoutPage({
     date: dateParam,
     plan: planParam,
     session,
+    resume,
   } = await searchParams;
   const templateId = readPositiveInteger(templateParam);
   const plannedWorkoutId = readPositiveInteger(planParam);
@@ -206,6 +208,7 @@ export default async function NewWorkoutPage({
         lastPerformance={lastPerformance}
         lastPerformanceDate={workoutDate}
         plannedWorkoutId={linkedPlan?.id}
+        resuming={resume === "1"}
       />
 
       <div className="border-t border-black/5 pt-4 dark:border-white/10">
