@@ -269,7 +269,8 @@ test("validação alimentar identifica campos e editar consumo conserva o percur
   await register(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/calories");
-  await page.getByRole("button", { name: "+ Criar produto / fotografia", exact: true }).click();
+  await page.getByRole("button", { name: "+ Adicionar comida", exact: true }).click();
+  await page.getByRole("button", { name: "Criar o primeiro produto", exact: true }).click();
   await page.getByLabel("Nome do alimento", { exact: true }).fill("Produto UX validação");
   const protein = page.getByRole("textbox", { name: "Proteína por 100", exact: true });
   const kcal = page.getByRole("textbox", { name: "Energia (kcal) por 100", exact: true });
@@ -288,8 +289,8 @@ test("validação alimentar identifica campos e editar consumo conserva o percur
   const entry = page.getByRole("article", { name: "Produto UX validação", exact: true });
   const edit = entry.getByRole("button", { name: "Editar consumo", exact: true });
   await edit.click();
-  await expect(page.getByRole("heading", { name: "Editar consumo: Produto UX validação", exact: true })).toBeFocused();
-  await page.getByRole("button", { name: "Cancelar edição", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Editar consumo", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(edit).toBeFocused();
   await edit.click();
   await page.getByLabel("Quantidade consumida", { exact: true }).fill("200");

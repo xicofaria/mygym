@@ -1,0 +1,242 @@
+import { expect, test, type Page } from "@playwright/test";
+import { queryE2e, registerFreshAccount } from "./fresh-account";
+
+// Every test uses its own new account, so nothing reaches the shared seed day.
+const today = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date());
+function daysAgo(days: number) {
+  const date = new Date(`${today()}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+const nutrients = (kcal: number) => ({
+  kcal, protein: 10, carbs: 10, fat: 1, saturated: 0, sugars: 0, fiber: 0, salt: 0,
+});
+const noDetails = {
+  packageQuantity: null, pieceQuantity: null, packageEstimated: false, pieceEstimated: false, nutrientEstimates: [],
+};
+/** A product already logged for lunch on each of `days`. */
+async function habit(email: string, name: string, days: number[], details: object = noDetails) {
+  const [product] = await queryE2e(
+    "INSERT INTO food_products (user_id, name, unit, nutrients, details) SELECT id, ?, 'g', ?, ? FROM users WHERE email = ? RETURNING id",
+    [name, JSON.stringify(nutrients(100)), JSON.stringify(details), email],
+  );
+  const snapshot = JSON.stringify({ name, brand: "", unit: "g", nutrients: nutrients(100), details, source: "manual", sourceUrl: "", imageUrl: "" });
+  for (const day of days)
+    await queryE2e(
+      "INSERT INTO food_entries (user_id, product_id, date, meal, quantity, snapshot) SELECT id, ?, ?, 'Almoço', 150, ? FROM users WHERE email = ?",
+      [Number(product.id), daysAgo(day), snapshot, email],
+    );
+}
+const goal = (email: string, from: string, kcal: number) =>
+  queryE2e("INSERT INTO calorie_goals (user_id, effective_from, kcal, tolerance) SELECT id, ?, ?, 10 FROM users WHERE email = ?", [from, kcal, email]);
+const entriesOf = (email: string, date: string) =>
+  queryE2e("SELECT id FROM food_entries WHERE date = ? AND user_id = (SELECT id FROM users WHERE email = ?)", [date, email]);
+const sheet = (page: Page) => page.getByRole("dialog");
+const toast = (page: Page, text: string) => page.getByRole("status").filter({ hasText: text });
+const add = (page: Page) => page.getByRole("button", { name: "+ Adicionar comida", exact: true });
+const frequent = (page: Page, name: string) =>
+  sheet(page).getByRole("region", { name: "Frequentes", exact: true }).getByRole("button", { name });
+const article = (page: Page, name: string) => page.getByRole("article", { name, exact: true });
+
+test("um alimento frequente regista-se num toque a partir do painel e anula-se", async ({ page, browser }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Arroz rápido", [1, 2]);
+  await goal(email, daysAgo(10), 2000);
+  await page.reload();
+  const card = page.getByRole("region", { name: "Hoje", exact: true });
+  await expect(card).toContainText(/0 \/ 2\s000\skcal/);
+  await card.getByRole("link", { name: "+ Adicionar comida", exact: true }).click();
+  await expect(sheet(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/calories$/);
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  // Two taps in the same task: the second must not write again.
+  await frequent(page, "Arroz rápido").evaluate((button: HTMLElement) => { button.click(); button.click(); });
+  await expect(toast(page, "Registado em")).toBeVisible();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(article(page, "Arroz rápido")).toHaveCount(1);
+  await expect(article(page, "Arroz rápido")).toContainText("150 kcal");
+  await expect(add(page)).toBeFocused();
+  expect(await entriesOf(email, today())).toHaveLength(1);
+  // A document reload here would take the undo with it.
+  expect(await page.evaluate(() => Reflect.get(window, "sameDocument"))).toBe(true);
+
+  const undo = page.waitForRequest((request) => Boolean(request.headers()["next-action"]));
+  await page.getByRole("button", { name: "Anular", exact: true }).click();
+  const undoRequest = await undo;
+  await expect(toast(page, "Registo anulado.")).toBeVisible();
+  await expect(article(page, "Arroz rápido")).toHaveCount(0);
+  expect(await entriesOf(email, today())).toHaveLength(0);
+  const [kept] = await entriesOf(email, daysAgo(1));
+
+  const other = await browser.newContext();
+  const otherPage = await other.newPage();
+  await registerFreshAccount(otherPage);
+  await otherPage.goto("/calories");
+  const body = undoRequest.postData()!.replace(/"id":\d+/, `"id":${kept.id}`);
+  expect(body).toContain(`"id":${kept.id}`);
+  await otherPage.request.post(undoRequest.url(), {
+    headers: { "next-action": undoRequest.headers()["next-action"], "content-type": undoRequest.headers()["content-type"], origin: new URL(undoRequest.url()).origin },
+    data: body,
+  });
+  await other.close();
+  expect(await entriesOf(email, daysAgo(1))).toHaveLength(1);
+});
+
+test("num dia passado a folha diz a data, sugere a primeira refeição vazia e a meta desse dia mantém-se", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Sopa antiga", [3]);
+  await goal(email, daysAgo(20), 1800);
+  await goal(email, daysAgo(1), 2400);
+  await page.goto("/calories");
+  for (const day of [1, 2, 3]) {
+    await page.getByRole("button", { name: "Dia anterior", exact: true }).click();
+    await expect(page.getByLabel("Data do diário", { exact: true })).toHaveValue(daysAgo(day));
+  }
+  await expect(page).toHaveURL(new RegExp(`date=${daysAgo(3)}`));
+  await expect(page.getByRole("region", { name: "Resumo do dia" })).toContainText(/1\s800/);
+  await page.getByText("Definir meta diária", { exact: true }).click();
+  await expect(page.getByText("Guardar só muda a meta de hoje em diante.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toHaveValue("2400");
+  await add(page).click();
+  const [year, month, day] = daysAgo(3).split("-");
+  await expect(sheet(page).getByRole("heading", { name: `Adicionar a ${day}/${month}/${year}`, exact: true })).toBeVisible();
+  // Lunch is taken by the seeded entry; breakfast is the first gap.
+  await expect(sheet(page).getByRole("radio", { name: "Pequeno-almoço", exact: true })).toBeChecked();
+  await frequent(page, "Sopa antiga").click();
+  await expect(article(page, "Sopa antiga")).toHaveCount(2);
+  await page.getByRole("button", { name: "Dia seguinte", exact: true }).click();
+  await expect(article(page, "Sopa antiga")).toHaveCount(0);
+});
+
+test("a folha fecha com Escape e com o gesto de voltar, e pergunta antes de perder o que foi escrito", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Whey porção", [1], { ...noDetails, nutritionReference: { kind: "serving", quantity: 30, unit: "g", origin: "label" } });
+  await page.goto("/calories");
+  await add(page).click();
+  await expect(sheet(page)).toBeVisible();
+  await page.goBack();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/calories$/);
+  await expect(add(page)).toBeFocused();
+  await add(page).click();
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+
+  await add(page).click();
+  await sheet(page).getByRole("region", { name: "Os teus produtos" }).getByRole("button", { name: "Whey porção" }).click();
+  await expect(page.getByLabel("Modo de quantidade")).toHaveValue("serving");
+  await page.getByLabel("Quantidade consumida").fill("1,5");
+  await expect(toast(page, "45 kcal para 45 g")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.goBack();
+  await expect(page.getByLabel("Quantidade consumida")).toHaveValue("1,5");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Quantidade consumida")).toHaveValue("1,5");
+  await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
+  await expect(article(page, "Whey porção")).toContainText("1,5 porções");
+});
+
+test("alterar um dia concluído reabre-o, anular volta a concluí-lo, e um dia muito abaixo da meta pergunta", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Fruta concluída", [0]);
+  await goal(email, daysAgo(5), 2000);
+  await page.goto("/calories");
+  await page.getByRole("button", { name: "Concluir registo do dia", exact: true }).click();
+  await expect(toast(page, "Faltam refeições?")).toContainText(/Dia concluído com 150 de 2\s000\skcal/);
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await frequent(page, "Fruta concluída").click();
+  await expect(toast(page, "Dia reaberto.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Concluir registo do dia", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Anular", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reabrir dia", exact: true })).toBeVisible();
+  await expect(article(page, "Fruta concluída")).toHaveCount(1);
+});
+
+test("a meta de proteína em g/kg guarda gramas e aparece no painel; milhares são explicados", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.getByLabel("Peso (kg)", { exact: true }).fill("80");
+  await page.getByRole("button", { name: "Guardar peso", exact: true }).click();
+  await page.getByRole("link", { name: "Definir meta", exact: true }).click();
+  const kcal = page.getByRole("textbox", { name: "Meta (kcal)", exact: true });
+  await kcal.fill("2.200");
+  await page.getByRole("button", { name: "Guardar meta", exact: true }).click();
+  await expect(page.getByText("Escreve 2200, sem separador de milhares.", { exact: true })).toBeVisible();
+  await expect(kcal).toBeFocused();
+  await kcal.fill("2200");
+  await page.getByRole("combobox", { name: "Meta de proteína (opcional)", exact: true }).selectOption("perKg");
+  await page.getByLabel("Proteína (g por kg)", { exact: true }).fill("1,8");
+  await expect(page.getByText(/São 144\sg por dia com 80\skg/)).toBeVisible();
+  await page.getByRole("button", { name: "Guardar meta", exact: true }).click();
+  await expect(toast(page, "Meta guardada.")).toBeVisible();
+  await page.goto("/dashboard");
+  const card = page.getByRole("region", { name: "Hoje", exact: true });
+  await expect(card).toContainText(/0 \/ 2\s200\skcal/);
+  await expect(card).toContainText(/0 \/ 144\sg/);
+});
+
+const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const choosePhoto = (page: Page) =>
+  page.getByLabel("Escolher fotografia do alimento").setInputFiles({ name: "rotulo.png", mimeType: "image/png", buffer: photo });
+async function firstProduct(page: Page) {
+  await add(page).click();
+  await sheet(page).getByRole("button", { name: "Criar o primeiro produto", exact: true }).click();
+}
+
+test("a primeira fotografia espera pelo aviso; as seguintes são analisadas logo e dá para voltar atrás", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/calories");
+  let requests = 0;
+  await page.route("**/api/calories/recognize", (route) => {
+    requests++;
+    return route.fulfill({ json: {
+      product: { name: `Rótulo ${requests}`, brand: "", unit: "g", nutrients: nutrients(100), details: { ...noDetails, nutritionReference: { kind: "standard", quantity: 100, unit: "g", origin: "label" } } },
+      explanation: "Tabela lida.", candidates: [],
+    } });
+  });
+  const name = page.getByLabel("Nome do alimento", { exact: true });
+  const analyze = page.getByRole("button", { name: "Analisar alimento", exact: true });
+  await firstProduct(page);
+  await choosePhoto(page);
+  await expect(analyze).toBeVisible();
+  await expect(page.getByText("Ao analisar, envias esta imagem", { exact: false })).toBeVisible();
+  expect(requests).toBe(0);
+  await analyze.click();
+  await expect(name).toHaveValue("Rótulo 1");
+  await expect(page.getByText("lidos do rótulo", { exact: false })).toBeVisible();
+
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  await firstProduct(page);
+  await expect(page.getByText("logo que a escolheres", { exact: false })).toBeVisible();
+  await choosePhoto(page);
+  await expect(name).toHaveValue("Rótulo 2");
+  // Typed values are only replaced on request.
+  await name.fill("Nome meu");
+  await page.getByRole("button", { name: "Ver ou analisar", exact: true }).click();
+  await choosePhoto(page);
+  await expect(analyze).toBeVisible();
+  await expect(name).toHaveValue("Nome meu");
+  expect(requests).toBe(2);
+
+  await page.getByText("Saber mais", { exact: true }).click();
+  await page.getByRole("button", { name: "Perguntar antes de enviar", exact: true }).click();
+  await page.reload();
+  await firstProduct(page);
+  await choosePhoto(page);
+  await expect(analyze).toBeVisible();
+  expect(requests).toBe(2);
+});
+
+test("uma resposta da plataforma em texto simples não mostra o erro técnico", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/calories");
+  await firstProduct(page);
+  await page.route("**/api/calories/recognize", (route) =>
+    route.fulfill({ status: 504, contentType: "text/plain", body: "An error occurred with your deployment\n\nFUNCTION_INVOCATION_TIMEOUT" }));
+  await choosePhoto(page);
+  await page.getByRole("button", { name: "Analisar alimento", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Tenta mais tarde" })).toBeVisible();
+  await expect(page.getByText(/JSON|Unexpected|FUNCTION_/)).toHaveCount(0);
+});

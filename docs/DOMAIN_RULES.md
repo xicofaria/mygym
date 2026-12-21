@@ -192,6 +192,12 @@ estão em [AGENTS.md](../AGENTS.md).
   Saving consumption computes grams server-side from the validated count/factor,
   snapshots that factor and remembers it for future new entries in one transaction.
   Editing history never updates catalogue conversion metadata or nutrition.
+- The first food photo needs an explicit tap after reading who receives it. That
+  consent is stored per device, account and provider, and only then are new photos
+  analysed at once. Keep the recipient visible and the way back available. Never
+  auto-analyse over typed or saved values. Consent never skips the review.
+- `label-ai` requires a label reference and no estimated nutrient, whichever mode
+  was requested; anything else is `estimate-ai`.
 - Food photo input is one OS file picker (camera/gallery choices vary by device).
   Default analysis permits estimates; label-only mode rejects any estimated fields.
   Mark estimates per nutrient and for package/unit sizes. No package weight without
@@ -202,11 +208,20 @@ estão em [AGENTS.md](../AGENTS.md).
   volumetric evidence), visibly marked assumed and requiring review. Never attach
   readable per-serving numbers to a guessed 100 g basis; ask for the missing mass.
   Strict label mode rejects assumed bases. Unit estimation retains trusted nutrition.
-- Repeating a recent consumption is a new, explicitly confirmed entry from an
-  owned server-side snapshot, including archived products. It never rewrites the
-  catalogue or original consumption, and reopens the destination day. Recent reads
-  are private and limited to ten entries. Catalogue-origin saves stay in Products;
-  diary-origin creation returns to quantity confirmation, preserving day/meal.
+- One-tap logging repeats an owned entry chosen by id: the server rebuilds it, never
+  trusting nutrition or quantities from the client. It uses the current catalogue
+  product while active (same unit), or the entry's own snapshot once archived, and
+  keeps the count and unit weight. The original entry and the catalogue never change.
+- Frequent foods are private, ranked over the latest 200 entries and independent of
+  the day on screen. Undo deletes one entry by id and owner, and completes the day
+  again only when that logging reopened it. Double taps are ignored while writing.
+- An entry snapshot may carry `portion` (`pieces`, `package` or `serving`, with the
+  amount). It only describes how the quantity was entered; `quantity` stays the
+  truth, and older snapshots without it remain valid. A label serving uses
+  `nutritionReference` from the server; the client sends the amount only. Default
+  mode: serving, then package, then g/ml.
+- Catalogue-origin saves stay in Products; diary-origin creation returns to
+  quantity confirmation, preserving day/meal.
 - OFF store filters cover Continente, Lidl, Pingo Doce, Mercadona and Aldi. These
   are collaborative samples, not complete retailer catalogues.
 - AI waiting UI shows elapsed time, reduced-motion-safe animation and cancellation,

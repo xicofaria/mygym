@@ -42,10 +42,27 @@ async function upload(page: Page, via: "camera" | "library" = "library") {
     page.getByRole("button", { name: /Escolher( outra)? imagem/ }),
   ).toBeVisible();
 }
+const sheet = (page: Page) => page.getByRole("dialog");
+async function openSheet(page: Page) {
+  await page.getByRole("button", { name: "+ Adicionar comida", exact: true }).click();
+  await expect(sheet(page)).toBeVisible();
+}
+async function newProduct(page: Page) {
+  await openSheet(page);
+  await sheet(page).getByRole("button", { name: /^Criar (o primeiro produto|ou fotografar)$/ }).click();
+  await expect(sheet(page)).toHaveCount(0);
+}
+async function chooseProduct(page: Page, name: string) {
+  await openSheet(page);
+  await sheet(page).getByRole("region", { name: "Os teus produtos", exact: true })
+    .getByRole("button", { name }).click();
+}
+const frequentFood = (page: Page, name: string) =>
+  sheet(page).getByRole("region", { name: "Frequentes", exact: true }).getByRole("button", { name });
 test("empty nutrition applies references directly; filled values require an explicit decision", async ({ page }, testInfo) => {
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "+ Criar produto / fotografia", exact: true }).click();
+  await newProduct(page);
   const selector = page.getByLabel("No rótulo, os valores são por…", { exact: true });
   const unit = page.getByLabel("Unidade do rótulo", { exact: true });
   await expect(selector.locator('option[value="standard"]')).toHaveText("100 g");
@@ -144,17 +161,11 @@ test("nutrition reference survives editing; catalogue context, repetition and co
   await product.getByRole("button", { name: "Arquivar", exact: true }).click();
   await expect(product).toHaveCount(0);
   await page.getByRole("button", { name: "Diário", exact: true }).click();
-  await page.getByText("Repetir um consumo recente", { exact: true }).click();
-  const repeat = page.getByRole("button", { name: /^Repetir Iogurte referência E2E/ });
-  await repeat.click();
-  await expect(entries).toHaveCount(1);
-  await expect(page.getByLabel("Quantidade consumida", { exact: true })).toHaveValue("125");
-  await page.getByRole("button", { name: "Cancelar repetição", exact: true }).click();
-  await expect(repeat).toBeFocused();
-  await repeat.click();
-  await page.screenshot({ path: testInfo.outputPath("repeat-after.png"), fullPage: true });
-  const submitted = page.waitForRequest((request) => Boolean(request.headers()["next-action"]) && Boolean(request.postData()?.includes("repeatFromId")));
-  await page.getByRole("button", { name: "Confirmar repetição", exact: true }).click();
+  // Archived meanwhile: the entry's own snapshot is what gets repeated.
+  await openSheet(page);
+  await page.screenshot({ path: testInfo.outputPath("repeat-after.png") });
+  const submitted = page.waitForRequest((request) => Boolean(request.headers()["next-action"]) && Boolean(request.postData()?.includes("entryId")));
+  await frequentFood(page, "Iogurte referência E2E").click();
   const repeatRequest = await submitted;
   await expect(entries).toHaveCount(2);
   await expect(entries.first()).toContainText("95 kcal");
@@ -162,7 +173,9 @@ test("nutrition reference survives editing; catalogue context, repetition and co
   const otherContext = await browser.newContext();
   const other = await otherContext.newPage();
   await login(other, true);
-  await expect(other.getByText("Repetir um consumo recente", { exact: true })).toHaveCount(0);
+  await openSheet(other);
+  await expect(sheet(other).getByRole("button", { name: "Iogurte referência E2E" })).toHaveCount(0);
+  await other.keyboard.press("Escape");
   const denied = await other.request.post(repeatRequest.url(), {
     headers: { "next-action": repeatRequest.headers()["next-action"], "content-type": repeatRequest.headers()["content-type"], origin: new URL(repeatRequest.url()).origin },
     data: repeatRequest.postData()!,
@@ -191,7 +204,7 @@ test("nutrition reference survives editing; catalogue context, repetition and co
 });
 test("AI assumed reference is visible and a serving proposal opens in its original basis", async ({ page }) => {
   await login(page);
-  await page.getByRole("button", { name: "+ Criar produto / fotografia", exact: true }).click();
+  await newProduct(page);
   let assumed = true;
   await page.route("**/api/calories/recognize", (route) => route.fulfill({ json: {
     product: { name: "Proposta de referência", brand: "", unit: "g", nutrients: { kcal: 76, protein: null, carbs: null, fat: null, saturated: null, sugars: null, fiber: null, salt: null }, details: {
@@ -218,9 +231,7 @@ test("280 g package suggestion is visible, persists and converts whole and half 
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
-  await page
-    .getByRole("button", { name: "+ Criar produto / fotografia" })
-    .click();
+  await newProduct(page);
   let packageQuantity: number | null = null;
   await page.route("**/api/calories/recognize", (route) =>
     route.fulfill({
@@ -280,16 +291,12 @@ test("280 g package suggestion is visible, persists and converts whole and half 
     .getByRole("button", { name: "Guardar produto", exact: true })
     .click();
   await expect(page.getByLabel("Modo de quantidade")).toHaveValue("package");
-  await expect(page.getByLabel("Alimento", { exact: true })).not.toHaveValue(
-    "",
-  );
-  const id = await page.getByLabel("Alimento", { exact: true }).inputValue();
   await expect(page.getByLabel("Quantidade consumida")).toHaveValue("1");
   await expect(
     page.getByRole("article", { name: "Garrafa 280 E2E", exact: true }),
   ).toHaveCount(0);
   await page.reload();
-  await page.getByLabel("Alimento", { exact: true }).selectOption(id);
+  await chooseProduct(page, "Garrafa 280 E2E");
   await expect(page.getByLabel("Modo de quantidade")).toHaveValue("package");
   await expect(page.getByLabel("Quantidade consumida")).toHaveValue("1");
   await expect(page.getByLabel("Conversão no diário")).toContainText(
@@ -341,9 +348,7 @@ test("missing unit weights are resolved inside diary and remembered only on cons
   );
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page
-    .getByRole("button", { name: "+ Criar produto / fotografia" })
-    .click();
+  await newProduct(page);
   await expect(
     page.getByText("Embalagem e unidades", { exact: true }),
   ).toHaveCount(0);
@@ -354,11 +359,12 @@ test("missing unit weights are resolved inside diary and remembered only on cons
   await page
     .getByRole("button", { name: "Guardar produto", exact: true })
     .click();
-  const selectedProduct = page.getByLabel("Alimento", { exact: true });
-  // Saving returns before refreshed product options necessarily reach the DOM.
-  // Wait for a real ID before constructing security-test URLs.
-  await expect(selectedProduct).toHaveValue(/^[1-9]\d*$/);
-  const id = await selectedProduct.inputValue();
+  await expect(sheet(page)).toContainText("Produto de diário E2E");
+  // The product id is not on screen; the request that needs it carries it.
+  await page.getByLabel("Modo de quantidade").selectOption("pieces");
+  const unitRequest = page.waitForRequest(/\/api\/calories\/products\/\d+\/unit$/);
+  await page.getByRole("button", { name: "Estimar peso por unidade com IA" }).click();
+  const id = (await unitRequest).url().match(/products\/(\d+)/)![1];
   const cookie = (await page.context().cookies())
     .map((c) => `${c.name}=${c.value}`)
     .join("; ");
@@ -437,7 +443,7 @@ test("missing unit weights are resolved inside diary and remembered only on cons
   expect(cached.status()).toBe(200);
   expect((await cached.json()).quantity).toBe(2);
   await page.reload();
-  await page.getByLabel("Alimento", { exact: true }).selectOption(id);
+  await chooseProduct(page, "Produto de diário E2E");
   await page.getByLabel("Modo de quantidade").selectOption("pieces");
   await page.getByLabel("Quantidade consumida").fill("10");
   await expect(
@@ -451,6 +457,9 @@ test("missing unit weights are resolved inside diary and remembered only on cons
     page.getByRole("status").filter({ hasText: "600 kcal para 100 g" }),
   ).toBeVisible();
   page.once("dialog", (d) => d.accept());
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  page.once("dialog", (d) => d.accept());
   await entry
     .getByRole("button", { name: "Eliminar consumo", exact: true })
     .click();
@@ -462,9 +471,7 @@ test("thinking indicator shows elapsed time, supports reduced motion and cancels
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
-  await page
-    .getByRole("button", { name: "+ Criar produto / fotografia" })
-    .click();
+  await newProduct(page);
   await upload(page, "camera");
   await page
     .getByLabel("Nome do alimento", { exact: true })
@@ -512,9 +519,7 @@ test("one photo picker fills nutrition and estimated portions; units and half pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await login(page);
-  await page
-    .getByRole("button", { name: "+ Criar produto / fotografia" })
-    .click();
+  await newProduct(page);
   await expect(page.locator('input[type="file"]')).toHaveCount(2);
   await expect(page.locator('input[capture="environment"]')).toHaveCount(1);
   const nutrients = {
@@ -598,9 +603,7 @@ test("one photo picker fills nutrition and estimated portions; units and half pa
   await expect(entries).toContainText("20 unidades");
   await page.reload();
   await expect(entries).toContainText("144 kcal");
-  await page
-    .getByLabel("Alimento", { exact: true })
-    .selectOption({ label: "Amendoins de teste · Teste" });
+  await chooseProduct(page, "Amendoins de teste");
   await page.getByLabel("Modo de quantidade").selectOption("package");
   await page.getByRole("button", { name: "½ embalagem", exact: true }).click();
   await expect(
@@ -635,9 +638,7 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
   await expect(
     page.getByText("Meta atual: 250 kcal.", { exact: false }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "+ Criar produto / fotografia" })
-    .click();
+  await newProduct(page);
   await upload(page);
   await page
     .getByLabel("Nome do alimento", { exact: true })
@@ -745,9 +746,7 @@ test("food AI is opt-in, suggestions require review and unreadable labels keep m
   page,
 }) => {
   await login(page);
-  await page
-    .getByRole("button", { name: "+ Criar produto / fotografia" })
-    .click();
+  await newProduct(page);
   let requests = 0;
   await page.route("**/api/calories/recognize", async (route) => {
     requests++;
@@ -798,9 +797,7 @@ test("food AI is opt-in, suggestions require review and unreadable labels keep m
   await page
     .getByRole("button", { name: "Guardar produto", exact: true })
     .click();
-  await expect(page.getByLabel("Alimento", { exact: true })).toContainText(
-    "Sugestão alimentar",
-  );
+  await expect(sheet(page)).toContainText("Sugestão alimentar");
 });
 test("external product lookup is explicitly reviewed and missing AI key is handled", async ({
   page,
@@ -876,9 +873,7 @@ test("photo analysis offers OFF matches that must be explicitly chosen or dismis
 }, testInfo) => {
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page
-    .getByRole("button", { name: "+ Criar produto / fotografia" })
-    .click();
+  await newProduct(page);
   const details = {
     packageQuantity: null,
     pieceQuantity: null,
@@ -1009,13 +1004,12 @@ test("photo analysis offers OFF matches that must be explicitly chosen or dismis
   await page
     .getByRole("button", { name: "Guardar produto", exact: true })
     .click();
-  await expect(page.getByLabel("Alimento", { exact: true })).toContainText(
-    "Amêndoas OFF E2E",
-  );
+  await expect(sheet(page)).toContainText("Amêndoas OFF E2E");
   await expect(page.getByLabel("Modo de quantidade")).toHaveValue("package");
   await expect(
     page.getByRole("status").filter({ hasText: "kcal para 200 g" }),
   ).toBeVisible();
+  await sheet(page).getByRole("button", { name: "Fechar", exact: true }).click();
   await page.getByRole("button", { name: "Produtos", exact: true }).click();
   const offProduct = page.getByRole("article", {
     name: "Amêndoas OFF E2E",
@@ -1028,9 +1022,7 @@ test("fotografia HEIC fora do Safari mostra orientação clara", async ({
   page,
 }) => {
   await login(page);
-  await page
-    .getByRole("button", { name: "+ Criar produto / fotografia" })
-    .click();
+  await newProduct(page);
   await page
     .getByLabel("Escolher fotografia do alimento")
     .setInputFiles({
