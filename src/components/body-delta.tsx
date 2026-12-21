@@ -1,3 +1,4 @@
+import { ENTERED_DIGITS, fmtNumber, fmtUnit } from "@/lib/format";
 import { deltaTone, type BodyGoal } from "@/lib/body-progress";
 
 const TONE_CLASSES = {
@@ -10,7 +11,7 @@ export function deltaClasses(delta: number | null, goal: BodyGoal): string {
   return TONE_CLASSES[deltaTone(delta, goal)];
 }
 
-/** A signed change like "▼ 2.1 kg", coloured by whether it is progress. */
+/** A signed change like "▼ 2,1 kg", coloured by whether it is progress. */
 export function DeltaBadge({
   delta,
   goal,
@@ -37,11 +38,12 @@ export function DeltaBadge({
     );
   }
 
-  const suffix = unit ? ` ${unit}` : "";
+  const size = Math.abs(delta);
   return (
     <span className={`${deltaClasses(delta, goal)} ${className}`}>
-      {delta > 0 ? "▲" : "▼"} {Math.abs(delta)}
-      {suffix}
+      {delta > 0 ? "▲" : "▼"} {unit
+        ? fmtUnit(size, unit, ENTERED_DIGITS)
+        : fmtNumber(size, ENTERED_DIGITS)}
     </span>
   );
 }

@@ -2,7 +2,7 @@
 import { useState, type RefObject } from "react";
 import { parseWeight } from "@/lib/decimal";
 import type { CalorieGoal } from "@/lib/nutrition";
-import { fmt } from "./format";
+import { fmtDate, fmtKcal } from "@/lib/format";
 
 export function GoalForm({
   today,
@@ -41,9 +41,9 @@ export function GoalForm({
         }}
       >
         <p className="text-xs text-zinc-500">
-          A alteração aplica-se a partir de hoje ({today}); dias anteriores
+          A alteração aplica-se a partir de hoje ({fmtDate(today)}); dias anteriores
           mantêm as metas históricas.{" "}
-          {currentGoal ? `Meta atual: ${fmt(currentGoal.kcal)} kcal.` : ""}
+          {currentGoal ? `Meta atual: ${fmtKcal(currentGoal.kcal)}.` : ""}
         </p>
         <label className="label">
           Meta (kcal)

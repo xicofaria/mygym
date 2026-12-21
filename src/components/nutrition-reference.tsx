@@ -1,13 +1,16 @@
 "use client";
 import { useRef, useState } from "react";
 import { nutritionReferenceSchema, type NutritionReference } from "@/lib/nutrition";
+import { decimalInput, fmtUnit } from "@/lib/format";
 import { parseWeight } from "@/lib/decimal";
 
-const format = (value: number) => new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 4 }).format(value);
+// Label values are shown as precisely as the fields hold them.
+const LABEL_DIGITS = 4;
+const kcalText = (value: number) => fmtUnit(value, "kcal", LABEL_DIGITS);
 const describe = (reference: NutritionReference) =>
-  `${reference.kind === "serving" ? "porção de " : reference.kind === "package" ? "embalagem de " : ""}${format(reference.quantity)} ${reference.unit}`;
+  `${reference.kind === "serving" ? "porção de " : reference.kind === "package" ? "embalagem de " : ""}${fmtUnit(reference.quantity, reference.unit, LABEL_DIGITS)}`;
 const draftOf = (reference: NutritionReference) => ({
-  original: reference, kind: reference.kind, quantity: String(reference.quantity), unit: reference.unit,
+  original: reference, kind: reference.kind, quantity: decimalInput(reference.quantity), unit: reference.unit,
 });
 
 export function NutritionReferenceEditor({ reference, hasValues, kcal, onApply }: {
@@ -70,9 +73,9 @@ export function NutritionReferenceEditor({ reference, hasValues, kcal, onApply }
       <p className="text-sm">Já existem nutrientes preenchidos. Queres converter os valores ou corrigir a quantidade a que correspondem?</p>
       {parsed.success && <>
         {canConvert && <button className="btn-ghost" type="button" onClick={() => apply(true)}>Converter os valores</button>}
-        {canConvert && Number.isFinite(energy) && <p className="text-xs">Ao converter: {format(energy)} kcal por {describe(reference)} → {format(energy * (parsed.data.quantity / reference.quantity))} kcal por {describe(parsed.data)}.</p>}
+        {canConvert && Number.isFinite(energy) && <p className="text-xs">Ao converter: {kcalText(energy)} por {describe(reference)} → {kcalText(energy * (parsed.data.quantity / reference.quantity))} por {describe(parsed.data)}.</p>}
         <button className="btn-ghost" type="button" onClick={() => apply(false)}>Manter os números do rótulo</button>
-        <p className="text-xs">{Number.isFinite(energy) ? `Mantém ${format(energy)} kcal` : "Mantém os nutrientes introduzidos"}, agora por {describe(parsed.data)}. Usa esta opção para corrigir a quantidade ou unidade indicada.</p>
+        <p className="text-xs">{Number.isFinite(energy) ? `Mantém ${kcalText(energy)}` : "Mantém os nutrientes introduzidos"}, agora por {describe(parsed.data)}. Usa esta opção para corrigir a quantidade ou unidade indicada.</p>
       </>}
       {unit !== reference.unit && <p className="text-xs">Não existe conversão automática entre gramas e mililitros. Confirma a unidade do rótulo.</p>}
       <button className="btn-ghost" type="button" onClick={() => { setDraft(draftOf(reference)); selector.current?.focus(); }}>Cancelar alteração</button>

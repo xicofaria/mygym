@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createTemplate } from "@/app/(app)/workouts/templates/actions";
+import { plural } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 
 type Ex = { id: number; name: string };
@@ -59,7 +60,7 @@ export function TemplateForm({ exercises }: { exercises: Ex[] }) {
 
       <div>
         <label className="label">
-          Exercícios {chosen.length > 0 && `(${chosen.length} escolhidos)`}
+          Exercícios {chosen.length > 0 && `(${plural(chosen.length, "escolhido", "escolhidos")})`}
         </label>
         <div className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-xl border border-black/10 p-1.5 dark:border-white/10">
           {exercises.map((ex) => {

@@ -97,7 +97,7 @@ export function calculateDashboardWeightMetrics(
     latestWeight,
     weightChange:
       latestWeight != null && previousWeight != null
-        ? round(latestWeight - previousWeight)
+        ? round(latestWeight - previousWeight, 2)
         : null,
     weightSeries: weights.map((row) => ({
       date: dateKey(row.date),

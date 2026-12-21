@@ -54,9 +54,18 @@ sempre como o mesmo atalho opcional. O indicador de espera partilhado é
 `ai-thinking.tsx`. Na identificação de máquinas, a revisão e criação do exercício
 sugerido pela IA é `suggested-exercise-form.tsx`, que chama `createExercise` via `useAction`.
 
+**Numbers, dates and plurals.** Everything shown to people goes through
+`src/lib/format.ts`: `fmtKg`/`fmtVolume`/`fmtKcal`/`fmtUnit`/`fmtNumber`, `fmtSet`
+("62,5 kg × 8"), `fmtDate` and friends, and `plural`. Prefilled decimal fields use
+`decimalInput`, which `parseWeight` reads back exactly. The helpers do not use
+`Intl` for output: pt-PT leaves "1500" ungrouped and separators vary by ICU
+version, which would break hydration. Thousands and units are joined by U+00A0,
+so exact string comparisons in unit tests must use it and E2E regexes need `\s`
+(Playwright normalizes it in string matchers).
+
 **Charts.** `src/components/progress-chart.tsx` is the only Recharts surface
 (`'use client'`); server pages pass plain `{ date, … }[]` arrays into it. Its
-`unit` prop is just the chart's display suffix (e.g. `"kg"`, `" cm"`) — not
+`unit` prop is just the chart's display suffix (e.g. `"kg"`, `"cm"`; `fmtUnit` adds the space) — not
 related to the (removed) per-exercise unit field. For a trend line with no axes
 or interaction, prefer `src/components/sparkline.tsx`: plain SVG, renders on the
 server, ships no JS.

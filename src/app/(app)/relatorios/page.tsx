@@ -6,7 +6,7 @@ import {
 } from "@/lib/report-queries";
 import { currentLisbonWeekRange } from "@/lib/dashboard-metrics";
 import { calculateWeeklyReport } from "@/lib/weekly-report";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtKcal, fmtKgChange, fmtVolume, plural } from "@/lib/format";
 import { BODY_FIELDS, deltaTone } from "@/lib/body-progress";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 
@@ -74,24 +74,24 @@ export default async function ReportsPage({
             <StatCard label="Treinos" value={report.workouts} />
             <StatCard
               label="Volume"
-              value={`${report.volume.toLocaleString()} kg`}
-              sub={`${report.sets} séries`}
+              value={fmtVolume(report.volume)}
+              sub={plural(report.sets, "série", "séries")}
             />
             <StatCard
               label="Calorias/dia"
               value={
-                report.kcalAvg != null ? `${report.kcalAvg} kcal` : "—"
+                report.kcalAvg != null ? fmtKcal(report.kcalAvg) : "—"
               }
               sub={
                 report.goalKcal != null
-                  ? `meta ${report.goalKcal} kcal`
+                  ? `meta ${fmtKcal(report.goalKcal)}`
                   : "sem meta definida"
               }
             />
             <StatCard
               label="Dias na meta"
               value={`${report.daysWithinGoal}`}
-              sub={`${report.daysCompleted} concluídos`}
+              sub={plural(report.daysCompleted, "concluído", "concluídos")}
             />
           </div>
 
@@ -124,8 +124,7 @@ export default async function ReportsPage({
             <p className="mt-6 text-sm text-zinc-500 dark:text-zinc-400">
               Peso:{" "}
               <span className={WEIGHT_TONE[weightTone]}>
-                {report.weightChange > 0 ? "+" : ""}
-                {report.weightChange} kg na semana
+                {fmtKgChange(report.weightChange)} na semana
               </span>
             </p>
           )}

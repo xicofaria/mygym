@@ -7,6 +7,7 @@ import {
   saveRoutineDay,
 } from "@/app/(app)/workouts/routine/actions";
 import { failureMessage } from "@/lib/action-failure";
+import { plural } from "@/lib/format";
 import { WEEKDAYS, type RoutineDay } from "@/lib/routine";
 import { formatGroupNames } from "@/lib/muscle-groups";
 import { GroupPicker } from "./group-picker";
@@ -85,14 +86,14 @@ export function RoutineEditor({
     startApply(async () => {
       try {
         const res = await applyRoutineToMonth(month);
-        if (res?.error) {
+        if (res.error !== undefined) {
           setError(res.error);
           return;
         }
         setApplied(
           res.created === 0
             ? "Nada a criar: os dias que faltam neste mês são de descanso ou já têm plano."
-            : `${res.created} ${res.created === 1 ? "treino planeado" : "treinos planeados"}.`,
+            : `${plural(res.created, "treino planeado", "treinos planeados")}.`,
         );
       } catch (cause) {
         unstable_rethrow(cause);

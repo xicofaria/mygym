@@ -270,7 +270,7 @@ test("280 g package suggestion is visible, persists and converts whole and half 
   await expect(page.getByLabel("Unidade do rótulo", { exact: true })).toHaveValue(
     "g",
   );
-  await expect(page.getByLabel("Energia (kcal) por 100")).toHaveValue("50.4");
+  await expect(page.getByLabel("Energia (kcal) por 100")).toHaveValue("50,4");
   await page.screenshot({
     path: testInfo.outputPath("package-product.png"),
     fullPage: true,
@@ -296,14 +296,14 @@ test("280 g package suggestion is visible, persists and converts whole and half 
     "1 embalagem = 280 g (estimativa)",
   );
   await expect(
-    page.getByRole("status").filter({ hasText: "141,1 kcal para 280 g" }),
+    page.getByRole("status").filter({ hasText: "141 kcal para 280 g" }),
   ).toBeVisible();
   await page
     .getByText("1 embalagem = 280 g (estimativa) · ajustar", { exact: true })
     .click();
   await page.getByLabel("Conteúdo da embalagem", { exact: true }).fill("300");
   await expect(
-    page.getByRole("status").filter({ hasText: "151,2 kcal para 300 g" }),
+    page.getByRole("status").filter({ hasText: "151 kcal para 300 g" }),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("package-diary-300g.png"),
@@ -312,7 +312,7 @@ test("280 g package suggestion is visible, persists and converts whole and half 
   await page.getByLabel("Conteúdo da embalagem", { exact: true }).fill("280");
   await page.getByRole("button", { name: "½ embalagem", exact: true }).click();
   await expect(
-    page.getByRole("status").filter({ hasText: "70,6 kcal para 140 g" }),
+    page.getByRole("status").filter({ hasText: "71 kcal para 140 g" }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Registar consumo", exact: true })
@@ -321,9 +321,9 @@ test("280 g package suggestion is visible, persists and converts whole and half 
     name: "Garrafa 280 E2E",
     exact: true,
   });
-  await expect(entry).toContainText("70,6 kcal");
+  await expect(entry).toContainText("71 kcal");
   await page.reload();
-  await expect(entry).toContainText("70,6 kcal");
+  await expect(entry).toContainText("71 kcal");
   page.once("dialog", (d) => d.accept());
   await entry
     .getByRole("button", { name: "Eliminar consumo", exact: true })
@@ -969,7 +969,7 @@ test("photo analysis offers OFF matches that must be explicitly chosen or dismis
   });
   await expect(matches).toBeVisible();
   await expect(matches).toContainText("Amêndoas OFF E2E");
-  await expect(matches).toContainText("621 kcal/100 g");
+  await expect(matches).toContainText("621 kcal / 100 g");
   await expect(matches).toContainText("Embalagem: 200 g");
   await expect(
     matches.getByAltText("Fotografia de Amêndoas OFF E2E"),
@@ -997,7 +997,7 @@ test("photo analysis offers OFF matches that must be explicitly chosen or dismis
     page.getByLabel("Nome do alimento", { exact: true }),
   ).toHaveValue("Amêndoas OFF E2E");
   await expect(page.getByLabel("Energia (kcal) por 100")).toHaveValue("621");
-  await expect(page.getByLabel("Proteína por 100")).toHaveValue("24.5");
+  await expect(page.getByLabel("Proteína por 100")).toHaveValue("24,5");
   await expect(
     page.getByText("Estimativa — confirmar", { exact: true }),
   ).toHaveCount(0);

@@ -1,21 +1,9 @@
 import Link from "next/link";
 import type { MonthCalendarData, MonthCalendarDay } from "@/lib/month-calendar";
-import { dateFromKey } from "@/lib/workout-calendar";
+import { fmtLongDate, fmtMonth, plural } from "@/lib/format";
 
 const WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
-const titleFormatter = new Intl.DateTimeFormat("pt-PT", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const dayFormatter = new Intl.DateTimeFormat("pt-PT", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 function workoutsHref(params: {
   date?: string;
@@ -32,16 +20,16 @@ function workoutsHref(params: {
 
 function dayLabel(day: MonthCalendarDay, planLabel?: string): string {
   const parts = [
-    `${day.workoutCount} ${day.workoutCount === 1 ? "treino" : "treinos"}`,
+    plural(day.workoutCount, "treino", "treinos"),
   ];
   if (day.plannedCount > 0) {
     parts.push(
       planLabel
         ? `${day.plannedCount === 1 ? "planeado" : "planeados"}: ${planLabel}`
-        : `${day.plannedCount} ${day.plannedCount === 1 ? "plano" : "planos"}`,
+        : plural(day.plannedCount, "plano", "planos"),
     );
   }
-  return `${dayFormatter.format(dateFromKey(day.date))}: ${parts.join(", ")}`;
+  return `${fmtLongDate(day.date)}: ${parts.join(", ")}`;
 }
 
 function dayClasses(day: MonthCalendarDay, isSelected: boolean): string {
@@ -79,8 +67,7 @@ export function MonthCalendar({
   /** Date key → what that day's plan trains, for the cell's label. */
   planLabels?: Record<string, string>;
 }) {
-  const formatted = titleFormatter.format(dateFromKey(`${calendar.month}-01`));
-  const title = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+  const title = fmtMonth(`${calendar.month}-01`);
 
   return (
     <section className="card" aria-label={`Calendário de ${title}`}>
