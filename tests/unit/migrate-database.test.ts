@@ -838,6 +838,49 @@ test("upgrades the previous release with and without a ledger, preserving decima
   }
 });
 
+test("imports a database without a ledger from just before the index migration", async () => {
+  await withTemporaryDatabase(async ({ url }) => {
+    const client = createClient({ url });
+    try {
+      for (let index = 0; index < 12; index += 1)
+        await client.migrate(migrationStatements(index));
+      await client.batch(
+        [
+          "INSERT INTO users (id, email, name, password_hash) VALUES (1, 'test@example.test', 'Test', 'hash')",
+          "INSERT INTO workouts (id, user_id, date) VALUES (1, 1, 1700100000)",
+          "INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight) VALUES (1, 1, 1, 10, 2.8)",
+        ],
+        "write",
+      );
+      const result = await migrateDatabase({
+        url,
+        migrationsFolder: MIGRATIONS_FOLDER,
+      });
+      assert.deepEqual(result, {
+        initialState: "known-without-ledger",
+        migrationsApplied: MIGRATION_COUNT - 12,
+        ledgerImported: true,
+      });
+      // EXPLAIN never refreshes a connection's cached schema: open a new one.
+      const reader = createClient({ url });
+      const plan = await reader.execute(
+        "EXPLAIN QUERY PLAN SELECT sets.weight FROM sets JOIN workouts ON workouts.id = sets.workout_id WHERE workouts.user_id = 1",
+      );
+      reader.close();
+      assert.doesNotMatch(
+        plan.rows.map((row) => String(row.detail)).join("; "),
+        /SCAN/,
+      );
+      assert.equal(
+        (await client.execute("SELECT weight FROM sets")).rows[0].weight,
+        2.8,
+      );
+    } finally {
+      client.close();
+    }
+  });
+});
+
 test("exige token antes de tentar contactar uma base libSQL remota", async () => {
   await assert.rejects(
     migrateDatabase({

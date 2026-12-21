@@ -15,7 +15,7 @@ import { SUGGESTION_DUPLICATE_SCORE } from "../../src/lib/recognition-contract";
 import { bestCatalogMatch } from "../../src/lib/text-match";
 
 const migrations = readMigrationFiles({ migrationsFolder: "drizzle" });
-/** 0010 and 0011: this release. Everything before is what production has. */
+/** The catalogue change ships in 0010 and 0011; this is the state before them. */
 const PREVIOUS_RELEASE = 10;
 
 async function apply(client: Client, from: number, to?: number) {

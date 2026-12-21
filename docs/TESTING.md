@@ -26,6 +26,9 @@
   are one of the movements do not get a second entry. A migration with only data
   would leave two ledger positions with the same schema, and the import of a
   database without a ledger refuses that ambiguity: ship data with its DDL.
+- Migration 0012 only adds indexes on `sets` and `workouts`. Indexes are part of the
+  compared schema, so the position stays unambiguous. Test the import without a
+  ledger from 0011.
 - Next/eslint-config-next 16.5.3, postcss 8.5.35, esbuild >=0.28.2 and sharp
   0.35.6 resolve the audited dependency findings; the sharp override tracks the
   libheif/librsvg advisories reached through Next's optional image optimizer and
