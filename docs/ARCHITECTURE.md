@@ -135,7 +135,10 @@ sublinhado, com chevron decorativo e foco visível por teclado. As séries ficam
 fora da ligação; o cartão inteiro não é clicável. Peso corporal no dashboard tem variação neutra.
 `WorkoutForm` mantém o rascunho durante a submissão e bloqueia os controlos com
 um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
-como exercício persistido. `DeleteButton` aguarda a ação e trata falhas locais.
+como exercício persistido. Campos, séries e estado do rascunho vivem num único
+`useReducer` puro (`src/components/workout/form-state.ts`, com testes unitários);
+cada bloco de exercício é `workout/set-group.tsx`. A chave do rascunho e a limpeza
+dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação e trata falhas locais.
 
 `ResumeWorkout` lista no Início os rascunhos locais da conta autenticada;
 `workout-draft.ts` valida a estrutura e deriva apenas rotas internas conhecidas.

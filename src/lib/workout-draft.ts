@@ -1,4 +1,8 @@
+import { removeLocalDraft } from "./local-draft";
 import { isDateKey } from "./workout-calendar";
+
+const WORKOUT_DRAFT_PREFIX = "gym-tracker:workout-draft:";
+const NAMESPACED_WORKOUT_DRAFT = /^gym-tracker:workout-draft:user-\d+:/;
 
 type WorkoutDraft = {
   date: string;
@@ -19,8 +23,51 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
       typeof row.reps === "string" && typeof row.weight === "string");
 }
 
+/** Account-scoped key; `scope` separates forms opened with different prefills. */
+export function workoutDraftKey(
+  userId: number,
+  workoutId: number | undefined,
+  scope: string,
+): string {
+  return (
+    `${WORKOUT_DRAFT_PREFIX}user-${userId}:${workoutId ?? "new"}` +
+    (scope ? `:${scope}` : "")
+  );
+}
+
+/**
+ * Drafts written before they were scoped to an authenticated account must
+ * never be restored: the next person using this browser may be another user.
+ * Purges them without touching account-scoped data.
+ */
+export function removeLegacyWorkoutDrafts(
+  storage: Storage,
+  workoutId: number | undefined,
+  scope: string,
+) {
+  const currentLegacyKey =
+    `${WORKOUT_DRAFT_PREFIX}${workoutId ?? "new"}` + (scope ? `:${scope}` : "");
+  try {
+    // Snapshot first: mutating Storage while walking its numeric indexes is
+    // inconsistent across browsers and could leave every second key behind.
+    for (const key of Object.keys(storage)) {
+      if (
+        key.startsWith(WORKOUT_DRAFT_PREFIX) &&
+        !NAMESPACED_WORKOUT_DRAFT.test(key)
+      ) {
+        removeLocalDraft(storage, key);
+      }
+    }
+  } catch {
+    // Some privacy modes block enumeration.
+  } finally {
+    // A direct removal still works in some modes that block enumeration.
+    removeLocalDraft(storage, currentLegacyKey);
+  }
+}
+
 export function workoutDraftHref(key: string, userId: number): string | null {
-  const prefix = `gym-tracker:workout-draft:user-${userId}:`;
+  const prefix = `${WORKOUT_DRAFT_PREFIX}user-${userId}:`;
   if (!key.startsWith(prefix)) return null;
   const match = /^(new|[1-9]\d*)(?::(.+))?$/.exec(key.slice(prefix.length));
   if (!match) return null;
