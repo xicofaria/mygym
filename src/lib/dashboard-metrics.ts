@@ -1,4 +1,5 @@
-import { lisbonDateKey, round } from "./format";
+import { buildWeightTrend, type WeightTrend } from "./body-progress";
+import { lisbonDateKey } from "./format";
 import {
   addUtcDays,
   dateFromKey,
@@ -66,14 +67,13 @@ type DashboardWeightRow = {
   weightKg: number | null;
 };
 
-/** Orders same-day readings by insertion and never treats future data as current. */
+/** The latest weigh-in, plus the trend that says whether weight is really changing. */
 export function calculateDashboardWeightMetrics(
   rows: readonly DashboardWeightRow[],
   instant: Date = new Date(),
 ): {
   latestWeight: number | null;
-  weightChange: number | null;
-  weightSeries: { date: string; weightKg: number }[];
+  weightTrend: WeightTrend;
 } {
   const tomorrowKey = dateKey(
     addUtcDays(dateFromKey(lisbonDateKey(instant)), 1),
@@ -90,18 +90,9 @@ export function calculateDashboardWeightMetrics(
       (a, b) =>
         a.date.getTime() - b.date.getTime() || a.id - b.id,
     );
-  const latestWeight = weights.at(-1)?.weightKg ?? null;
-  const previousWeight = weights.at(-2)?.weightKg ?? null;
 
   return {
-    latestWeight,
-    weightChange:
-      latestWeight != null && previousWeight != null
-        ? round(latestWeight - previousWeight, 2)
-        : null,
-    weightSeries: weights.map((row) => ({
-      date: dateKey(row.date),
-      weightKg: row.weightKg as number,
-    })),
+    latestWeight: weights.at(-1)?.weightKg ?? null,
+    weightTrend: buildWeightTrend(rows, undefined, instant),
   };
 }

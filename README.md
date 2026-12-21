@@ -12,7 +12,7 @@ os exercícios que crias são só teus.
   prestação de cada exercício. Pesos com decimais (`2,8` ou `2.8`).
 - **Planeamento:** calendário, planos por dia e rotina semanal.
 - **Exercícios:** pesquisa, favoritos, histórico, volume e 1RM estimado.
-- **Corpo:** peso, gordura corporal, IMC e perímetros, com gráficos.
+- **Corpo:** peso com tendência de 7 dias, gordura corporal, IMC e perímetros, com gráficos.
 - **Calorias:** diário, metas, produtos próprios e pesquisa no Open Food Facts.
 - **IA (opcional):** identifica máquinas e alimentos por fotografia. O resultado
   é sempre revisto pela pessoa antes de ser guardado.

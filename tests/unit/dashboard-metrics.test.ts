@@ -19,24 +19,18 @@ test("uses the current civil Monday-to-today interval in Lisbon", () => {
 
 test("orders same-day weights by id and excludes future readings", () => {
   const instant = new Date("2026-07-30T23:30:00.000Z"); // 31 Jul in Lisbon
-  assert.deepEqual(
-    calculateDashboardWeightMetrics(
-      [
-        { id: 3, date: dateFromKey("2026-08-01"), weightKg: 50 },
-        { id: 2, date: dateFromKey("2026-07-31"), weightKg: 80 },
-        { id: 1, date: dateFromKey("2026-07-31"), weightKg: 81 },
-      ],
-      instant,
-    ),
-    {
-      latestWeight: 80,
-      weightChange: -1,
-      weightSeries: [
-        { date: "2026-07-31", weightKg: 81 },
-        { date: "2026-07-31", weightKg: 80 },
-      ],
-    },
+  const { latestWeight, weightTrend } = calculateDashboardWeightMetrics(
+    [
+      { id: 3, date: dateFromKey("2026-08-01"), weightKg: 50 },
+      { id: 2, date: dateFromKey("2026-07-31"), weightKg: 80 },
+      { id: 1, date: dateFromKey("2026-07-31"), weightKg: 81 },
+    ],
+    instant,
   );
+  assert.equal(latestWeight, 80);
+  assert.deepEqual(weightTrend.points, [
+    { date: "2026-07-31", weightKg: 80.5, trendKg: null },
+  ]);
 });
 
 test("counts more than 20 workouts and excludes past and future dates", () => {

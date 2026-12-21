@@ -58,7 +58,13 @@ test("uma medição corporal pode ser criada, isolada e eliminada", async ({
   await form.getByLabel("Peso (kg)").fill("81.4");
   await form.getByLabel("Cintura (cm)").fill("88.5");
   await form.getByLabel("Notas (opcional)").fill(notes);
+  await form.getByLabel("Altura (cm)").fill("17,8");
   await form.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(form.getByRole("alert")).toContainText("altura em centímetros");
+  // Metres are the common slip and are unambiguous.
+  await form.getByLabel("Altura (cm)").fill("1,78");
+  await form.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText(/altura 178\scm/)).toBeVisible();
 
   // The fixture is backdated, so the full range is where its row shows up.
   await page.goto("/body?range=all");

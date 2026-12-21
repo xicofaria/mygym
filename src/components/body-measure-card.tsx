@@ -43,7 +43,7 @@ export function MeasureCard({
         className="text-xs"
       />
       <Sparkline
-        values={field.points.map((point) => point.value)}
+        points={field.points}
         className={`mt-1 ${SPARKLINE_TONES[tone]}`}
       />
     </Link>

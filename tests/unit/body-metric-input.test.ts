@@ -41,7 +41,7 @@ test("a malformed or out-of-range measurement rejects the entire entry", () => {
     );
   }
   for (const [key, max] of Object.entries({
-    heightCm: 300,
+    heightCm: 250,
     waistCm: 300,
     chestCm: 300,
     armCm: 150,
@@ -67,4 +67,25 @@ test("a malformed or out-of-range measurement rejects the entire entry", () => {
       .success,
     false,
   );
+});
+
+test("a height in metres becomes centimetres and other implausible ones are rejected", () => {
+  const height = (heightCm: unknown) =>
+    bodyMetricInputSchema.safeParse({ date: "2026-09-08", heightCm });
+
+  for (const [typed, cm] of [
+    ["1,78", 178],
+    ["1.13", 113],
+    ["178,5", 178.5],
+  ] as const) {
+    const once = height(typed);
+    assert.equal(once.data?.heightCm, cm);
+    // The server parses what the form already converted.
+    assert.equal(height(once.data?.heightCm).data?.heightCm, cm);
+  }
+  for (const bad of ["17,8", "0,9", "2,6", "99", "1780", "abc"]) {
+    const result = height(bad);
+    assert.equal(result.success, false, bad);
+    assert.match(result.error!.issues[0].message, /centímetros/, bad);
+  }
 });

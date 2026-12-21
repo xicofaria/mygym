@@ -32,6 +32,12 @@ estão em [AGENTS.md](../AGENTS.md).
   unchanged precision, optional blanks absent, nonempty invalid fields rejected.
 - Preserve positive/max limits; body fat alone permits explicit zero. Keep text
   inputs with `inputMode="decimal"` and the user-scoped draft until persistence succeeds.
+- Height is 100–250 cm. `normalizeHeightCm` (`src/lib/body-height.ts`) converts
+  1–2.5, which can only be metres, and rejects everything else. Stored heights go
+  through it too before BMI: an implausible one is ignored, never displayed.
+- Weight change compares two 7-day averages, each with weigh-ins on at least two
+  different days. Readings on one day are averaged into one; days without a reading
+  are never filled in. When a week is short, say what is missing, not a number.
 
 ## Workout input
 

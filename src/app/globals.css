@@ -2,6 +2,7 @@
 
 :root {
   --chart-tick: #52525b;
+  --chart-trend: #4f46e5;
   --background: #f4f4f5;
   --foreground: #18181b;
 }
@@ -16,6 +17,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --chart-tick: #d4d4d8;
+    --chart-trend: #818cf8;
     --background: #09090b;
     --foreground: #fafafa;
     /* zinc-500 is this app's secondary text and only reaches ~3.7:1 on dark
