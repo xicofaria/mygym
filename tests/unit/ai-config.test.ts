@@ -14,9 +14,9 @@ test("selects only the chosen provider key and a vision default", () => {
     {
       provider: "openrouter",
       apiKey: "test",
-      model: "qwen/qwen3-vl-30b-a3b-instruct",
+      model: "deepseek/deepseek-v4.1-flash-1214",
       dailyLimit: 20,
-      maxPrice: null,
+      maxPrice: { prompt: 0.07, completion: 0.3 },
     },
   );
   assert.equal(
@@ -36,7 +36,7 @@ test("invalid provider and quota fail closed", () => {
   }
 });
 
-test("price cap needs both sides as positive USD per million tokens", () => {
+test("price cap env overrides need both sides as positive USD per million tokens", () => {
   assert.deepEqual(
     getAIConfig({
       OPENROUTER_MAX_PRICE_PROMPT: " 0.1 ",

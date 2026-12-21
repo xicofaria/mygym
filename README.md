@@ -124,31 +124,28 @@ no ecrã está disponível independentemente do envio de email.
 
 ### IA opcional
 
-O projeto utiliza **GLM 5.3 Flash através do OpenRouter** para fotografias de
-máquinas e alimentos. Treinos e calorias partilham o fornecedor e a quota diária.
-Para reproduzir esta configuração, define no ambiente do servidor:
+O projeto utiliza **DeepSeek V4.1 Flash através do OpenRouter** para fotografias
+de máquinas e alimentos. Treinos e calorias partilham o fornecedor e a quota diária.
+Basta definir no ambiente do servidor:
 
 ```dotenv
 AI_PROVIDER="openrouter"
-OPENROUTER_VISION_MODEL="z-ai/glm-5.3-flash"
 AI_DAILY_LIMIT="20"
 ```
 
-Define também `OPENROUTER_API_KEY` como segredo do servidor. O adaptador GLM usa
-modo JSON, validação no servidor e esforço `max`, com timeout de 120 segundos
-no fornecedor.
+e `OPENROUTER_API_KEY` como segredo do servidor. Sem `OPENROUTER_VISION_MODEL`,
+o código usa `deepseek/deepseek-v4.1-flash-1214` (imagem + Structured Outputs).
+Ainda não foi testado com fotografias reais. Sem `AI_PROVIDER`, o código seleciona
+OpenAI com `gpt-4.1-mini`. Outros modelos configurados têm de suportar visão e
+JSON Schema estrito; `z-ai/glm-5.3-flash` continua suportado como alternativa,
+com adaptador próprio (modo JSON, validação no servidor, esforço `max` e timeout
+de 120 segundos no fornecedor).
 
-Os valores de fallback em `src/lib/ai-config.ts` são distintos desta configuração:
-sem `AI_PROVIDER`, o código seleciona OpenAI; sem modelo explícito, usa
-`gpt-4.1-mini` para OpenAI ou `qwen/qwen3-vl-30b-a3b-instruct` para OpenRouter.
-Por isso, define explicitamente as variáveis acima para usar GLM. O
-`.env.example` ainda contém os exemplos genéricos desses fallbacks.
-Outros modelos configurados têm de suportar visão e JSON Schema estrito.
-
-Os pedidos OpenRouter tentam primeiro o endpoint mais barato. Opcionalmente,
-`OPENROUTER_MAX_PRICE_PROMPT` e `OPENROUTER_MAX_PRICE_COMPLETION` (USD por milhão
-de tokens, os dois ou nenhum) impõem um teto; se nenhum endpoint couber, a análise
-falha em vez de usar um mais caro. Ver [guia de IA](docs/AI_RECOGNITION.md).
+Os pedidos OpenRouter tentam primeiro o endpoint mais barato e, por omissão no
+código, recusam endpoints acima de 0,07/0,30 USD por milhão de tokens (entrada/
+saída); se nenhum couber, a análise falha em vez de usar um mais caro.
+`OPENROUTER_MAX_PRICE_PROMPT` e `OPENROUTER_MAX_PRICE_COMPLETION` (os dois ou
+nenhum) substituem esse teto. Ver [guia de IA](docs/AI_RECOGNITION.md).
 
 `AI_DAILY_LIMIT` define tentativas por conta e dia de Lisboa: omissão 20,
 intervalo 1–1000. Falhas também consomem tentativas; a quota não é um teto monetário.
