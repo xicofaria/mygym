@@ -46,7 +46,8 @@ da imagem, a chamada e os estados ficam em quem o usa —
 `calories/use-photo-analysis.ts` e `calories/product-photo-section.tsx`. Um terceiro fluxo de IA
 deve reutilizar este cartão em vez de repetir a marcação, para que a IA se leia
 sempre como o mesmo atalho opcional. O indicador de espera partilhado é
-`ai-thinking.tsx`.
+`ai-thinking.tsx`. Na identificação de máquinas, a revisão e criação do exercício
+sugerido pela IA é `suggested-exercise-form.tsx`, que chama `createExercise` via `useAction`.
 
 **Charts.** `src/components/progress-chart.tsx` is the only Recharts surface
 (`'use client'`); server pages pass plain `{ date, … }[]` arrays into it. Its
