@@ -460,3 +460,20 @@ test("the provider timeout budget is shared across the malformed-JSON retry", as
   assert.equal(signals[0], signals[1]);
   assert.equal(result.product?.name, "Iogurte");
 });
+
+test("DeepSeek runs without reasoning so it cannot spend the output budget thinking", async () => {
+  let body: { reasoning?: unknown; response_format?: { type: string } } = {};
+  await recognizeFood({
+    photo: Buffer.from("jpeg"),
+    apiKey: "test",
+    model: "deepseek/deepseek-v4.1-flash-1214",
+    provider: "openrouter",
+    mode: "estimate",
+    fetcher: async (_url, options) => {
+      body = JSON.parse(String(options?.body));
+      return new Response("unavailable", { status: 503 });
+    },
+  }).catch(() => undefined);
+  assert.deepEqual(body.reasoning, { enabled: false });
+  assert.equal(body.response_format?.type, "json_schema");
+});

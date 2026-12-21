@@ -16,8 +16,8 @@ AI_DAILY_LIMIT="20"
 
 Quando `OPENROUTER_VISION_MODEL` está vazio, o código usa
 `deepseek/deepseek-v4.1-flash-1214`, o modelo DeepSeek mais barato com entrada
-de imagem e Structured Outputs. Ainda não há validação com fotografias reais
-deste modelo; os resultados abaixo são de GLM e Qwen.
+de imagem e Structured Outputs. Os modelos `deepseek/` correm com o raciocínio
+desligado (`reasoning: { enabled: false }`); ver a experiência real de 2026-12-21.
 
 GLM 5.3 Flash continua suportado como alternativa, definindo
 `OPENROUTER_VISION_MODEL="z-ai/glm-5.3-flash"` (e um teto de preço adequado).
@@ -131,6 +131,37 @@ fortemente (≥0.8) com um nome/alias existente, o servidor converte-a num
 candidato do exercício existente em vez de oferecer criação. Equipamento
 inválido degrada para desconhecido; propostas sem nome são descartadas. A IA
 nunca cria nada sem o clique do utilizador e nunca estima cargas.
+
+## Experiência real (2026-12-21) — DeepSeek V4.1 Flash 1214
+
+Modelo `deepseek/deepseek-v4.1-flash-1214` no OpenRouter, com o routing de
+produção (`sort: "price"`, teto 0,07/0,30 USD por milhão de tokens,
+`data_collection: "deny"`). Todos os pedidos foram servidos pela Relace.
+Amostra: 13 fotografias públicas (Wikimedia Commons e Open Food Facts):
+- 2 máquinas de pernas, uma passadeira e um painel de passadeira;
+- 2 rótulos (frente de frasco e tabela nutricional), 3 embalagens e 2 alimentos;
+- objetos sem relação: bicicleta, gato e munições.
+O catálogo usado foi o de base, com 14 exercícios.
+
+- **Com raciocínio (comportamento por omissão):** a estimativa a partir da frente
+  de um frasco gastou os 2500 tokens a raciocinar e devolveu «A IA não concluiu a
+  análise», duas vezes seguidas. Subir os tokens para 8000/4000 resolveu, mas com
+  ~4,5 s de média, um pedido de 20,8 s (o limite é 25 s), o dobro do custo e
+  candidatos sem sentido numa foto sem equipamento.
+- **Sem raciocínio (configuração adotada):** 25/25 respostas válidas, ~1,8 s de
+  média, cerca de 0,00005 USD por máquina e 0,00006 por alimento.
+  - A tabela nutricional foi transcrita sem erros nos 8 nutrientes por 100 g.
+  - As embalagens conhecidas foram estimadas e marcadas como estimativa.
+  - As fotos sem alimento ou equipamento devolveram resultado vazio.
+  - Numa salada, a análise de máquinas propôs um exercício «Não aplicável». As
+    instruções passaram a pedir `suggestion=null` sem equipamento de ginásio, e
+    o reteste devolveu vazio para salada, bicicleta, gato, banana e lata.
+- **Limites:**
+  - Fotos de internet, não do ginásio real.
+  - A máquina combinada leg press/hack squat é sempre identificada como Leg Press.
+  - Sem tabela visível, o modo «rótulo» devolve `product=null` e pede a tabela,
+    mesmo quando as kcal estão impressas na frente.
+  - Não houve testes com outras línguas de rótulo além de francês e inglês.
 
 ## Experiência real (2026-09-07)
 
