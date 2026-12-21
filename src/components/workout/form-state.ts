@@ -1,14 +1,12 @@
 import { decimalInput } from "@/lib/format";
 import type { SetKind } from "@/lib/workout";
+import {
+  emptyRow,
+  NO_EXERCISE,
+  type RowError,
+  type WorkoutRow,
+} from "./set-rows";
 
-export type WorkoutRow = {
-  exerciseId: number;
-  reps: string;
-  weight: string;
-  /** Absent in blank rows and older drafts: the server defaults to working. */
-  kind?: SetKind;
-  rir?: number | null;
-};
 export type InitialWorkoutRow = {
   exerciseId: number;
   reps?: number;
@@ -22,9 +20,6 @@ export type WorkoutDraftData = {
   rows: WorkoutRow[];
 };
 
-/** Zero is a placeholder, never a catalogue choice or a valid persisted ID. */
-const NO_EXERCISE = 0;
-
 /**
  * The fields and the local-draft lifecycle change together: every edit marks
  * the form dirty, and restoring a draft replaces fields and flags at once.
@@ -35,6 +30,8 @@ export type WorkoutFormState = WorkoutDraftData & {
   restoredDraft: boolean;
   draftSaved: boolean;
   needsResumeChoice: boolean;
+  /** Cleared by any edit to the sets: an index would point at another row. */
+  rowError: RowError | null;
 };
 
 export type WorkoutFormAction =
@@ -42,22 +39,16 @@ export type WorkoutFormAction =
   | { type: "date"; value: string }
   | { type: "notes"; value: string }
   | { type: "updateRow"; index: number; patch: Partial<WorkoutRow> }
-  | { type: "addSet" }
   | { type: "duplicateRow"; index: number }
   | { type: "removeRow"; index: number }
   | { type: "useExercise"; exerciseId: number }
   | { type: "setGroupExercise"; indices: number[]; exerciseId: number }
   | { type: "addExerciseBlock" }
+  | { type: "invalid"; error: RowError }
   | { type: "draftSaved"; saved: boolean }
   | { type: "resume" }
   | { type: "saved" }
   | { type: "discarded" };
-
-const emptyRow = (exerciseId = NO_EXERCISE): WorkoutRow => ({
-  exerciseId,
-  reps: "",
-  weight: "",
-});
 
 export function initialWorkoutFormState({
   rows,
@@ -86,6 +77,7 @@ export function initialWorkoutFormState({
     restoredDraft: false,
     draftSaved: false,
     needsResumeChoice: false,
+    rowError: null,
   };
 }
 
@@ -93,7 +85,7 @@ function editRows(
   state: WorkoutFormState,
   rows: (current: WorkoutRow[]) => WorkoutRow[],
 ): WorkoutFormState {
-  return { ...state, dirty: true, rows: rows(state.rows) };
+  return { ...state, dirty: true, rowError: null, rows: rows(state.rows) };
 }
 
 export function workoutFormReducer(
@@ -123,11 +115,6 @@ export function workoutFormReducer(
           index === action.index ? { ...row, ...action.patch } : row,
         ),
       );
-    case "addSet":
-      return editRows(state, (rows) => {
-        const last = rows[rows.length - 1];
-        return [...rows, last ? { ...last } : emptyRow()];
-      });
     case "duplicateRow":
       return editRows(state, (rows) => [
         ...rows.slice(0, action.index + 1),
@@ -139,10 +126,13 @@ export function workoutFormReducer(
         rows.length > 1 ? rows.filter((_, index) => index !== action.index) : rows,
       );
     case "useExercise":
-      // Fill the first untouched set before appending one.
+      // Fill the block still waiting for an exercise before appending one.
       return editRows(state, (rows) => {
         const empty = rows.findIndex(
-          (row) => !row.reps.trim() && !row.weight.trim(),
+          (row) =>
+            row.exerciseId === NO_EXERCISE &&
+            !row.reps.trim() &&
+            !row.weight.trim(),
         );
         return empty === -1
           ? [...rows, emptyRow(action.exerciseId)]
@@ -161,6 +151,8 @@ export function workoutFormReducer(
     case "addExerciseBlock":
       // Start a new block without altering any existing set.
       return editRows(state, (rows) => [...rows, emptyRow()]);
+    case "invalid":
+      return { ...state, rowError: action.error };
     case "draftSaved":
       return { ...state, draftSaved: action.saved };
     case "resume":
@@ -170,17 +162,4 @@ export function workoutFormReducer(
     case "discarded":
       return { ...state, dirty: false };
   }
-}
-
-/** Consecutive sets of the same exercise render as one block. */
-export function groupRows(rows: readonly WorkoutRow[]) {
-  return rows.reduce<{ exerciseId: number; indices: number[] }[]>(
-    (groups, row, index) => {
-      const last = groups.at(-1);
-      if (last?.exerciseId === row.exerciseId) last.indices.push(index);
-      else groups.push({ exerciseId: row.exerciseId, indices: [index] });
-      return groups;
-    },
-    [],
-  );
 }

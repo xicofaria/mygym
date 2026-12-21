@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  groupRows,
   initialWorkoutFormState,
   workoutFormReducer,
 } from "../../src/components/workout/form-state";
+import { groupRows } from "../../src/components/workout/set-rows";
 import { workoutDraftHref, workoutDraftKey } from "../../src/lib/workout-draft";
 
 const blank = () => initialWorkoutFormState({ date: "2026-12-21" });
