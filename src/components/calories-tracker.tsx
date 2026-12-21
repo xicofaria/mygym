@@ -1,4 +1,5 @@
 "use client";
+import type { AIProvider } from "@/lib/ai-config";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -38,7 +39,7 @@ export function CaloriesTracker({
   date: string;
   today: string;
   period: "day" | "week" | "month";
-  provider: "openai" | "openrouter";
+  provider: AIProvider;
   openGoal?: boolean;
 }) {
   const router = useRouter();

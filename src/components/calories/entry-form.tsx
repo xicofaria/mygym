@@ -1,4 +1,5 @@
 "use client";
+import type { AIProvider } from "@/lib/ai-config";
 import type { Dispatch, RefObject } from "react";
 import { meals, nutrientKeys, nutrientLabels } from "@/lib/nutrition";
 import { DiaryPortion } from "../diary-portion";
@@ -29,7 +30,7 @@ export function EntryForm({
   dispatch: Dispatch<DraftAction>;
   derived: ReturnType<typeof deriveEntry>;
   date: string;
-  provider: "openai" | "openrouter";
+  provider: AIProvider;
   pending: boolean;
   entryHeadingRef: RefObject<HTMLHeadingElement | null>;
   onSubmit: () => void;

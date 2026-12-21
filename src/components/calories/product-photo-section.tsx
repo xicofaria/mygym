@@ -1,7 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- private JPEG endpoints and attributed external product images */
+import type { AIProvider } from "@/lib/ai-config";
 import { AIThinking } from "../ai-thinking";
-import { AIPhotoPrompt } from "../ai-photo-prompt";
+import { AIPhotoPrompt, photoRecipient } from "../ai-photo-prompt";
 
 export function ProductPhotoSection({
   preview,
@@ -26,7 +27,7 @@ export function ProductPhotoSection({
   pending: boolean;
   photoExpanded: boolean;
   mode: string;
-  provider: "openai" | "openrouter";
+  provider: AIProvider;
   onMode: (mode: string) => void;
   onExpand: () => void;
   onFile: (file?: File) => void;
@@ -108,9 +109,7 @@ export function ProductPhotoSection({
             </label>
             <p className="my-2 text-xs text-zinc-600 dark:text-zinc-400">
               Ao analisar, envias esta imagem{" "}
-              {provider === "openrouter"
-                ? "ao OpenRouter e ao fornecedor que executar o modelo"
-                : "à OpenAI"}
+              {photoRecipient(provider)}
               , e o nome, marca e código de barras identificados seguem para o
               Open Food Facts à procura de correspondências. Evita incluir
               pessoas. A foto reduzida só fica no teu catálogo quando guardares

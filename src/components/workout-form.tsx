@@ -1,5 +1,6 @@
 "use client";
 
+import type { AIProvider } from "@/lib/ai-config";
 import {
   useEffect,
   useMemo,
@@ -67,7 +68,7 @@ export function WorkoutForm({
   /** Exact plan this new session completes. Never accepted when editing. */
   plannedWorkoutId?: number;
   favoriteIds?: number[];
-  aiProvider?: "openai" | "openrouter";
+  aiProvider?: AIProvider;
 }) {
   const router = useRouter();
   const [extraExercises, setExtraExercises] = useState<Ex[]>([]);

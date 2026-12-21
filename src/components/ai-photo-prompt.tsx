@@ -1,6 +1,14 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
+import type { AIProvider } from "@/lib/ai-config";
+
+/** Who receives the photo, for the notice shown before every analysis. */
+export function photoRecipient(provider: AIProvider): string {
+  return provider === "openrouter"
+    ? "ao OpenRouter e ao fornecedor que executar o modelo"
+    : "à OpenAI";
+}
 
 /**
  * Entrada única para os fluxos de IA por fotografia (máquinas e alimentos).

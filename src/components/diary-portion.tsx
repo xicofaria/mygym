@@ -1,4 +1,5 @@
 "use client";
+import type { AIProvider } from "@/lib/ai-config";
 import { useEffect, useRef, useState } from "react";
 import { parseWeight } from "@/lib/decimal";
 import { unitSuggestionSchema } from "@/lib/nutrition";
@@ -18,7 +19,7 @@ export function DiaryPortion({
   unit: "g" | "ml";
   initialQuantity: number | null;
   initialEstimated: boolean;
-  provider: "openai" | "openrouter";
+  provider: AIProvider;
   onChange: (value: { unitQuantity: number; estimated: boolean }) => void;
 }) {
   const [value, setValue] = useState(initialQuantity?.toString() ?? "");

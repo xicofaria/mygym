@@ -44,7 +44,8 @@ traseira e galeria), e entrega o `File` já escolhido via `onFile`; a preparaç�
 da imagem, a chamada e os estados ficam em quem o usa —
 `machine-photo-picker.tsx` e, nas calorias, `food-product-form.tsx` com
 `calories/use-photo-analysis.ts` e `calories/product-photo-section.tsx`. Um terceiro fluxo de IA
-deve reutilizar este cartão em vez de repetir a marcação, para que a IA se leia
+deve reutilizar este cartão (e `photoRecipient()`, a frase sobre quem recebe a
+imagem conforme `AIProvider`) em vez de repetir a marcação, para que a IA se leia
 sempre como o mesmo atalho opcional. O indicador de espera partilhado é
 `ai-thinking.tsx`. Na identificação de máquinas, a revisão e criação do exercício
 sugerido pela IA é `suggested-exercise-form.tsx`, que chama `createExercise` via `useAction`.

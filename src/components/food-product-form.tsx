@@ -1,4 +1,5 @@
 "use client";
+import type { AIProvider } from "@/lib/ai-config";
 import { useReducer, useRef, useState } from "react";
 import { saveFoodProduct } from "@/app/(app)/calories/actions";
 import {
@@ -38,7 +39,7 @@ export function FoodProductForm({
   onCancel,
 }: {
   initial?: Partial<FoodProduct>;
-  provider: "openai" | "openrouter";
+  provider: AIProvider;
   onSaved: (id: number, product: Pick<FoodProduct, "details">) => void;
   onCancel: () => void;
 }) {

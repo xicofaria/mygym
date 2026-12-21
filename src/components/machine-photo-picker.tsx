@@ -1,9 +1,10 @@
 "use client";
 
+import type { AIProvider } from "@/lib/ai-config";
 import { useEffect, useRef, useState } from "react";
 import { preparePhoto } from "@/lib/prepare-photo";
 import { AIThinking } from "./ai-thinking";
-import { AIPhotoPrompt } from "./ai-photo-prompt";
+import { AIPhotoPrompt, photoRecipient } from "./ai-photo-prompt";
 import {
   recognitionSchema,
   type ExerciseSuggestion,
@@ -22,7 +23,7 @@ export function MachinePhotoPicker({
   onSelect: (exerciseId: number) => void;
   onCreated?: (exercise: { id: number; name: string }) => void;
   disabled?: boolean;
-  provider?: "openai" | "openrouter";
+  provider?: AIProvider;
 }) {
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState("");
@@ -178,9 +179,7 @@ export function MachinePhotoPicker({
           />
           <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Ao analisar, envias esta imagem{" "}
-            {provider === "openrouter"
-              ? "ao OpenRouter e ao fornecedor que executar o modelo"
-              : "à OpenAI"}
+            {photoRecipient(provider)}
             , com os nomes do teu catálogo de exercícios para a IA escolher.
             Evita incluir pessoas. A aplicação não guarda a fotografia.
           </p>
