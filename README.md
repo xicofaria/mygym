@@ -145,6 +145,11 @@ Por isso, define explicitamente as variáveis acima para usar GLM. O
 `.env.example` ainda contém os exemplos genéricos desses fallbacks.
 Outros modelos configurados têm de suportar visão e JSON Schema estrito.
 
+Os pedidos OpenRouter tentam primeiro o endpoint mais barato. Opcionalmente,
+`OPENROUTER_MAX_PRICE_PROMPT` e `OPENROUTER_MAX_PRICE_COMPLETION` (USD por milhão
+de tokens, os dois ou nenhum) impõem um teto; se nenhum endpoint couber, a análise
+falha em vez de usar um mais caro. Ver [guia de IA](docs/AI_RECOGNITION.md).
+
 `AI_DAILY_LIMIT` define tentativas por conta e dia de Lisboa: omissão 20,
 intervalo 1–1000. Falhas também consomem tentativas; a quota não é um teto monetário.
 Sem chave, a introdução manual continua disponível.

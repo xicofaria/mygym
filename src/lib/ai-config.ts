@@ -21,5 +21,25 @@ export function getAIConfig(
   const dailyLimit = Number(env.AI_DAILY_LIMIT ?? 20);
   if (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 1000)
     throw new Error("AI_DAILY_LIMIT inválido.");
-  return { provider: provider as AIProvider, apiKey, model, dailyLimit };
+  return {
+    provider: provider as AIProvider,
+    apiKey,
+    model,
+    dailyLimit,
+    maxPrice: parseMaxPrice(env),
+  };
+}
+
+export type MaxPrice = { prompt: number; completion: number };
+
+/** USD per million tokens. OpenRouter refuses the request instead of routing to
+ * a pricier provider, so a half-set cap would silently leave one side open. */
+function parseMaxPrice(env: Record<string, string | undefined>): MaxPrice | null {
+  const prompt = env.OPENROUTER_MAX_PRICE_PROMPT?.trim();
+  const completion = env.OPENROUTER_MAX_PRICE_COMPLETION?.trim();
+  if (!prompt && !completion) return null;
+  const cap = { prompt: Number(prompt), completion: Number(completion) };
+  if (!prompt || !completion || ![cap.prompt, cap.completion].every((v) => Number.isFinite(v) && v > 0))
+    throw new Error("OPENROUTER_MAX_PRICE inválido.");
+  return cap;
 }

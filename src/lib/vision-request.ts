@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { openRouterFormat } from "./openrouter-format";
 import { MAX_PHOTO_BYTES } from "./recognition-contract";
-import type { AIProvider } from "./ai-config";
+import type { AIProvider, MaxPrice } from "./ai-config";
 
 export class RecognitionError extends Error {
   constructor(
@@ -121,6 +121,7 @@ export async function requestVisionText({
   schema,
   content,
   maxTokens,
+  maxPrice,
   signal,
   fetcher,
   errors,
@@ -134,6 +135,7 @@ export async function requestVisionText({
   schema: object;
   content: { openrouter: unknown[]; openai: unknown[] };
   maxTokens: { openrouter: number; openai: number };
+  maxPrice?: MaxPrice | null;
   signal: AbortSignal;
   fetcher: typeof fetch;
   errors: { unavailable: (status: number) => string; incomplete: string };
@@ -144,7 +146,14 @@ export async function requestVisionText({
           model,
           max_tokens: maxTokens.openrouter,
           reasoning: format.reasoning,
-          provider: { require_parameters: true, data_collection: "deny" },
+          // Default routing load-balances across every endpoint of the model,
+          // some over 20x the cheapest; sort by price and cap it instead.
+          provider: {
+            require_parameters: true,
+            data_collection: "deny",
+            sort: "price",
+            ...(maxPrice ? { max_price: maxPrice } : {}),
+          },
           messages: [
             { role: "system", content: instructions + format.instruction },
             { role: "user", content: content.openrouter },

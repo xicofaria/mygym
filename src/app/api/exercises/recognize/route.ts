@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     if (!hasSameOrigin(request)) {
       return json({ error: "Pedido inválido. Reabre a aplicação." }, 403);
     }
-    const { apiKey, provider, model, dailyLimit } = getAIConfig();
+    const { apiKey, provider, model, dailyLimit, maxPrice } = getAIConfig();
     if (!apiKey)
       return json(
         {
@@ -92,6 +92,7 @@ export async function POST(request: Request) {
         apiKey,
         provider,
         model,
+        maxPrice,
         signal: request.signal,
       }),
     );

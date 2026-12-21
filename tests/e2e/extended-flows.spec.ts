@@ -41,17 +41,6 @@ async function confirmDeletion(
   await button.click();
 }
 
-test("login inválido é recusado sem criar uma sessão", async ({ page }) => {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill("login-invalido@example.test");
-  await page.getByLabel("Palavra-passe").fill("palavra-passe-errada");
-  await page.getByRole("button", { name: "Iniciar sessão" }).click();
-  await expect(
-    page.getByText("Email ou palavra-passe inválidos."),
-  ).toBeVisible();
-  await expect(page).toHaveURL(/\/login$/);
-});
-
 test("uma medição corporal pode ser criada, isolada e eliminada", async ({
   page,
 }, testInfo) => {

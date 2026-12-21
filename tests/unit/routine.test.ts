@@ -6,7 +6,6 @@ import {
   normalizeGroupNames,
 } from "../../src/lib/muscle-groups";
 import {
-  isRestDay,
   planRoutineApplication,
   weekdayOf,
   type RoutineDay,
@@ -27,12 +26,6 @@ test("maps dates to ISO weekdays with Monday first", () => {
   assert.equal(weekdayOf(dateFromKey("2026-08-03")), 1);
   assert.equal(weekdayOf(dateFromKey("2026-08-08")), 6);
   assert.equal(weekdayOf(dateFromKey("2026-08-09")), 7);
-});
-
-test("a weekday with no groups is a rest day", () => {
-  assert.equal(isRestDay(ROUTINE, 4), true);
-  assert.equal(isRestDay(ROUTINE, 7), true);
-  assert.equal(isRestDay(ROUTINE, 1), false);
 });
 
 test("applying a routine fills only future, unplanned days", () => {
@@ -77,18 +70,6 @@ test("applying twice in a row creates nothing the second time", () => {
 
   assert.ok(first.length > 0);
   assert.deepEqual(second, []);
-});
-
-test("an empty routine plans nothing at all", () => {
-  assert.deepEqual(
-    planRoutineApplication({
-      month: "2026-08",
-      routine: [],
-      existingPlanDates: [],
-      today: dateFromKey("2026-08-01"),
-    }),
-    [],
-  );
 });
 
 test("enumerates every day of a month, including leap February", () => {

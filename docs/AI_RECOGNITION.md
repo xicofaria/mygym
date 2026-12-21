@@ -39,6 +39,31 @@ Pede `require_parameters: true` e `data_collection: "deny"` no
 Se não existir endpoint compatível com estas condições, apresenta erro e mantém
 a seleção manual. Não relaxa silenciosamente os requisitos nem muda de modelo.
 
+#### Routing por preço e teto opcional
+
+Cada modelo OpenRouter pode ter dezenas de endpoints com preços muito
+diferentes; o routing por omissão distribui a carga entre eles. Por isso o
+pedido envia sempre `sort: "price"`: tenta primeiro o endpoint mais barato que
+cumpra as condições acima e só depois os seguintes, por preço.
+
+```dotenv
+OPENROUTER_MAX_PRICE_PROMPT="0.07"
+OPENROUTER_MAX_PRICE_COMPLETION="0.30"
+```
+
+- Valores em USD por milhão de tokens (entrada e saída), enviados como
+  `max_price` no routing. Definir os dois ou nenhum; um só, zero, negativo ou
+  não numérico faz falhar a configuração e o pedido devolve o erro genérico.
+- Sem teto, continua a ordenação por preço, sem limite.
+- Se nenhum endpoint couber no teto, o OpenRouter recusa o pedido em vez de usar
+  um mais caro. O utilizador vê a mensagem genérica de indisponibilidade e mantém
+  a introdução manual; a tentativa consome quota diária, como as outras falhas.
+- O teto não substitui o limite de crédito da conta OpenRouter.
+
+`deepseek/deepseek-v4.1-flash-1214` (imagem + texto, Structured Outputs) foi
+configurado localmente com o teto acima. Ainda não há validação com fotografias
+reais; produção continua com GLM 5.3 Flash.
+
 ### OpenAI (alternativa; fallback sem AI_PROVIDER)
 
 ```dotenv

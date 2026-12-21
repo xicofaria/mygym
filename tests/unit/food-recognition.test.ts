@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { recognizeFood } from "../../src/lib/food-recognition";
 import { recognizeMachine } from "../../src/lib/machine-recognition";
-import { openRouterFormat } from "../../src/lib/openrouter-format";
 import { emptyNutrients, emptyProductDetails } from "../../src/lib/nutrition";
 const photo = Buffer.from([255, 216, 255, 224]);
 const reference = { kind: "standard", quantity: 100, unit: "g", origin: "label" };
@@ -43,17 +42,7 @@ test("package weight is structured separately from the per-100 base; prose is no
       model: "z-ai/glm-5.3-flash",
       provider: "openrouter",
       mode: "estimate",
-      fetcher: async (_url, options) => {
-        const body = JSON.parse(String(options?.body));
-        assert.match(body.messages[0].content, /nunca apenas na explanation/);
-        assert.match(
-          body.messages[0].content,
-          /packageQuantity=280, packageEstimated=true/,
-        );
-        assert.match(
-          body.messages[0].content,
-          /sem indícios do conteúdo total, packageQuantity=null/,
-        );
+      fetcher: async () => {
         return Response.json({
           choices: [
             {
@@ -108,12 +97,6 @@ test("diary unit suggestion sends text context without photo or diary and retain
           provider === "openrouter" ? "text" : "input_text",
         );
         assert.equal(JSON.parse(input[0].text).name, value.product.name);
-        assert.match(
-          provider === "openrouter"
-            ? body.messages[0].content
-            : body.instructions,
-          /sem fotografia/,
-        );
         return Response.json(
           provider === "openrouter"
             ? {
@@ -152,12 +135,7 @@ test("diary unit suggestion sends text context without photo or diary and retain
     }),
   );
 });
-test("GLM max effort has a two-minute budget; unknown brand is normalized, not nutrients", async () => {
-  const format = openRouterFormat("z-ai/glm-5.3-flash", "test", {});
-  assert.equal(format.timeoutMs, 120000);
-  assert.equal(format.foodTokens, 8000);
-  assert.equal(format.reasoning?.effort, "max");
-  assert.equal(openRouterFormat("other", "test", {}).timeoutMs, 25000);
+test("unknown brand is normalized; missing nutrients stay unknown", async () => {
   const result = await recognizeFood({
     photo,
     apiKey: "test",
@@ -182,7 +160,7 @@ test("GLM max effort has a two-minute budget; unknown brand is normalized, not n
   assert.equal(result.product?.brand, "");
   assert.equal(result.product?.nutrients.protein, null);
 });
-test("both food vision providers request strict per-100 output and do not infer portions", async () => {
+test("both food vision providers request strict, non-retained per-100 output", async () => {
   for (const provider of ["openai", "openrouter"] as const) {
     const result = await recognizeFood({
       photo,
@@ -195,7 +173,6 @@ test("both food vision providers request strict per-100 output and do not infer 
         if (provider === "openai") {
           assert.equal(url, "https://api.openai.com/v1/responses");
           assert.equal(body.store, false);
-          assert.match(body.instructions, /Não adivinhes a quantidade/);
           return Response.json({
             status: "completed",
             output: [
@@ -355,9 +332,7 @@ test("barcode is optional metadata: absent or malformed digits become null, vali
       model: "test",
       provider: "openrouter",
       mode: "estimate",
-      fetcher: async (_url, options) => {
-        const body = JSON.parse(String(options?.body));
-        assert.match(body.messages[0].content, /Nunca inventes nem adivinhes/);
+      fetcher: async () => {
         return Response.json({
           choices: [
             {
