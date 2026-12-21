@@ -23,7 +23,8 @@ test("upgrade preserves legacy links and isolates equal-name private exercises",
       INSERT INTO workout_template_exercises(template_id,exercise_id,position) VALUES (1,100,0);
       INSERT INTO planned_workouts(user_id,date,workout_id) VALUES (1,1788825600,1);
     `);
-    await client.executeMultiple(migrations[8].sql.join(";\n"));
+    for (const migration of migrations.slice(8))
+      await client.executeMultiple(migration.sql.join(";\n"));
     const db = drizzle(client);
     const legacy = await db
       .select()
@@ -49,14 +50,6 @@ test("upgrade preserves legacy links and isolates equal-name private exercises",
       ).rows[0].exercise_id,
       100,
     );
-    assert.equal(
-      (
-        await client.execute(
-          "SELECT count(*) AS n FROM exercises WHERE user_id IS NULL",
-        )
-      ).rows[0].n,
-      15,
-    );
     const [one] = await db
       .insert(exercises)
       .values({ userId: 1, name: "Privada" })
@@ -68,7 +61,7 @@ test("upgrade preserves legacy links and isolates equal-name private exercises",
     await assert.rejects(
       db.insert(exercises).values({ userId: 1, name: "Privada" }),
     );
-    await assert.rejects(db.insert(exercises).values({ name: "Leg Press" }));
+    await assert.rejects(db.insert(exercises).values({ name: "Prensa de pernas" }));
     const visible = await db
       .select()
       .from(exercises)

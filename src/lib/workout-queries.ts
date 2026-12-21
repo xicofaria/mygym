@@ -9,6 +9,7 @@ import {
   workouts,
 } from "@/db/schema";
 import type { RoutineDay } from "./routine";
+import type { SetKind } from "./workout";
 
 export type WorkoutWithSets = {
   id: number;
@@ -66,7 +67,13 @@ type WorkoutFormData = {
   id: number;
   date: string;
   notes: string;
-  entries: { exerciseId: number; reps: number; weight: number }[];
+  entries: {
+    exerciseId: number;
+    reps: number;
+    weight: number;
+    kind: SetKind;
+    rir: number | null;
+  }[];
 };
 
 async function workoutToFormData(
@@ -85,6 +92,8 @@ async function workoutToFormData(
       exerciseId: set.exerciseId,
       reps: set.reps,
       weight: set.weight,
+      kind: set.kind,
+      rir: set.rir,
     })),
   };
 }

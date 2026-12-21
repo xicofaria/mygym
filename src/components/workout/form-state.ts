@@ -1,10 +1,20 @@
 import { decimalInput } from "@/lib/format";
+import type { SetKind } from "@/lib/workout";
 
-export type WorkoutRow = { exerciseId: number; reps: string; weight: string };
+export type WorkoutRow = {
+  exerciseId: number;
+  reps: string;
+  weight: string;
+  /** Absent in blank rows and older drafts: the server defaults to working. */
+  kind?: SetKind;
+  rir?: number | null;
+};
 export type InitialWorkoutRow = {
   exerciseId: number;
   reps?: number;
   weight?: number;
+  kind?: SetKind;
+  rir?: number | null;
 };
 export type WorkoutDraftData = {
   date: string;
@@ -67,6 +77,8 @@ export function initialWorkoutFormState({
             exerciseId: row.exerciseId,
             reps: row.reps == null ? "" : String(row.reps),
             weight: row.weight == null ? "" : decimalInput(row.weight),
+            kind: row.kind,
+            rir: row.rir,
           }))
         : [emptyRow()],
     dirty: false,

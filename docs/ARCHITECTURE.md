@@ -83,7 +83,7 @@ green never means "the number went down" by itself.
 
 **Workout templates.** `workoutTemplates` + `workoutTemplateExercises` (schema)
 are per-user, ordered lists of exercises with no reps/weight (e.g. "Treino de
-Pernas" → Squat, Leg Press). `getWorkoutTemplates`/`getWorkoutTemplate` in
+Pernas" → Agachamento com barra, Prensa de pernas). `getWorkoutTemplates`/`getWorkoutTemplate` in
 `workout-queries.ts` read them; `src/app/(app)/workouts/templates/` has the manage
 page + actions (`createTemplate`, `deleteTemplate`). `/workouts/new` accepts
 `?template=<id>`, fetches it server-side, and passes `initialRows` into
@@ -197,7 +197,10 @@ A migração 0008 acrescenta `exercises.user_id` e índices de nome por âmbito.
 Exercícios base e legados (`user_id = null`) são comuns e só de leitura; adições
 manuais/IA são privadas. `exercise-access.ts` concentra o filtro de visibilidade
 usado nas leituras, no catálogo enviado à IA e nas validações de IDs recebidos.
-A migração garante os exercícios base sem exigir contas de seed.
+As migrações são a única fonte dos exercícios base: a 0011 passou-os para os nomes
+usados em Portugal, com o inglês nos sinónimos, e acrescentou o grupo muscular
+secundário. `selectableExercises` esconde das listas um exercício base com o nome
+de um privado da conta, exceto se a conta já o usa.
 
 `body-metric-input.ts` partilha a validação entre formulário e ação: ponto/vírgula,
 limites originais, vazio opcional e rejeição de qualquer campo inválido. Os

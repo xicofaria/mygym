@@ -1,11 +1,11 @@
 /**
- * Seeds the two user accounts and a starter exercise catalog.
+ * Seeds the two user accounts. The base exercise catalogue comes from the
+ * migrations, the only place that defines it.
  * Idempotent: safe to run repeatedly. Run with `npm run db:seed`.
  *
  * Reads credentials from .env.local (SEED_USER1_*, SEED_USER2_*).
  */
 import bcrypt from "bcryptjs";
-import { enrichExercise } from "../src/lib/exercise-catalog";
 
 // Must load env BEFORE importing the db module (it reads DATABASE_URL at import
 // time). Static imports are hoisted, so the db module is imported dynamically.
@@ -15,26 +15,9 @@ try {
   // rely on real environment variables
 }
 
-const STARTER_EXERCISES: { name: string; muscleGroup: string }[] = [
-  { name: "Bench Press", muscleGroup: "Peito" },
-  { name: "Incline Dumbbell Press", muscleGroup: "Peito" },
-  { name: "Squat", muscleGroup: "Pernas" },
-  { name: "Leg Press", muscleGroup: "Pernas" },
-  { name: "Romanian Deadlift", muscleGroup: "Pernas" },
-  { name: "Deadlift", muscleGroup: "Dorsal" },
-  { name: "Barbell Row", muscleGroup: "Dorsal" },
-  { name: "Pull Up", muscleGroup: "Dorsal" },
-  { name: "Lat Pulldown", muscleGroup: "Dorsal" },
-  { name: "Overhead Press", muscleGroup: "Ombros" },
-  { name: "Lateral Raise", muscleGroup: "Ombros" },
-  { name: "Bicep Curl", muscleGroup: "Braços" },
-  { name: "Tricep Pushdown", muscleGroup: "Braços" },
-  { name: "Plank", muscleGroup: "Abdominais" },
-];
-
 async function main() {
   const { db } = await import("../src/db");
-  const { users, exercises } = await import("../src/db/schema");
+  const { users } = await import("../src/db/schema");
 
   const seedUsers = [
     {
@@ -62,12 +45,6 @@ async function main() {
       });
     console.log(`  user: ${u.name} <${u.email}>`);
   }
-
-  await db
-    .insert(exercises)
-    .values(STARTER_EXERCISES.map(enrichExercise))
-    .onConflictDoNothing();
-  console.log(`  exercises: ${STARTER_EXERCISES.length} in catalog`);
 
   console.log("\nSeed complete. Log in with the credentials from .env.local.");
 }

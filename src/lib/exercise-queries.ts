@@ -3,20 +3,18 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { exercises, exerciseFavorites, sets, workouts } from "@/db/schema";
 import { requireUser } from "./auth";
-import { visibleExercises } from "./exercise-access";
+import { selectableExercises, visibleExercises } from "./exercise-access";
 import { epley1RM, fmtSet, round } from "./format";
 import { chooseTopSet } from "./workout";
-import { enrichExercise } from "./exercise-catalog";
 
 export async function getExerciseCatalog() {
   const user = await requireUser();
-  const catalog = await db
+  return db
     .select()
     .from(exercises)
-    .where(visibleExercises(user.id))
+    .where(selectableExercises(user.id))
     .orderBy(asc(exercises.name))
     .all();
-  return catalog.map(enrichExercise);
 }
 
 /** Private preferences: callers cannot choose another account. */

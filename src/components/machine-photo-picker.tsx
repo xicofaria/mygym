@@ -17,12 +17,15 @@ export function MachinePhotoPicker({
   exercises,
   onSelect,
   onCreated,
+  onChooseFromList,
   disabled = false,
   provider = "openai",
 }: {
   exercises: { id: number; name: string }[];
   onSelect: (exerciseId: number) => void;
   onCreated?: (exercise: { id: number; name: string }) => void;
+  /** Takes the person to the manual picker of a set without an exercise. */
+  onChooseFromList: () => void;
   disabled?: boolean;
   provider?: AIProvider;
 }) {
@@ -36,6 +39,8 @@ export function MachinePhotoPicker({
   const request = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const previewUrl = useRef("");
+  const libraryInput = useRef<HTMLInputElement>(null);
+  const noMatch = result != null && result.candidates.length === 0;
 
   useEffect(
     () => () => {
@@ -164,6 +169,8 @@ export function MachinePhotoPicker({
       libraryLabel="Escolher fotografia da máquina"
       hasPhoto={Boolean(photo && preview)}
       disabled={busy || disabled}
+      hideSources={noMatch}
+      libraryRef={libraryInput}
       onFile={(file) => void choose(file)}
     >
       {photo && preview && (
@@ -176,13 +183,13 @@ export function MachinePhotoPicker({
             alt="Fotografia da máquina a identificar"
             className="max-h-56 w-full rounded-xl bg-black/5 object-contain"
           />
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          {!noMatch && <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Ao analisar, envias esta imagem{" "}
             {photoRecipient(provider)}
             , com os nomes do teu catálogo de exercícios para a IA escolher.
             Evita incluir pessoas. A aplicação não guarda a fotografia.
-          </p>
-          <div className="flex flex-wrap gap-2">
+          </p>}
+          {!noMatch && <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className="btn-primary min-h-12"
@@ -200,7 +207,7 @@ export function MachinePhotoPicker({
                 Remover fotografia
               </button>
             )}
-          </div>
+          </div>}
         </div>
       )}
       <div aria-live="polite" aria-atomic="true">
@@ -267,19 +274,37 @@ export function MachinePhotoPicker({
               );
             })}
           </div>
+          {noMatch && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={disabled}
+                className="btn-primary min-h-12"
+                onClick={() => {
+                  clear();
+                  onChooseFromList();
+                }}
+              >
+                Escolher da lista
+              </button>
+              <button
+                type="button"
+                disabled={disabled}
+                className="btn-primary min-h-12"
+                onClick={() => libraryInput.current?.click()}
+              >
+                Tentar outra foto
+              </button>
+            </div>
+          )}
           {result.suggestion && !creating && (
             <button
               type="button"
               disabled={disabled}
-              className="btn-ghost mt-2 min-h-12 justify-between text-left"
+              className="btn-ghost mt-2 min-h-12 w-full"
               onClick={() => setCreating(result.suggestion)}
             >
-              <span>Criar «{result.suggestion.name}»</span>
-              <span className="text-xs font-normal">
-                {[result.suggestion.muscleGroup, result.suggestion.equipment]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
+              Criar exercício
             </button>
           )}
           <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">

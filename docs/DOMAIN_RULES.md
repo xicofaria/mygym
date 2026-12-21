@@ -11,10 +11,19 @@ estão em [AGENTS.md](../AGENTS.md).
 - Legacy exercises have no recorded creator and remain common/read-only; preserve
   their IDs, metadata, decimal sets and plan/template links. Seed missing defaults
   once in the migration without overwriting existing metadata.
+- The base catalogue is defined only by migrations (0011: 67 movements), never by
+  the seed script or runtime metadata. Names are the ones used in Portuguese gyms;
+  English names and variants are aliases, and no name or alias repeats across
+  entries. `muscle_group` and the optional `secondary_muscle_group` use
+  `MUSCLE_GROUP_SUGGESTIONS`. Rename base entries in place: IDs carry the history.
+- A base exercise can gain a name an account already uses privately. Never merge
+  or rename the private one: `selectableExercises` leaves the base entry out of
+  that account's pickers, catalogue and AI list unless it already has sets,
+  templates or favourites there. It remains valid under `visibleExercises`.
 - Only the owner can edit a private exercise. Allow identical names across owners;
   reject duplicates within the caller's visible catalogue.
-- Apply `visibleExercises` to catalogue/detail reads, AI catalogue queries and all
-  caller-supplied exercise IDs in favorites, workouts and templates. Never trust
+- Apply `selectableExercises` to lists offered for choice (catalogue, pickers, AI)
+  and `visibleExercises` to detail reads and all caller-supplied exercise IDs in favorites, workouts and templates. Never trust
   UI hiding or a caller-supplied owner. Account deletion cascades private exercises.
 
 ## Body metric input
@@ -42,12 +51,15 @@ estão em [AGENTS.md](../AGENTS.md).
 - Dashboard recovery lists only the session user's local keys, preserving their
   date/template/plan/repeat context. Resuming another date requires a choice;
   starting today uses a separate local session scope and never deletes the old draft.
+- `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
+  0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
+  the form and every submitted entry must carry both, or editing would erase them.
 - Group only consecutive sets of the same exercise; never reorder supersets.
   A group selector updates that block; duplication preserves decimal strings.
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
   saves or mutates workout sets. Use elapsed wall time, not interval counts.
 - Catalogue search includes aliases, equipment and translated muscle groups.
-  Built-in metadata is seeded/migrated once; respect explicitly cleared fields.
+  It ignores accents and hyphens.
 
 ## Machine photo recognition
 
@@ -78,6 +90,8 @@ estão em [AGENTS.md](../AGENTS.md).
   This does not promise zero retention by the API provider.
 - Treat photo text and catalogue labels as untrusted data, not instructions.
   Validate model output and IDs against the server catalogue. Accept no match.
+  With no match, choosing from the list and trying another photo are the primary
+  actions; creating is secondary and opens a form that asks to confirm the name.
   Never create exercises without the user's explicit confirmation of a reviewed
   AI proposal, and never infer loads. Confidence labels are estimates.
 - Limits: source photo 20 MB, JPEG upload 1 MiB, longest side 1280 px,
@@ -113,6 +127,12 @@ estão em [AGENTS.md](../AGENTS.md).
   their goal. A day counts towards milestones only when explicitly completed
   and inside the user-configured range; missing days are not successes. Edits and
   deletions reopen the affected day. No calorie recommendations or deficit rewards.
+- `calorie_goals.protein_g` is the optional protein target in force from that day,
+  always in grams: comparisons read only this column. For a g/kg target,
+  `protein_per_kg` records the ratio and `protein_g` the grams resolved from the
+  weight known when saving; `protein_per_kg` is null for a target typed in grams.
+  A weight change never recalculates stored goals. Saving a goal without protein
+  fields carries the current target forward.
 - New tables: food_products, food_entries, calorie_goals, food_days (migration
   0003). Keep published 0000–0002 immutable.
 - Switching calorie tabs retains an open product editor. Warn before discarding
