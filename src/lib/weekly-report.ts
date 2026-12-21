@@ -1,7 +1,7 @@
 import { epley1RM, round } from "./format";
 import { goalForDate, withinGoal, type CalorieGoal } from "./nutrition";
 
-export type WeeklySetRow = {
+type WeeklySetRow = {
   workoutId: number;
   dateKey: string;
   exercise: string;
@@ -37,7 +37,7 @@ export type WeeklyReportInput = {
   goals: CalorieGoal[];
 };
 
-export type WeeklyReport = {
+type WeeklyReport = {
   fromKey: string;
   toKey: string;
   workouts: number;

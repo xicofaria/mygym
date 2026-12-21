@@ -56,7 +56,7 @@ export async function readPhoto(request: Request): Promise<Buffer> {
   return bytes;
 }
 
-export type VisionFormat = ReturnType<typeof openRouterFormat>;
+type VisionFormat = ReturnType<typeof openRouterFormat>;
 
 const ENDPOINT = {
   openrouter: "https://openrouter.ai/api/v1/chat/completions",

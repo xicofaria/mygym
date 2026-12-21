@@ -3,7 +3,7 @@ import { EQUIPMENT } from "./exercise-catalog";
 
 export const MAX_PHOTO_BYTES = 1024 * 1024;
 export const SUGGESTION_DUPLICATE_SCORE = 0.8;
-export const exerciseSuggestionSchema = z.object({
+const exerciseSuggestionSchema = z.object({
   name: z.string().trim().min(1).max(80),
   muscleGroup: z.string().trim().max(40),
   aliases: z.string().trim().max(300),

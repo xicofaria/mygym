@@ -1,4 +1,4 @@
-export type WorkoutEntry = {
+type WorkoutEntry = {
   exerciseId: number;
   reps: number;
   weight: number;
@@ -7,7 +7,7 @@ export type WorkoutEntry = {
 /** Upper bound for one submission, well below SQLite parameter limits. */
 export const MAX_SETS_PER_WORKOUT = 500;
 
-export type StoredWorkoutSet = WorkoutEntry & {
+type StoredWorkoutSet = WorkoutEntry & {
   workoutId: number;
   setNumber: number;
 };

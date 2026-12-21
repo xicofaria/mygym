@@ -17,7 +17,7 @@ import {
 } from "./vision-request";
 import type { AIProvider, MaxPrice } from "./ai-config";
 
-export const foodRecognitionSchema = z.object({
+const foodRecognitionSchema = z.object({
   barcode: z.string().regex(/^\d{8,14}$/).nullable(),
   product: z
     .object({

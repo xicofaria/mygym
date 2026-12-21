@@ -19,7 +19,7 @@ const schema = z.object({
   exerciseIds: z.array(z.number().int().positive()).min(1).max(100),
 });
 
-export type NewTemplateInput = z.infer<typeof schema>;
+type NewTemplateInput = z.infer<typeof schema>;
 
 export async function createTemplate(input: NewTemplateInput) {
   const user = await requireUser();

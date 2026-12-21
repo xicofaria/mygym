@@ -2,7 +2,7 @@ import { lisbonDateKey } from "./format";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const WORKOUT_CALENDAR_WEEKS = 52;
+const WORKOUT_CALENDAR_WEEKS = 52;
 
 export type WorkoutCalendarDay = {
   date: string;
@@ -11,7 +11,7 @@ export type WorkoutCalendarDay = {
   isFuture: boolean;
 };
 
-export type WorkoutCalendarWeek = {
+type WorkoutCalendarWeek = {
   startDate: string;
   monthStart: string | null;
   days: WorkoutCalendarDay[];

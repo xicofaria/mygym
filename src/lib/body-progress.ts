@@ -65,7 +65,7 @@ export type BodyFieldProgress = BodyFieldDef & {
   points: { date: string; value: number }[];
 };
 
-export type BodyHistoryCell = {
+type BodyHistoryCell = {
   value: number;
   /** Change from the previous entry that recorded this field. */
   delta: number | null;
@@ -78,7 +78,7 @@ export type BodyHistoryRow = {
   cells: Partial<Record<BodyFieldKey, BodyHistoryCell>>;
 };
 
-export type BodyProgress = {
+type BodyProgress = {
   range: BodyRange;
   fields: BodyFieldProgress[];
   heightCm: number | null;
@@ -88,7 +88,7 @@ export type BodyProgress = {
   history: BodyHistoryRow[];
 };
 
-export function isBodyRange(value: unknown): value is BodyRange {
+function isBodyRange(value: unknown): value is BodyRange {
   return (
     typeof value === "string" &&
     (BODY_RANGES as readonly string[]).includes(value)
@@ -102,7 +102,7 @@ export function readBodyRange(
   return isBodyRange(candidate) ? candidate : DEFAULT_BODY_RANGE;
 }
 
-export function isBodyFieldKey(value: unknown): value is BodyFieldKey {
+function isBodyFieldKey(value: unknown): value is BodyFieldKey {
   return BODY_FIELDS.some((field) => field.key === value);
 }
 
@@ -132,7 +132,7 @@ export function deltaTone(
   return (goal === "down" ? delta < 0 : delta > 0) ? "good" : "bad";
 }
 
-export function bmiOf(weightKg: number, heightCm: number): number | null {
+function bmiOf(weightKg: number, heightCm: number): number | null {
   if (!(weightKg > 0) || !(heightCm > 0)) return null;
   const heightM = heightCm / 100;
   return round(weightKg / (heightM * heightM), 1);

@@ -4,7 +4,6 @@
 
 Começar por [AGENTS.md](AGENTS.md) e consultar as referências da área alterada.
 `CLAUDE.md` importa essas mesmas regras, evitando cópias divergentes.
-A organização e as fontes oficiais estão em [AGENT_GUIDANCE.md](docs/AGENT_GUIDANCE.md).
 
 ## Local setup
 

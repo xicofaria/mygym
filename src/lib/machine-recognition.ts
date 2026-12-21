@@ -13,7 +13,7 @@ import {
   type Recognition,
 } from "./recognition-contract";
 
-export type CatalogExercise = {
+type CatalogExercise = {
   id: number;
   name: string;
   muscleGroup?: string | null;

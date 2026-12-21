@@ -44,7 +44,7 @@ const newWorkoutSchema = z.object({
   plannedWorkoutId: z.number().int().positive().optional(),
 });
 
-export type NewWorkoutInput = z.infer<typeof newWorkoutSchema>;
+type NewWorkoutInput = z.infer<typeof newWorkoutSchema>;
 
 async function validateExercises(
   userId: number,
@@ -207,7 +207,7 @@ const plannedWorkoutSchema = z.object({
   notes: z.string().max(1000).optional(),
 });
 
-export type NewPlannedWorkoutInput = z.infer<typeof plannedWorkoutSchema>;
+type NewPlannedWorkoutInput = z.infer<typeof plannedWorkoutSchema>;
 
 class PlanLinkError extends Error {}
 
@@ -283,7 +283,7 @@ const routineDaySchema = z.object({
   groups: groupNamesSchema,
 });
 
-export type RoutineDayInput = z.infer<typeof routineDaySchema>;
+type RoutineDayInput = z.infer<typeof routineDaySchema>;
 
 /** Replaces the groups stored for one weekday of the user's weekly split. */
 export async function saveRoutineDay(input: RoutineDayInput) {

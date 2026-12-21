@@ -29,18 +29,11 @@ export function weekdayOf(date: Date): number {
   return ((date.getUTCDay() + 6) % 7) + 1;
 }
 
-export function routineDayGroups(
+function routineDayGroups(
   routine: readonly RoutineDay[],
   weekday: number,
 ): string[] {
   return routine.find((day) => day.weekday === weekday)?.groups ?? [];
-}
-
-export function isRestDay(
-  routine: readonly RoutineDay[],
-  weekday: number,
-): boolean {
-  return routineDayGroups(routine, weekday).length === 0;
 }
 
 /**

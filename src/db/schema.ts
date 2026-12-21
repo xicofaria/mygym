@@ -334,13 +334,6 @@ export const routineGroupsRelations = relations(routineGroups, ({ one }) => ({
 
 export type User = typeof users.$inferSelect;
 export type Exercise = typeof exercises.$inferSelect;
-export type Workout = typeof workouts.$inferSelect;
-export type WorkoutSet = typeof sets.$inferSelect;
-export type BodyMetric = typeof bodyMetrics.$inferSelect;
-export type WorkoutTemplate = typeof workoutTemplates.$inferSelect;
-export type PlannedWorkout = typeof plannedWorkouts.$inferSelect;
-export type PlannedWorkoutGroup = typeof plannedWorkoutGroups.$inferSelect;
-export type RoutineGroup = typeof routineGroups.$inferSelect;
 
 /** Nutrition is private to the signed-in account, including catalogue photos. */
 export const foodProducts = sqliteTable("food_products", {

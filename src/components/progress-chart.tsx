@@ -11,7 +11,7 @@ import {
 } from "recharts";
 import { fmtShortDate } from "@/lib/format";
 
-export type ChartLine = { key: string; name: string; color?: string };
+type ChartLine = { key: string; name: string; color?: string };
 
 const DEFAULT_COLORS = ["#4f46e5", "#059669", "#db2777", "#d97706", "#0891b2"];
 

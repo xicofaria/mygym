@@ -1,7 +1,6 @@
 "use server";
 
 import { bodyMetricInputSchema } from "@/lib/body-metric-input";
-import type { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -9,8 +8,6 @@ import { bodyMetrics } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { deleteOwnedRecord } from "@/lib/owned-resource";
 import { dateFromKey, isCurrentOrPastDateKey } from "@/lib/workout-calendar";
-
-export type NewBodyMetricInput = z.infer<typeof bodyMetricInputSchema>;
 
 export async function createBodyMetric(input: unknown) {
   const user = await requireUser();

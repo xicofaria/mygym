@@ -67,7 +67,7 @@ export function enrichExercise<T extends Omit<SearchableExercise, "id">>(
     equipment: exercise.equipment ?? defaults?.equipment ?? "",
   };
 }
-export function normalizeSearch(value: string) {
+function normalizeSearch(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

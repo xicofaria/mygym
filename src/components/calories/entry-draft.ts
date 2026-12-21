@@ -49,7 +49,7 @@ const initial: EntryDraft = {
   portionOverride: null,
 };
 
-export function draftReducer(
+function draftReducer(
   state: EntryDraft,
   action: DraftAction,
 ): EntryDraft {

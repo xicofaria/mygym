@@ -9,7 +9,7 @@ import type { WorkoutCalendarData } from "./workout-calendar";
 import { getWorkouts, type WorkoutWithSets } from "./workout-queries";
 import { getBodyMetrics } from "./body-queries";
 
-export type Dashboard = {
+type Dashboard = {
   workoutsThisWeek: number;
   volumeThisWeek: number;
   totalWorkouts: number;
