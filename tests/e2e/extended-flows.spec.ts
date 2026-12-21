@@ -117,12 +117,12 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
   await expect(template).toContainText("Supino com barra, Agachamento com barra");
   await template.getByRole("link", { name: "Usar" }).click();
   await expect(page).toHaveURL(/\/workouts\/new\?template=\d+$/);
-  await expect(page.getByLabel("Exercício da série 1")).toHaveValue(/\d+/);
+  await expect(page.getByLabel("Exercício 1")).toHaveValue(/\d+/);
   await expect(
-    page.getByLabel("Exercício da série 1").locator("option:checked"),
+    page.getByLabel("Exercício 1").locator("option:checked"),
   ).toHaveText("Supino com barra");
   await expect(
-    page.getByLabel("Exercício da série 2").locator("option:checked"),
+    page.getByLabel("Exercício 2").locator("option:checked"),
   ).toHaveText("Agachamento com barra");
 
   // A plan can keep using the model while switching prefills without losing

@@ -33,8 +33,9 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await fillSet(page, "10");
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(
-    page.getByText("Adiciona pelo menos uma série com repetições e peso."),
+    page.getByText("Falta o peso da série 1 de Remada com barra."),
   ).toBeVisible();
+  await expect(weight(page)).toBeFocused();
   await weight(page).fill("20");
   await page.getByLabel("Data").fill(workoutDate);
   await page.getByPlaceholder("Como correu?").fill(fixtureNotes);
@@ -66,8 +67,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   workout = page.locator(".card").filter({ hasText: fixtureNotes });
   await expect(workout).toBeVisible();
 
-  // Editing deletes and reinserts the sets: what the form does not show yet
-  // must still come back.
+  // Editing deletes and reinserts the sets: what was not touched must come back.
   const database = createClient({ url: "file:./e2e.db" });
   const setsOfFixture =
     "workout_id = (SELECT id FROM workouts WHERE notes = ?)";
@@ -91,9 +91,17 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   ]);
 
   await page.getByRole("link", { name: "Repetir último" }).click();
-  await expect(reps(page)).toHaveValue("12");
-  await expect(weight(page)).toHaveValue("20");
-  await expect(page.getByText(/Última: 20\skg\s×\s12/)).toBeVisible();
+  // Suggested, not done: repeating must not record a session by itself.
+  await expect(reps(page)).toHaveValue("");
+  await expect(reps(page)).toHaveAttribute("placeholder", "12");
+  await expect(weight(page)).toHaveAttribute("placeholder", "20");
+  await expect(
+    page.getByRole("button", { name: /^Aquecimento: série 1/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Guardar treino" }).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Ainda não há séries feitas" }),
+  ).toBeVisible();
 
   await page.goto("/workouts");
   workout = page.locator(".card").filter({ hasText: fixtureNotes });

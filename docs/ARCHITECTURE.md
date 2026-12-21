@@ -93,7 +93,7 @@ rules are in [DOMAIN_RULES](DOMAIN_RULES.md#body-metric-input). In `ProgressChar
 `timeScale` spaces points by date and is opt-in: exercise charts stay per session.
 
 **Repeating a workout.** `/workouts/new?repeat=last` or `?repeat=<id>` (the "Repetir"
-link on every `WorkoutCard`) prefills the form through `getWorkoutForRepeat`, scoped
+link on every `WorkoutCard`) suggests its sets, still to be confirmed, through `getWorkoutForRepeat`, scoped
 to the session user; an unknown or foreign ID opens the blank form. Warm-ups are kept
 and RIR is dropped. The draft scope carries the ID (`repeat:<id>`), so drafts of two
 repeated workouts never overwrite each other.
@@ -103,8 +103,8 @@ are per-user, ordered lists of exercises with no reps/weight (e.g. "Treino de
 Pernas" → Agachamento com barra, Prensa de pernas). `getWorkoutTemplates`/`getWorkoutTemplate` in
 `workout-queries.ts` read them; `src/app/(app)/workouts/templates/` has the manage
 page + actions (`createTemplate`, `deleteTemplate`). `/workouts/new` accepts
-`?template=<id>`, fetches it server-side, and passes `initialRows` into
-`WorkoutForm` — the form is keyed on the template id
+`?template=<id>`, fetches it server-side, and passes it as `start` to
+`WorkoutForm`, which lays out the last session of each exercise as suggestions — the form is keyed on the template id
 (`key={activeTemplate?.id ?? "blank"}`) so switching templates remounts it and
 actually resets state (a plain prop change would not, since `useState`'s
 initial value only applies on first mount).
@@ -169,7 +169,11 @@ fora da ligação, com os aquecimentos numa linha própria; o cartão inteiro n�
 um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
 como exercício persistido. Campos, séries e estado do rascunho vivem num único
 `useReducer` puro (`src/components/workout/form-state.ts`, com testes unitários);
-cada bloco de exercício é `workout/set-group.tsx`. A chave do rascunho e a limpeza
+as regras de uma série (sugestão, ✓, ajuste, validação) estão em `workout/set-rows.ts`.
+Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-row.tsx`.
+`latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão; ao mudar
+a data, `useLastPerformance` volta a pedi-la. O temporizador (`rest-timer.tsx`, regras
+em `src/lib/rest-timer.ts`) vive na barra fixa e tem os seus próprios ticks. A chave do rascunho e a limpeza
 dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação e trata falhas locais.
 
 **Folhas.** `BottomSheet` (`src/components/bottom-sheet.tsx`) é um `<dialog>` nativo:
@@ -187,7 +191,7 @@ atalho para algo que também se faz noutro sítio, porque desaparece sozinha.
 No calendário mensal, o ponto marca hoje e o fundo contrastante o dia selecionado;
 o contorno mantém a indicação de treinado ou planeado.
 
-`ResumeWorkout` lista no Início os rascunhos locais da conta autenticada;
+`ResumeWorkout` lista no Início e em Treinos os rascunhos locais da conta autenticada;
 `workout-draft.ts` valida a estrutura e deriva apenas rotas internas conhecidas.
 O contexto original mantém-se na retoma. «Começar um treino hoje» usa `?session=`
 (identificador local, não sessão de autenticação) para não substituir o rascunho

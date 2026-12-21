@@ -1,0 +1,97 @@
+export const REST_PRESETS = [60, 90, 120, 180, 300] as const;
+
+const MIN_SECONDS = 15;
+const MAX_SECONDS = 900;
+/** After this long, a finished rest is no longer about the set being done. */
+const FINISHED_VISIBLE_MS = 5 * 60_000;
+
+export type RestTimer = {
+  /**
+   * When the rest ends, on the wall clock: counting ticks would stop with the
+   * screen off. Null while idle or paused.
+   */
+  deadline: number | null;
+  /** Seconds left while paused; the whole rest while idle. */
+  remaining: number;
+  /** Length of the next rest. */
+  duration: number;
+  /** Start by itself when a set is confirmed. */
+  autoStart: boolean;
+};
+
+export const DEFAULT_REST: RestTimer = {
+  deadline: null,
+  remaining: 90,
+  duration: 90,
+  autoStart: true,
+};
+
+export function isRestTimer(value: unknown): value is RestTimer {
+  if (!value || typeof value !== "object") return false;
+  const timer = value as RestTimer;
+  const seconds = (n: unknown) =>
+    typeof n === "number" && n >= 0 && n <= MAX_SECONDS;
+  return (
+    (timer.deadline === null ||
+      (Number.isFinite(timer.deadline) && timer.deadline > 0)) &&
+    seconds(timer.remaining) &&
+    seconds(timer.duration) &&
+    typeof timer.autoStart === "boolean"
+  );
+}
+
+export function restView(timer: RestTimer, now: number) {
+  if (timer.deadline === null)
+    return {
+      phase: timer.remaining === timer.duration ? "idle" : "paused",
+      seconds: timer.remaining,
+    } as const;
+  const left = timer.deadline - now;
+  if (left > 0)
+    return { phase: "running", seconds: Math.ceil(left / 1000) } as const;
+  return left > -FINISHED_VISIBLE_MS
+    ? ({ phase: "finished", seconds: 0 } as const)
+    : ({ phase: "idle", seconds: timer.duration } as const);
+}
+
+export function startRest(
+  timer: RestTimer,
+  now: number,
+  seconds = timer.duration,
+): RestTimer {
+  return { ...timer, deadline: now + seconds * 1000, remaining: seconds };
+}
+
+export function resetRest(timer: RestTimer): RestTimer {
+  return { ...timer, deadline: null, remaining: timer.duration };
+}
+
+export function pauseRest(timer: RestTimer, now: number): RestTimer {
+  const { phase, seconds } = restView(timer, now);
+  return phase === "running"
+    ? { ...timer, deadline: null, remaining: seconds }
+    : timer;
+}
+
+/** ±15 s on what is on screen: this rest, or the next ones when none is going. */
+export function extendRest(
+  timer: RestTimer,
+  now: number,
+  delta: number,
+): RestTimer {
+  const { phase, seconds } = restView(timer, now);
+  const next = seconds + delta;
+  if (phase === "idle") {
+    const duration = Math.min(MAX_SECONDS, Math.max(MIN_SECONDS, next));
+    return { ...timer, deadline: null, duration, remaining: duration };
+  }
+  if (next <= 0) return resetRest(timer);
+  const left = Math.min(MAX_SECONDS, next);
+  return phase === "paused"
+    ? { ...timer, remaining: left }
+    : startRest(timer, now, left);
+}
+
+export function fmtRest(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}

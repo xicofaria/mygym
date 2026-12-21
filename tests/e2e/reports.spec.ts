@@ -102,6 +102,8 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await history.getByRole("link", { name: /^Repetir/ }).click();
   await expect(page).toHaveURL(new RegExp(`repeat=${older}$`));
   await expect(page.getByRole("heading", { name: "Repetir treino", exact: true })).toBeVisible();
+  // Repeated sets are suggestions until they are marked as done.
+  await page.getByRole("button", { name: "✓ Todas as séries de Prensa de pernas" }).click();
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
 

@@ -7,6 +7,7 @@ import {
 } from "@/lib/workout-queries";
 import { requireUser } from "@/lib/auth";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { ResumeWorkout } from "@/components/resume-workout";
 import { WorkoutCard } from "@/components/workout-card";
 import { MonthCalendar } from "@/components/month-calendar";
 import { PlanWorkoutForm } from "@/components/plan-workout-form";
@@ -128,6 +129,8 @@ export default async function WorkoutsPage({
             </div>
           )}
       />
+
+      <ResumeWorkout userId={me.id} />
 
       <MonthCalendar
         calendar={calendar}
