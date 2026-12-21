@@ -1,3 +1,4 @@
+import { createClient } from "@libsql/client";
 import { expect, test, type Page } from "@playwright/test";
 import { chooseExercise } from "./exercise-selection";
 
@@ -335,4 +336,35 @@ test("worker real aguarda decisão e uma atualização noutra janela não recarr
   expect(await page.evaluate(() => Reflect.get(window, "uxDocumentMarker"))).toBeUndefined();
   await expect(page.getByLabel("Repetições da série 1")).toHaveValue("8");
   await other.close();
+});
+
+test("a variação de peso compara médias semanais e pede pesagens quando faltam", async ({ page }) => {
+  const email = await register(page);
+  const weighIns = [
+    [13, 82.4], [11, 82], [8, 81.6], // previous seven days: 82 kg
+    [5, 81.4], [2, 81.2], [0, 82], // last seven: 81.5 kg, although today is up
+  ];
+  const today = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date())}T00:00:00Z`);
+  const database = createClient({ url: "file:./e2e.db" });
+  try {
+    for (const [daysAgo, kg] of weighIns) {
+      await database.execute({
+        sql: "INSERT INTO body_metrics (user_id, date, weight_kg) SELECT id, ?, ? FROM users WHERE email = ?",
+        args: [today.getTime() / 1000 - daysAgo * 86_400, kg, email],
+      });
+    }
+    for (const path of ["/dashboard", "/body"]) {
+      await page.goto(path);
+      await expect(page.getByText(/média semanal: −0,5\skg \(−0,6\s%\)/)).toBeVisible();
+      await expect(page.getByText("Tendência do peso", { exact: true })).toBeVisible();
+    }
+    await database.execute({
+      sql: "DELETE FROM body_metrics WHERE date > ? AND user_id = (SELECT id FROM users WHERE email = ?)",
+      args: [today.getTime() / 1000 - 5 * 86_400, email],
+    });
+  } finally {
+    database.close();
+  }
+  await page.reload();
+  await expect(page.getByText("falta 1 dia com pesagem nos últimos 7 para comparar semanas")).toBeVisible();
 });

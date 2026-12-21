@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/db";
 import { sets, workouts } from "@/db/schema";
+import type { WeightTrend } from "./body-progress";
 import { round } from "./format";
 import { calculateDashboardWeightMetrics, calculateDashboardWeekMetrics, currentLisbonWeekRange } from "./dashboard-metrics";
 import { buildWorkoutCalendar } from "./workout-calendar";
@@ -14,8 +15,7 @@ type Dashboard = {
   volumeThisWeek: number;
   totalWorkouts: number;
   latestWeight: number | null;
-  weightChange: number | null; // vs. previous entry
-  weightSeries: { date: string; weightKg: number }[];
+  weightTrend: WeightTrend;
   calendar: WorkoutCalendarData;
   recent: WorkoutWithSets[];
 };
@@ -59,8 +59,7 @@ export async function getDashboard(userId: number): Promise<Dashboard> {
     volumeThisWeek: round(weekMetrics.volume),
     totalWorkouts,
     latestWeight: weightMetrics.latestWeight,
-    weightChange: weightMetrics.weightChange,
-    weightSeries: weightMetrics.weightSeries,
+    weightTrend: weightMetrics.weightTrend,
     calendar: buildWorkoutCalendar(workoutDates.map((workout) => workout.date)),
     recent,
   };

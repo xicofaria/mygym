@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { getBodyMetrics } from "@/lib/body-queries";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { ProgressChart } from "@/components/progress-chart";
+import { WeightTrendCard, weeklyWeightText } from "@/components/weight-trend";
 import { BodyMetricForm } from "@/components/body-metric-form";
 import { BodyHistoryTable } from "@/components/body-history-table";
 import { DeltaBadge } from "@/components/body-delta";
@@ -14,6 +15,7 @@ import {
   BODY_RANGE_LABELS,
   DEFAULT_BODY_RANGE,
   buildBodyProgress,
+  buildWeightTrend,
   readBodyFieldKey,
   readBodyRange,
   type BodyFieldKey,
@@ -30,6 +32,7 @@ const TAPE_KEYS: readonly BodyFieldKey[] = [
   "hipCm",
 ];
 
+/** Weight has its own trend card, but `?measure=` accepts it too. */
 const CHART_COLORS: Record<BodyFieldKey, string> = {
   weightKg: "#4f46e5",
   bodyFatPct: "#7c3aed",
@@ -64,6 +67,7 @@ export default async function BodyPage({
   const range = readBodyRange(params.range);
   const metrics = await getBodyMetrics(me.id);
   const progress = buildBodyProgress(metrics, range);
+  const weightTrend = buildWeightTrend(metrics, range);
 
   const field = (key: BodyFieldKey) =>
     progress.fields.find((entry) => entry.key === key);
@@ -125,15 +129,7 @@ export default async function BodyPage({
             <StatCard
               label="Peso"
               value={weight ? fmtKg(weight.latest) : "—"}
-              sub={
-                weight && (
-                  <DeltaBadge
-                    delta={weight.delta}
-                    goal={weight.goal}
-                    unit="kg"
-                  />
-                )
-              }
+              sub={weight && weeklyWeightText(weightTrend.weekly)}
             />
             <StatCard
               label="Gordura corporal"
@@ -188,22 +184,7 @@ export default async function BodyPage({
             </div>
           )}
 
-          {weight && weight.points.length >= 2 && (
-            <div className="card">
-              <div className="stat-label mb-1">Evolução do peso</div>
-              <ProgressChart
-                data={weight.points}
-                lines={[
-                  {
-                    key: "value",
-                    name: "Peso",
-                    color: CHART_COLORS.weightKg,
-                  },
-                ]}
-                unit="kg"
-              />
-            </div>
-          )}
+          <WeightTrendCard trend={weightTrend} />
 
           {tapeFields.length > 0 && (
             <section>
@@ -238,6 +219,7 @@ export default async function BodyPage({
               {selected.points.length >= 2 ? (
                 <ProgressChart
                   data={selected.points}
+                  timeScale
                   lines={[
                     {
                       key: "value",

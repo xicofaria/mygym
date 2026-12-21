@@ -81,6 +81,15 @@ carries a `goal`** (`down` for waist and body fat, `up` for chest/arm/thigh,
 `deltaTone()` maps a change plus its goal to good/bad/neutral colouring, so
 green never means "the number went down" by itself.
 
+**Weight trend.** The same module never presents the difference between two
+weigh-ins as weight change. `buildWeightTrend` feeds Corpo (selected range) and
+the dashboard (default range, three months): 7-day average as the line, one faded
+dot per weighed day. `weeklyWeightChange(weighIns, fromKey)` compares the seven
+days from `fromKey` with the seven before; pages pass "today minus six", a weekly
+report passes its Monday. Texts and card live in `weight-trend.tsx`; the counting
+rules are in [DOMAIN_RULES](DOMAIN_RULES.md#body-metric-input). In `ProgressChart`,
+`timeScale` spaces points by date and is opt-in: exercise charts stay per session.
+
 **Workout templates.** `workoutTemplates` + `workoutTemplateExercises` (schema)
 are per-user, ordered lists of exercises with no reps/weight (e.g. "Treino de
 Pernas" → Agachamento com barra, Prensa de pernas). `getWorkoutTemplates`/`getWorkoutTemplate` in
@@ -146,7 +155,7 @@ meta nem aceita um dono fornecido no URL. A verificação de email continua inta
 para separar a última sessão do máximo histórico. Os nomes em `WorkoutCard`
 ligam aos gráficos existentes: a linha do nome é tocável (mínimo 44 px), sem
 sublinhado, com chevron decorativo e foco visível por teclado. As séries ficam
-fora da ligação; o cartão inteiro não é clicável. Peso corporal no dashboard tem variação neutra.
+fora da ligação; o cartão inteiro não é clicável. Peso corporal no dashboard mostra a variação da média semanal, em tom neutro.
 `WorkoutForm` mantém o rascunho durante a submissão e bloqueia os controlos com
 um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
 como exercício persistido. Campos, séries e estado do rascunho vivem num único

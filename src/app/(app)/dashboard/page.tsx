@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { fmtKg, fmtKgChange, fmtVolume } from "@/lib/format";
+import { fmtKg, fmtVolume } from "@/lib/format";
 import { getDashboard } from "@/lib/dashboard-queries";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { WorkoutCard } from "@/components/workout-card";
-import { ProgressChart } from "@/components/progress-chart";
+import { WeightTrendCard, weeklyWeightText } from "@/components/weight-trend";
 import { WorkoutCalendar } from "@/components/workout-calendar";
 import { GettingStarted } from "@/components/getting-started";
 import { ResumeWorkout } from "@/components/resume-workout";
@@ -14,14 +14,10 @@ export default async function DashboardPage() {
   const data = await getDashboard(me.id);
 
   const weightSub =
-    data.weightChange == null ? (
-      data.latestWeight == null ? <Link href="/body" className="underline">Registar peso inicial</Link> : "ainda sem alterações"
+    data.latestWeight == null ? (
+      <Link href="/body" className="underline">Registar peso inicial</Link>
     ) : (
-      <span
-        className="text-zinc-700 dark:text-zinc-300"
-      >
-        {fmtKgChange(data.weightChange)} desde a última
-      </span>
+      weeklyWeightText(data.weightTrend.weekly)
     );
 
   return (
@@ -56,17 +52,7 @@ export default async function DashboardPage() {
 
       <WorkoutCalendar calendar={data.calendar} />
 
-      {data.weightSeries.length >= 2 && (
-        <div className="card">
-          <div className="stat-label mb-1">Evolução do peso</div>
-          <ProgressChart
-            data={data.weightSeries}
-            lines={[{ key: "weightKg", name: "Peso" }]}
-            unit="kg"
-            height={200}
-          />
-        </div>
-      )}
+      <WeightTrendCard trend={data.weightTrend} height={200} />
 
       <section>
         <div className="mb-2 flex items-center justify-between">
