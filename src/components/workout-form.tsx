@@ -26,7 +26,7 @@ import {
 import type { LastPerformance } from "@/lib/last-performance";
 import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
-import { RestTimer } from "@/components/rest-timer";
+import { RestTimer, type RestTimerHandle } from "@/components/rest-timer";
 import type { SearchableExercise } from "@/lib/exercise-catalog";
 import {
   isWorkoutDraft,
@@ -127,6 +127,7 @@ export function WorkoutForm({
   const [pending, start] = useTransition();
   const submittingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const restRef = useRef<RestTimerHandle>(null);
   const draftKey = workoutDraftKey(userId, workoutId, draftScope);
   const setDraftSaved = (saved: boolean) =>
     dispatch({ type: "draftSaved", saved });
@@ -276,6 +277,18 @@ export function WorkoutForm({
       }
     }
     dispatch({ type: "confirm", indices });
+    startRest();
+  }
+
+  // Typing up a session from another day is not training: nobody is resting.
+  function startRest() {
+    if (date === toDateInputValue()) restRef.current?.setDone();
+  }
+
+  function addSet(after: number) {
+    const { done, weight, reps } = rows[after];
+    if (!done && weight.trim() && reps.trim()) startRest();
+    dispatch({ type: "addSet", after });
   }
 
   return (
@@ -370,7 +383,7 @@ export function WorkoutForm({
             recentIds={recentIds}
             lastPerformance={lastPerformance}
             onConfirm={confirmSets}
-            onAddSet={(after) => dispatch({ type: "addSet", after })}
+            onAddSet={addSet}
             dispatch={dispatch}
           />
         ))}
@@ -383,8 +396,6 @@ export function WorkoutForm({
       >
         + Exercício
       </button>
-
-      <RestTimer userId={userId} />
 
       {restoredDraft && !error && (
         <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
@@ -414,9 +425,11 @@ export function WorkoutForm({
             {plural(pendingSets, "série por fazer não fica guardada", "séries por fazer não ficam guardadas")}
           </p>
         )}
+        <div className="flex gap-2">
+        <RestTimer ref={restRef} userId={userId} />
         <button
           type="button"
-          className="btn-primary min-h-12 w-full"
+          className="btn-primary min-h-12 flex-1 px-2"
           disabled={pending}
           onClick={save}
         >
@@ -426,6 +439,7 @@ export function WorkoutForm({
               ? "Guardar treino"
               : "Guardar alterações"}
         </button>
+        </div>
       </div>
       <button type="button" className="btn-ghost" onClick={() => {
         if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, rows })) {
