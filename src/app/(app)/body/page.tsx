@@ -6,14 +6,13 @@ import { ProgressChart } from "@/components/progress-chart";
 import { BodyMetricForm } from "@/components/body-metric-form";
 import { BodyHistoryTable } from "@/components/body-history-table";
 import { DeltaBadge } from "@/components/body-delta";
-import { Sparkline } from "@/components/sparkline";
+import { MeasureCard } from "@/components/body-measure-card";
 import { deleteBodyMetric } from "./actions";
 import {
   BODY_RANGES,
   BODY_RANGE_LABELS,
   DEFAULT_BODY_RANGE,
   buildBodyProgress,
-  deltaTone,
   readBodyFieldKey,
   readBodyRange,
   type BodyFieldKey,
@@ -40,62 +39,15 @@ const CHART_COLORS: Record<BodyFieldKey, string> = {
   hipCm: "#0891b2",
 };
 
-const SPARKLINE_TONES = {
-  good: "text-emerald-500",
-  bad: "text-amber-500",
-  neutral: "text-indigo-400 dark:text-indigo-500",
-} as const;
-
 function bodyHref(params: {
-  user?: number;
   range: BodyRange;
   measure?: BodyFieldKey | null;
 }): string {
   const search = new URLSearchParams();
-  if (params.user != null) search.set("user", String(params.user));
   if (params.range !== DEFAULT_BODY_RANGE) search.set("range", params.range);
   if (params.measure) search.set("measure", params.measure);
   const query = search.toString();
   return query ? `/body?${query}` : "/body";
-}
-
-function MeasureCard({
-  field,
-  href,
-  isSelected,
-}: {
-  field: BodyFieldProgress;
-  href: string;
-  isSelected: boolean;
-}) {
-  const tone = deltaTone(field.delta, field.goal);
-  return (
-    <Link
-      href={href}
-      aria-current={isSelected ? "true" : undefined}
-      className={`card flex flex-col gap-1 transition-colors hover:border-indigo-400 dark:hover:border-indigo-500 ${
-        isSelected ? "ring-2 ring-indigo-500 dark:ring-indigo-400" : ""
-      }`}
-    >
-      <span className="stat-label">{field.label}</span>
-      <span className="text-lg font-bold tracking-tight tabular-nums">
-        {field.latest}
-        <span className="ml-1 text-xs font-medium text-zinc-400">
-          {field.unit}
-        </span>
-      </span>
-      <DeltaBadge
-        delta={field.delta}
-        goal={field.goal}
-        unit={field.unit}
-        className="text-xs"
-      />
-      <Sparkline
-        values={field.points.map((point) => point.value)}
-        className={`mt-1 ${SPARKLINE_TONES[tone]}`}
-      />
-    </Link>
-  );
 }
 
 export default async function BodyPage({
