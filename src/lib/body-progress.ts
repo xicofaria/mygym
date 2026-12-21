@@ -1,6 +1,6 @@
 import { normalizeHeightCm } from "./body-height";
 import { lisbonDateKey, round } from "./format";
-import { addUtcDays, dateFromKey } from "./workout-calendar";
+import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
 
 /**
  * Pure progress math for the body page: how each measurement changed over a
@@ -232,5 +232,157 @@ export function buildBodyProgress(
     measurementCount: ascending.filter((metric) => inRange(metric.date)).length,
     totalCount: ascending.length,
     history: rows.filter((row) => inRange(row.date)).reverse(),
+  };
+}
+
+/** One weigh-in on a civil day (`YYYY-MM-DD`). */
+export type WeighIn = { dateKey: string; kg: number };
+
+const TREND_WINDOW_DAYS = 7;
+/** One weigh-in can be off by 2 kg of water and salt; an average needs more. */
+export const MIN_WEIGH_IN_DAYS = 2;
+
+const average = (values: readonly number[]) =>
+  values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/** One value per day, ascending: a second weigh-in must not count as a second day. */
+function dailyWeights(weighIns: readonly WeighIn[]): WeighIn[] {
+  const byDay = new Map<string, number[]>();
+  for (const { dateKey: day, kg } of weighIns) {
+    if (!Number.isFinite(kg) || kg <= 0) continue;
+    byDay.set(day, [...(byDay.get(day) ?? []), kg]);
+  }
+  return [...byDay]
+    .map(([day, values]) => ({ dateKey: day, kg: average(values) }))
+    .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+}
+
+const shiftKey = (key: string, days: number) =>
+  dateKey(addUtcDays(dateFromKey(key), days));
+
+export type WeeklyWeightChange =
+  | {
+      status: "ok";
+      averageKg: number;
+      previousAverageKg: number;
+      changeKg: number;
+      /** Relative to the previous week's average. */
+      changePct: number;
+    }
+  | {
+      status: "insufficient";
+      /** Days with a weigh-in in each week; `MIN_WEIGH_IN_DAYS` are needed in both. */
+      days: number;
+      previousDays: number;
+    };
+
+/**
+ * Change between the average weight of the seven days starting at `fromKey`
+ * and that of the seven days before. Weigh-ins outside both weeks are ignored.
+ */
+export function weeklyWeightChange(
+  weighIns: readonly WeighIn[],
+  fromKey: string,
+): WeeklyWeightChange {
+  const daily = dailyWeights(weighIns);
+  const between = (start: string, end: string) =>
+    daily
+      .filter((day) => day.dateKey >= start && day.dateKey < end)
+      .map((day) => day.kg);
+  const current = between(fromKey, shiftKey(fromKey, TREND_WINDOW_DAYS));
+  const previous = between(shiftKey(fromKey, -TREND_WINDOW_DAYS), fromKey);
+
+  if (
+    current.length < MIN_WEIGH_IN_DAYS ||
+    previous.length < MIN_WEIGH_IN_DAYS
+  ) {
+    return {
+      status: "insufficient",
+      days: current.length,
+      previousDays: previous.length,
+    };
+  }
+  const averageKg = average(current);
+  const previousAverageKg = average(previous);
+  const change = averageKg - previousAverageKg;
+  return {
+    status: "ok",
+    averageKg: round(averageKg),
+    previousAverageKg: round(previousAverageKg),
+    changeKg: round(change),
+    changePct: round((change / previousAverageKg) * 100),
+  };
+}
+
+export type WeightTrendPoint = {
+  date: string;
+  weightKg: number;
+  /** 7-day average up to this day; null while it would rest on a single day. */
+  trendKg: number | null;
+};
+
+/** The average covers calendar days, so a gap shortens it instead of reaching further back. */
+export function weightTrendPoints(
+  weighIns: readonly WeighIn[],
+): WeightTrendPoint[] {
+  const daily = dailyWeights(weighIns);
+  return daily.map(({ dateKey: day, kg }, index) => {
+    const start = shiftKey(day, 1 - TREND_WINDOW_DAYS);
+    const window = daily
+      .slice(0, index + 1)
+      .slice(-TREND_WINDOW_DAYS)
+      .filter((other) => other.dateKey >= start)
+      .map((other) => other.kg);
+    return {
+      date: day,
+      weightKg: round(kg, 2),
+      trendKg:
+        window.length < MIN_WEIGH_IN_DAYS ? null : round(average(window), 2),
+    };
+  });
+}
+
+export type WeightTrend = {
+  points: WeightTrendPoint[];
+  /** Change of the trend line across `points`; null when there is no line to read. */
+  span: { fromDate: string; changeKg: number } | null;
+  /** The last seven days, today included, against the seven before. */
+  weekly: WeeklyWeightChange;
+};
+
+export function buildWeightTrend(
+  metrics: readonly { date: Date; weightKg: number | null }[],
+  range: BodyRange = DEFAULT_BODY_RANGE,
+  today: Date = new Date(),
+): WeightTrend {
+  const todayKey = lisbonDateKey(today);
+  const weighIns = metrics.flatMap(({ date, weightKg }) =>
+    weightKg == null || Number.isNaN(date.getTime()) || dateKey(date) > todayKey
+      ? []
+      : [{ dateKey: dateKey(date), kg: weightKg }],
+  );
+  const all = weightTrendPoints(weighIns);
+  const start = rangeStart(range, today);
+  const firstIndex = start
+    ? all.findIndex((point) => point.date >= dateKey(start))
+    : 0;
+  const points = firstIndex < 0 ? [] : all.slice(firstIndex);
+
+  const line = points.filter((point) => point.trendKg != null);
+  const first = line[0];
+  const last = line.at(-1);
+  return {
+    points,
+    span:
+      first && last && first !== last
+        ? {
+            fromDate: first.date,
+            changeKg: round(last.trendKg! - first.trendKg!),
+          }
+        : null,
+    weekly: weeklyWeightChange(
+      weighIns,
+      shiftKey(todayKey, 1 - TREND_WINDOW_DAYS),
+    ),
   };
 }
