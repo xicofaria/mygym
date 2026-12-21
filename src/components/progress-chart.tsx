@@ -94,7 +94,7 @@ export function ProgressChart({
           />
           <YAxis
             hide={minimal}
-            width={44}
+            width={52}
             tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
             tickLine={false}
             axisLine={false}
@@ -102,7 +102,8 @@ export function ProgressChart({
             domain={
               yTicks
                 ? [yTicks[0], yTicks[yTicks.length - 1]]
-                : ["dataMin - 2", "dataMax + 2"]
+                : // Nothing charted here can be negative.
+                  [(min: number) => Math.max(0, min - 2), "dataMax + 2"]
             }
             ticks={yTicks}
           />

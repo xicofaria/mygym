@@ -1,4 +1,4 @@
-/** Shared formatting + small fitness math helpers (safe to import anywhere). */
+/** Shared formatting helpers (safe to import anywhere). */
 
 /** The civil time zone used by the app for user-facing dates. */
 const APP_TIME_ZONE = "Europe/Lisbon";
@@ -32,12 +32,6 @@ export function lisbonDateKey(instant: Date = new Date()): string {
 /** Calendar month in Lisbon for a real instant. */
 export function lisbonMonthKey(instant: Date = new Date()): string {
   return lisbonDateKey(instant).slice(0, 7);
-}
-
-/** Estimated 1-rep max via the Epley formula. */
-export function epley1RM(weight: number, reps: number): number {
-  if (reps <= 1) return weight;
-  return weight * (1 + reps / 30);
 }
 
 export function round(n: number, digits = 1): number {
@@ -164,6 +158,17 @@ export function fmtMonth(d: CalendarDate): string {
 /** "dez" */
 export function fmtShortMonth(d: CalendarDate): string {
   return MONTHS[new Date(d).getUTCMonth()].slice(0, 3);
+}
+
+/** "14–20 dez." or "28 set. – 4 out.", both days included. */
+export function fmtDayRange(from: CalendarDate, to: CalendarDate): string {
+  const start = new Date(from);
+  const end = new Date(to);
+  const dayMonth = (date: Date) =>
+    `${date.getUTCDate()}${NBSP}${fmtShortMonth(date)}.`;
+  return start.getUTCMonth() === end.getUTCMonth()
+    ? `${start.getUTCDate()}–${dayMonth(end)}`
+    : `${dayMonth(start)} – ${dayMonth(end)}`;
 }
 
 const lisbonTime = new Intl.DateTimeFormat("en-GB", {

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { hasCalorieGoal } from "@/lib/calorie-queries";
-import { fmtKg, fmtVolume } from "@/lib/format";
+import { fmtKg } from "@/lib/format";
 import { getDashboard } from "@/lib/dashboard-queries";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { WorkoutCard } from "@/components/workout-card";
 import { WeightTrendCard, weeklyWeightText } from "@/components/weight-trend";
+import { WeekCard } from "@/components/week-card";
 import { WorkoutCalendar } from "@/components/workout-calendar";
 import { GettingStarted } from "@/components/getting-started";
 import { ResumeWorkout } from "@/components/resume-workout";
@@ -32,7 +33,7 @@ export default async function DashboardPage() {
         title="O teu progresso"
         subtitle="Um resumo rápido de como estás a evoluir."
         action={
-          <Link href="/workouts/new" className="btn-primary">
+          <Link href="/workouts/new" className="btn-primary shrink-0">
             + Registar
           </Link>
         }
@@ -41,13 +42,9 @@ export default async function DashboardPage() {
       <ResumeWorkout userId={me.id} />
       {showSetup && <GettingStarted hasWeight={hasWeight} />}
 
+      <WeekCard week={data.week} />
+
       <div className="grid grid-cols-2 gap-3">
-        <StatCard label="Treinos esta semana" value={data.workoutsThisWeek} />
-        <StatCard
-          label="Volume esta semana"
-          value={fmtVolume(data.volumeThisWeek)}
-          sub="peso × repetições"
-        />
         <StatCard
           label="Peso corporal"
           value={data.latestWeight != null ? fmtKg(data.latestWeight) : "—"}

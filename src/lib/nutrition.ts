@@ -260,7 +260,10 @@ export function nutritionTotal(entries: FoodEntry[]) {
   }
   return { totals, incomplete: [...incomplete] };
 }
-export function goalForDate(goals: CalorieGoal[], date: string) {
+export function goalForDate<T extends { effectiveFrom: string }>(
+  goals: T[],
+  date: string,
+): T | null {
   return (
     goals
       .filter((goal) => goal.effectiveFrom <= date)

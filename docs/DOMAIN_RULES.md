@@ -67,6 +67,28 @@ estão em [AGENTS.md](../AGENTS.md).
 - Catalogue search includes aliases, equipment and translated muscle groups.
   It ignores accents and hyphens.
 
+## Training metrics and weekly report
+
+- `src/lib/set-metrics.ts` is the only definition of what a set is worth.
+  `countsForProgress` excludes warm-ups from volume, records, 1RM, exercise charts,
+  the dashboard and the report; they stay visible, marked, in the history. A session
+  with only warm-ups still counts as a workout.
+- 1RM (Epley) exists only for 1–12 repetitions with load > 0; otherwise it is null,
+  never zero. An exercise whose every working set has 0 kg shows repetitions instead of kg.
+- `findRecord` returns at most one record per exercise, the most concrete one: heavier
+  load, then more repetitions at a load already used (and not already done heavier),
+  then a better 1RM estimate. Compare by exercise ID, never by name. Without earlier
+  history the first session is the mark to beat and announces nothing.
+  Records are ranked by relative gain (a repetition counts what Epley gives it); page
+  and email lead with `TOP_RECORDS` and always state the full count.
+  Cardio is left out: its minutes are typed as repetitions.
+- Calorie and protein averages use only completed days with intake and always state how
+  many. A day with any food of unknown protein leaves the protein average. The goal shown
+  is the one in force on the last day of the week, even with no completed day; each
+  day is judged against the goal of that day.
+- Logged days are shown as "n de 7", without judging. Weight compares weekly averages
+  through `weeklyWeightChange`, never two isolated weigh-ins, and has no good/bad colour.
+
 ## Machine photo recognition
 
 - Entry UI: `src/components/machine-photo-picker.tsx`, used by `WorkoutForm`.
