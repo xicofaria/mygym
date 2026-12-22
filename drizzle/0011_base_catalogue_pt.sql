@@ -31,7 +31,6 @@ INSERT INTO `__base_catalogue` VALUES
 ('Remada na máquina', NULL, NULL, 'Dorsal', 'Bíceps', 'Remada sentada na máquina, Machine row, Seated row machine, Chest-supported row', 'Máquina'),
 ('Remada unilateral com halter', NULL, NULL, 'Dorsal', 'Bíceps', 'Remada com halter, Remada com halteres, Serrote, One-arm dumbbell row, Dumbbell row', 'Halteres'),
 ('Remada em T', NULL, NULL, 'Dorsal', 'Bíceps', 'Remada na barra T, Remada cavalinho, T-bar row', 'Barra'),
-('Elevações assistidas', NULL, NULL, 'Dorsal', 'Bíceps', 'Elevações na máquina, Elevações assistidas na máquina, Dominadas assistidas, Assisted pull up', 'Máquina'),
 ('Pullover na polia', NULL, NULL, 'Dorsal', NULL, 'Puxada com braços esticados, Straight-arm pulldown, Cable pullover', 'Polia / cabo'),
 ('Extensão lombar', NULL, NULL, 'Lombar', 'Glúteos', 'Hiperextensões, Hiperextensão lombar, Banco de lombares, Back extension, Hyperextension', 'Peso corporal'),
 ('Press de ombros com halteres', NULL, NULL, 'Ombros', 'Tríceps', 'Desenvolvimento com halteres, Dumbbell shoulder press, Seated dumbbell press', 'Halteres'),

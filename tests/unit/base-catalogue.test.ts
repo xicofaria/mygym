@@ -109,6 +109,18 @@ test("an AI proposal for a catalogued machine maps to it, in either language", a
       catalogue,
     );
     assert.ok(unknown && unknown.score < SUGGESTION_DUPLICATE_SCORE);
+    // Kilos of help are not load: an assisted machine must never be taken for
+    // the unassisted movement.
+    for (const name of [
+      "Elevações assistidas",
+      "Elevações assistidas na máquina",
+      "Dominadas assistidas",
+      "Assisted pull up",
+      "Fundos assistidos",
+    ]) {
+      const match = bestCatalogMatch({ name, muscleGroup: "Dorsal" }, catalogue);
+      assert.ok(match && match.score < SUGGESTION_DUPLICATE_SCORE, name);
+    }
   });
 });
 
