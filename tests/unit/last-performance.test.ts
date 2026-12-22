@@ -8,7 +8,7 @@ const row = (
   exerciseId: number,
   weight: number,
   kind: "working" | "warmup" = "working",
-) => ({ workoutId, exerciseId, date: new Date(day), reps: 8, weight, kind });
+) => ({ workoutId, exerciseId, measure: "load" as const, date: new Date(day), reps: 8, weight, durationS: null, distanceM: null, kind });
 
 test("each exercise keeps its own latest session, in set order", () => {
   const latest = latestPerformance([

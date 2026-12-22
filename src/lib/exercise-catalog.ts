@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEASURES, type Measure } from "./exercise-measure";
 import { formatMuscleGroup } from "./muscle-groups";
 
 export const EQUIPMENT = [
@@ -14,8 +15,9 @@ export const exerciseInputSchema = z.object({
   muscleGroup: z.string().trim().max(40).optional(),
   aliases: z.string().trim().max(300).optional(),
   equipment: z.enum(["", ...EQUIPMENT]).optional(),
+  measure: z.enum(MEASURES).optional(),
 });
-export type SearchableExercise = {
+type Searchable = {
   id: number;
   /** Null in the common catalogue. */
   userId?: number | null;
@@ -24,6 +26,7 @@ export type SearchableExercise = {
   aliases?: string;
   equipment?: string;
 };
+export type SearchableExercise = Searchable & { measure: Measure };
 function normalizeSearch(value: string) {
   return value
     .normalize("NFD")
@@ -37,7 +40,7 @@ function normalizeSearch(value: string) {
  * A private exercise may share its name with a common one, and a list of plain
  * names cannot tell them apart. Display only: stored names never change.
  */
-export function labelOwnDuplicates<T extends SearchableExercise>(
+export function labelOwnDuplicates<T extends Searchable>(
   exercises: readonly T[],
 ): T[] {
   const counts = new Map<string, number>();
@@ -105,7 +108,7 @@ function singular(word: string) {
     .replace(/s$/, "");
 }
 
-export function matchesExercise(exercise: SearchableExercise, search: string) {
+export function matchesExercise(exercise: Searchable, search: string) {
   // Every picker of a workout filters on each render, mostly without a search.
   if (!search.trim()) return true;
   const group = normalizeSearch(formatMuscleGroup(exercise.muscleGroup ?? ""));

@@ -13,7 +13,14 @@ function today() {
 const isoDay = (seconds: number) =>
   new Date(seconds * 1000).toISOString().slice(0, 10);
 
-type SetFixture = { reps: number; weight: number; kind?: string; rir?: number };
+type SetFixture = {
+  reps?: number;
+  weight?: number;
+  kind?: string;
+  rir?: number;
+  durationS?: number;
+  distanceM?: number;
+};
 
 async function insertWorkout(
   email: string,
@@ -27,8 +34,8 @@ async function insertWorkout(
   );
   for (const [index, set] of sets.entries()) {
     await queryE2e(
-      "INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight, kind, rir) SELECT ?, id, ?, ?, ?, ?, ? FROM exercises WHERE name = ? AND user_id IS NULL",
-      [Number(workout.id), index + 1, set.reps, set.weight, set.kind ?? "working", set.rir ?? null, exercise],
+      "INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight, kind, rir, duration_s, distance_m) SELECT ?, id, ?, ?, ?, ?, ?, ?, ? FROM exercises WHERE name = ? AND user_id IS NULL",
+      [Number(workout.id), index + 1, set.reps ?? 0, set.weight ?? 0, set.kind ?? "working", set.rir ?? null, set.durationS ?? null, set.distanceM ?? null, exercise],
     );
   }
   return Number(workout.id);
@@ -129,20 +136,47 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
 
 test("um exercício sem carga mostra repetições em vez de 1RM e quilos", async ({ page }) => {
   const email = await registerFreshAccount(page);
-  await insertWorkout(email, today() - 2 * DAY, "Prancha", [{ reps: 45, weight: 0 }]);
-  await insertWorkout(email, today(), "Prancha", [{ reps: 60, weight: 0 }]);
+  await insertWorkout(email, today() - 2 * DAY, "Elevações na barra", [{ reps: 8, weight: 0 }]);
+  await insertWorkout(email, today(), "Elevações na barra", [{ reps: 11, weight: 0 }]);
   await page.goto("/exercises");
-  await page.getByRole("article", { name: "Prancha", exact: true }).getByRole("link").click();
-  await expect(card(page, "Mais repetições")).toContainText("60");
+  await page.getByRole("article", { name: "Elevações na barra", exact: true }).getByRole("link").click();
+  await expect(card(page, "Mais repetições")).toContainText("11");
   await expect(page.getByText("1RM estimado")).toHaveCount(0);
   await expect(page.getByText("Volume por sessão")).toHaveCount(0);
+});
+
+test("prancha em tempo e passadeira em duração, com o registo antigo por converter", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await insertWorkout(email, today() - 14 * DAY, "Passadeira", [{ reps: 35 }]);
+  await insertWorkout(email, today() - 8 * DAY, "Prancha", [{ durationS: 45 }]);
+  await insertWorkout(email, today(), "Passadeira", [{ durationS: 1200, distanceM: 3200 }]);
+  await insertWorkout(email, today(), "Prancha", [{ durationS: 75 }]);
+
+  await page.goto("/relatorios?semana=atual");
+  await expect(page.getByText(/^Cardio: 1 sessão · 20\smin · 3,2\skm$/)).toBeVisible();
+  await expect(card(page, "Séries efetivas")).toContainText("1");
+  await expect(page.getByText(/0\skg/)).toHaveCount(0);
+  await expect(page.getByText(/^\+30\ss, a série mais longa até agora$/)).toBeVisible();
+
+  await page.goto("/exercises");
+  await page.getByRole("article", { name: "Passadeira", exact: true }).getByRole("link").click();
+  await expect(card(page, "Total")).toContainText(/20\smin.*1 sessão/);
+  await expect(page.getByText("35 (registo antigo)")).toBeVisible();
+  await expect(page.getByText(/repetiç/i)).toHaveCount(0);
+
+  await page.goto("/exercises");
+  await page.getByRole("article", { name: "Prancha", exact: true }).getByRole("link").click();
+  await expect(card(page, "Mais tempo")).toContainText(/1\smin\s15\ss/);
+
+  await page.goto("/workouts");
+  await expect(page.getByText(/^20\smin · 3,2\skm$/)).toBeVisible();
 });
 
 test("a ligação do email abre a semana de que fala, com todos os recordes", async ({ page }) => {
   const email = await registerFreshAccount(page);
   const monday = today() - ((new Date(today() * 1000).getUTCDay() + 6) % 7) * DAY;
   const week = monday - 21 * DAY;
-  const names = ["Prancha", "Prensa de pernas", "Remada com barra", "Supino com barra"];
+  const names = ["Crunch", "Prensa de pernas", "Remada com barra", "Supino com barra"];
   for (const [index, name] of names.entries()) {
     const weight = index === 0 ? 0 : 40;
     await insertWorkout(email, week - 7 * DAY, name, [{ reps: 8, weight }]);
@@ -154,13 +188,13 @@ test("a ligação do email abre a semana de que fala, com todos os recordes", as
   await expect(card(page, "Treinos")).toContainText("4");
   const summary = page.locator("summary");
   await expect(summary).toHaveText(/Ver mais 1 recorde/);
-  await expect(page.getByText("Prancha", { exact: true })).toBeHidden();
+  await expect(page.getByText("Crunch", { exact: true })).toBeHidden();
   await summary.click();
   await expect(summary.getByText("Ver menos")).toBeVisible();
   await expect(summary.getByText("Ver mais")).toBeHidden();
-  await expect(page.getByText("Prancha", { exact: true })).toBeVisible();
+  await expect(page.getByText("Crunch", { exact: true })).toBeVisible();
   await summary.click();
-  await expect(page.getByText("Prancha", { exact: true })).toBeHidden();
+  await expect(page.getByText("Crunch", { exact: true })).toBeHidden();
 
   await page.goto(`/relatorios?semana=${isoDay(monday - 7 * DAY)}`);
   await expect(page.getByText(/^Semana passada \(/)).toBeVisible();

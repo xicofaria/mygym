@@ -136,7 +136,12 @@ export function ExerciseCatalog({
                     : "Ainda não treinado"}
                 </p>
                 {ex.bestWeight != null && (
-                  <p className="text-xs text-zinc-500">Carga máxima registada: {fmtKg(ex.bestWeight)}</p>
+                  <p className="text-xs text-zinc-500">
+                    {ex.measure === "reps"
+                      ? "Peso extra máximo registado"
+                      : "Carga máxima registada"}
+                    : {fmtKg(ex.bestWeight)}
+                  </p>
                 )}
               </Link>
               {isSelf && (

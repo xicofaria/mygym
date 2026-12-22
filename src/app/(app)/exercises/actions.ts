@@ -8,6 +8,7 @@ import { exercises, exerciseFavorites } from "@/db/schema";
 import { visibleExercises } from "@/lib/exercise-access";
 import { requireUser } from "@/lib/auth";
 import { exerciseInputSchema } from "@/lib/exercise-catalog";
+import { suggestMeasure } from "@/lib/exercise-measure";
 
 export async function createExercise(input: unknown) {
   const user = await requireUser();
@@ -15,6 +16,7 @@ export async function createExercise(input: unknown) {
   if (!parsed.success)
     return { error: "Introduz um nome de exercício válido." };
   const { name, muscleGroup, aliases, equipment } = parsed.data;
+  const measure = parsed.data.measure ?? suggestMeasure({ name, muscleGroup, equipment });
 
   const inserted = await db.transaction(async (tx) => {
     const duplicate = await tx
@@ -31,6 +33,7 @@ export async function createExercise(input: unknown) {
         muscleGroup: muscleGroup || null,
         aliases: aliases ?? "",
         equipment: equipment ?? "",
+        measure,
       })
       .onConflictDoNothing()
       .returning({ id: exercises.id });
@@ -41,7 +44,7 @@ export async function createExercise(input: unknown) {
 
   revalidatePath("/exercises");
   revalidatePath("/workouts/new");
-  return { error: null as string | null, id: inserted.id };
+  return { error: null as string | null, id: inserted.id, measure };
 }
 
 /** Only the owner may edit a private exercise; common exercises are read-only. */
@@ -51,7 +54,7 @@ export async function updateExercise(id: unknown, input: unknown) {
   const parsed = exerciseInputSchema.safeParse(input);
   if (!parsedId.success || !parsed.success)
     return { error: "Verifica os dados do exercício." };
-  const { name, muscleGroup, aliases, equipment } = parsed.data;
+  const { name, muscleGroup, aliases, equipment, measure } = parsed.data;
   // A transaction makes the duplicate check and update one write unit.
   const result = await db.transaction(async (tx) => {
     const owned = await tx
@@ -84,6 +87,8 @@ export async function updateExercise(id: unknown, input: unknown) {
         muscleGroup: muscleGroup || null,
         aliases: aliases ?? "",
         equipment: equipment ?? "",
+        // Sets already logged keep the form they were written in.
+        measure,
       })
       .where(
         and(eq(exercises.id, parsedId.data), eq(exercises.userId, user.id)),

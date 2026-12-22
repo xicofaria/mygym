@@ -6,7 +6,16 @@ import type { SetKind } from "@/lib/workout";
 /** Zero is a placeholder, never a catalogue choice or a valid persisted ID. */
 export const NO_EXERCISE = 0;
 
-type SetValues = { weight: string; reps: string };
+/**
+ * As typed. A set of a timed exercise fills `duration`, and `distance` if it is
+ * cardio, instead of `reps`.
+ */
+type SetValues = {
+  weight: string;
+  reps: string;
+  duration?: string;
+  distance?: string;
+};
 
 /**
  * Where a suggestion came from decides what may replace it:
@@ -251,7 +260,7 @@ export function changeExercise(
 /** The field to correct, so the form can take the person there. */
 export type RowError = {
   index: number;
-  field: "exercise" | "weight" | "reps";
+  field: "exercise" | "weight" | "reps" | "duration" | "distance";
   message: string;
 };
 
@@ -306,8 +315,10 @@ export function labelRows(
 
 type WorkoutEntry = {
   exerciseId: number;
-  reps: number;
-  weight: number;
+  reps?: number;
+  weight?: number;
+  durationS?: number | null;
+  distanceM?: number | null;
   kind?: SetKind;
   rir?: number | null;
 };

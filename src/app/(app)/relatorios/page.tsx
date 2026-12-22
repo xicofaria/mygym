@@ -5,13 +5,15 @@ import { currentLisbonWeekRange } from "@/lib/dashboard-metrics";
 import { isEmptyWeek, type WeeklyReport } from "@/lib/weekly-report";
 import {
   averageBasis,
-  effortText,
+  cardioWeekText,
+  effectiveSets,
   fmtProtein,
   recordGainText,
   TOP_RECORDS,
   weekLabel,
   weightChangeText,
 } from "@/lib/weekly-report-text";
+import { setText } from "@/lib/set-text";
 import { fmtKcal, fmtVolume, plural } from "@/lib/format";
 import {
   dateFromKey,
@@ -126,12 +128,24 @@ function TrainingSection({ training }: { training: WeeklyReport["training"] }) {
         <>
           <div className="grid grid-cols-2 gap-3">
             <StatCard label="Treinos" value={training.workouts} />
-            <StatCard
-              label="Volume"
-              value={fmtVolume(training.volume)}
-              sub={plural(training.sets, "série efetiva", "séries efetivas")}
-            />
+            {training.volume > 0 ? (
+              <StatCard
+                label="Volume"
+                value={fmtVolume(training.volume)}
+                sub={effectiveSets(training.sets)}
+              />
+            ) : (
+              training.sets > 0 && (
+                <StatCard label="Séries efetivas" value={training.sets} />
+              )
+            )}
           </div>
+          {training.cardio && (
+            <p className="card mt-3 text-sm">
+              <span className="font-medium">Cardio:</span>{" "}
+              {cardioWeekText(training.cardio)}
+            </p>
+          )}
           <h3 className={`${SECTION_TITLE} mt-4`}>Recordes</h3>
           {training.records.length === 0 ? (
             <p className={NOTE}>Sem recordes nesta semana.</p>
@@ -187,7 +201,7 @@ function RecordList({
         <li key={record.exerciseId} className="px-4 py-3 text-sm">
           <div className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 font-medium">{record.exercise}</span>
-            <span className="shrink-0 font-semibold">{effortText(record)}</span>
+            <span className="shrink-0 font-semibold">{setText(record, record.measure)}</span>
           </div>
           <p className="mt-0.5 text-emerald-700 dark:text-emerald-400">
             {recordGainText(record)}
