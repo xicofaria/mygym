@@ -174,7 +174,7 @@ Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-r
 `latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão; ao mudar
 a data, `useLastPerformance` volta a pedi-la. O temporizador (`rest-timer.tsx`, regras
 em `src/lib/rest-timer.ts`) vive na barra fixa e tem os seus próprios ticks. A chave do rascunho e a limpeza
-dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação e trata falhas locais.
+dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação, trata falhas locais e, com `doneText`, confirma num toast.
 
 **Folhas.** `BottomSheet` (`src/components/bottom-sheet.tsx`) é um `<dialog>` nativo:
 prende o foco, trata Escape e bloqueia o scroll do fundo. `useSheetHistory` dá-lhe uma
@@ -198,8 +198,10 @@ O contexto original mantém-se na retoma. «Começar um treino hoje» usa `?sess
 anterior. As autorizações de planos, exercícios e treinos continuam no servidor.
 Voltar e descartar têm ações distintas em treino e medidas.
 
-Os formulários públicos usam `components/auth-form.tsx`: validação por campo em
-pt-PT (`lib/auth-input.ts`) só para a mensagem; as actions continuam a validar tudo.
+Os formulários públicos, `/conta`, medidas e modelos usam `components/form-field.tsx`:
+`useFieldErrors` mostra a mensagem em pt-PT no campo, foca o primeiro inválido e abre o
+`<details>` onde ele esteja. As regras (`lib/field-rules.ts`, `bodyMetricRules`) servem só
+para a mensagem; as actions continuam a validar tudo.
 
 O registo público está em `/registo`; nome, email, palavra-passe, eliminação RGPD
 e preferência de relatório semanal estão em `/conta`. A verificação de email e

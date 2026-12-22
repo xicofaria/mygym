@@ -1,6 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { FormError, FormField, useFieldErrors } from "@/components/form-field";
+import {
+  currentPasswordRule,
+  deleteWordRule,
+  emailRule,
+  nameRule,
+  newPasswordRule,
+} from "@/lib/field-rules";
 import { useFormAction } from "@/lib/use-action";
 import {
   changeEmail,
@@ -12,15 +20,17 @@ import {
 } from "./actions";
 
 const initial: AccountState = { error: null };
+const nameRules = { name: nameRule };
+const passwordRules = {
+  currentPassword: currentPasswordRule,
+  newPassword: newPasswordRule,
+};
+const emailRules = { newEmail: emailRule, password: currentPasswordRule };
+const deleteRules = { confirm: deleteWordRule, password: currentPasswordRule };
 const onFailure = (error: string): AccountState => ({ error });
 
 function Feedback({ state }: { state: AccountState }) {
-  if (state.error)
-    return (
-      <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">
-        {state.error}
-      </p>
-    );
+  if (state.error) return <FormError message={state.error} />;
   if (state.ok)
     return (
       <p role="status" className="text-sm font-medium text-indigo-700 dark:text-indigo-300">
@@ -46,21 +56,22 @@ export function AccountForms({
   const emailForm = useFormAction(changeEmail, initial, onFailure);
   const reportForm = useFormAction(setWeeklyReport, initial, onFailure);
   const deleteForm = useFormAction(deleteAccount, initial, onFailure);
+  const nameFields = useFieldErrors(nameRules);
+  const pwFields = useFieldErrors(passwordRules);
+  const emailFields = useFieldErrors(emailRules);
+  const deleteFields = useFieldErrors(deleteRules);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   return (
     <div className="mt-4 flex flex-col gap-6">
-      <form onSubmit={nameForm.submit} className="card flex flex-col gap-3">
-        <label className="label" htmlFor="account-name">
-          Nome
-        </label>
-        <input
-          id="account-name"
+      <form {...nameFields.formProps(nameForm.submit)} className="card flex flex-col gap-3">
+        <FormField
           name="name"
+          id="account-name"
+          label="Nome"
           maxLength={80}
-          required
-          className="input"
           defaultValue={name}
+          error={nameFields.errors.name}
         />
         <Feedback state={nameForm.state} />
         <button type="submit" className="btn-primary" disabled={nameForm.pending}>
@@ -68,31 +79,25 @@ export function AccountForms({
         </button>
       </form>
 
-      <form onSubmit={pwForm.submit} className="card flex flex-col gap-3">
+      <form {...pwFields.formProps(pwForm.submit)} className="card flex flex-col gap-3">
         <h2 className="font-semibold">Palavra-passe</h2>
-        <label className="label" htmlFor="current-password">
-          Palavra-passe atual
-        </label>
-        <input
-          id="current-password"
+        <FormField
           name="currentPassword"
+          id="current-password"
+          label="Palavra-passe atual"
           type="password"
           autoComplete="current-password"
-          required
-          className="input"
+          error={pwFields.errors.currentPassword}
         />
-        <label className="label" htmlFor="new-password">
-          Nova palavra-passe (mínimo 8)
-        </label>
-        <input
-          id="new-password"
+        <FormField
           name="newPassword"
+          id="new-password"
+          label="Nova palavra-passe"
           type="password"
           autoComplete="new-password"
-          minLength={8}
           maxLength={256}
-          required
-          className="input"
+          hint="Mínimo 8 caracteres."
+          error={pwFields.errors.newPassword}
         />
         <Feedback state={pwForm.state} />
         <button type="submit" className="btn-primary" disabled={pwForm.pending}>
@@ -105,9 +110,10 @@ export function AccountForms({
 
       <form onSubmit={reportForm.submit} className="card flex flex-col gap-3">
         <h2 className="font-semibold">Relatório semanal</h2>
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-3 text-sm">
           <input
             type="checkbox"
+            className="h-5 w-5 shrink-0"
             name="enabled"
             defaultChecked={weeklyReport}
           />
@@ -124,34 +130,28 @@ export function AccountForms({
         </button>
       </form>
 
-      <form onSubmit={emailForm.submit} className="card flex flex-col gap-3">
+      <form {...emailFields.formProps(emailForm.submit)} className="card flex flex-col gap-3">
         <h2 className="font-semibold">Email</h2>
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
           {email}
           {emailVerified ? " · verificado" : " · não verificado"}
         </p>
-        <label className="label" htmlFor="new-email">
-          Novo email
-        </label>
-        <input
-          id="new-email"
+        <FormField
           name="newEmail"
+          id="new-email"
+          label="Novo email"
           type="email"
           autoComplete="email"
           maxLength={254}
-          required
-          className="input"
+          error={emailFields.errors.newEmail}
         />
-        <label className="label" htmlFor="email-password">
-          Palavra-passe atual
-        </label>
-        <input
-          id="email-password"
+        <FormField
           name="password"
+          id="email-password"
+          label="Palavra-passe atual"
           type="password"
           autoComplete="current-password"
-          required
-          className="input"
+          error={emailFields.errors.password}
         />
         <Feedback state={emailForm.state} />
         <button type="submit" className="btn-primary" disabled={emailForm.pending}>
@@ -173,34 +173,28 @@ export function AccountForms({
         {!confirmDelete ? (
           <button
             type="button"
-            className="btn-ghost self-start text-red-600 dark:text-red-400"
+            className="btn-ghost self-start text-red-700 dark:text-red-400"
             onClick={() => setConfirmDelete(true)}
           >
             Quero eliminar a minha conta
           </button>
         ) : (
-          <form onSubmit={deleteForm.submit} className="flex flex-col gap-3">
-            <label className="label" htmlFor="confirm-delete">
-              Escreve ELIMINAR para confirmar
-            </label>
-            <input
-              id="confirm-delete"
+          <form {...deleteFields.formProps(deleteForm.submit)} className="flex flex-col gap-3">
+            <FormField
               name="confirm"
-              required
-              className="input"
+              id="confirm-delete"
+              label="Escreve ELIMINAR para confirmar"
               placeholder="ELIMINAR"
               autoComplete="off"
+              error={deleteFields.errors.confirm}
             />
-            <label className="label" htmlFor="delete-password">
-              Palavra-passe atual
-            </label>
-            <input
-              id="delete-password"
+            <FormField
               name="password"
+              id="delete-password"
+              label="Palavra-passe atual"
               type="password"
               autoComplete="current-password"
-              required
-              className="input"
+              error={deleteFields.errors.password}
             />
             <Feedback state={deleteForm.state} />
             <div className="flex gap-2">
