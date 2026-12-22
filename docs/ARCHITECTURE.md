@@ -146,13 +146,16 @@ always what is shown: "Dorsal" reads "Costas". Write a group on screen only thro
 `formatMuscleGroup()`/`formatGroupNames()`, and never send their result to the server.
 `normalizeGroupNames()` (trim, collapse spaces, drop case-insensitive
 duplicates, cap at 8) is the single funnel every write goes through.
-`routineGroups` stores the recurring weekly split — one row per group per ISO
-weekday (1 = Monday … 7 = Sunday), and a weekday with no rows is a rest day.
-`applyRoutineToMonth` materializes it into planned workouts via the pure
-`planRoutineApplication()` in `src/lib/routine.ts`: **only days from today
-onward that have no plan yet**, so re-running it never duplicates or destroys
-anything. Editing `/workouts/routine` saves per weekday as you toggle chips
-(last write wins); there is no save button.
+The recurring weekly split has, per ISO weekday (1 = Monday … 7 = Sunday), either a
+template (`routineTemplates`, at most one) or loose groups (`routineGroups`, one row
+each); a weekday with neither is a rest day. `saveRoutineDay` replaces both sides,
+so they never coexist. `planRoutine` materializes it for the next 4, 8 or 12 weeks
+via the pure `planRoutineApplication()` in `src/lib/routine.ts`; the rules for what
+it may touch are in [DOMAIN_RULES](DOMAIN_RULES.md#routine-and-templates). Plans
+from a template store only `templateId`, so the calendar shows its name and
+"Registar" starts from its exercises. `RoutineEnding` on `/workouts` offers to plan
+more when the last routine plan is within 7 days. Editing `/workouts/routine` saves
+per weekday on every tap (last write wins); there is no save button.
 
 **Workout write modules.** Each resource has its own `"use server"` file:
 sessions (`createWorkout`, `updateWorkout`, `deleteWorkout`) in
@@ -209,7 +212,8 @@ por conta na base. O do treino vive no rascunho local; o da comida em memória
 (`calories/use-submission-ids.ts`). `createWorkout` devolve `differsFrom` quando o treino já
 gravado é diferente, e o formulário pergunta antes de o substituir com `updateWorkout`.
 `/workouts/new?plan=…&resume=1` abre mesmo com o plano concluído, porque pode ter sido
-esse rascunho a concluí-lo. Regras em [Saving once](DOMAIN_RULES.md#saving-once).
+esse rascunho a concluí-lo. Se o plano tiver sido apagado, abre como treino sem plano: a
+chave do rascunho usa os ids pedidos no URL, existam ou não. Regras em [Saving once](DOMAIN_RULES.md#saving-once).
 
 **Folhas.** `BottomSheet` (`src/components/bottom-sheet.tsx`) é um `<dialog>` nativo:
 prende o foco, trata Escape e bloqueia o scroll do fundo. `useSheetHistory` dá-lhe uma

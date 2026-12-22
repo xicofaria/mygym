@@ -172,14 +172,17 @@ export async function createWorkout(
 
       const invalid = await entriesError(tx, user.id, entries);
       if (invalid) throw new TransactionRollback(invalid);
+      let completesPlan = false;
       if (plannedWorkoutId != null) {
         const plan = await tx
           .select({
             id: plannedWorkouts.id,
             date: plannedWorkouts.date,
             workoutId: plannedWorkouts.workoutId,
+            completedBy: workouts.submissionId,
           })
           .from(plannedWorkouts)
+          .leftJoin(workouts, eq(workouts.id, plannedWorkouts.workoutId))
           .where(
             and(
               eq(plannedWorkouts.id, plannedWorkoutId),
@@ -188,14 +191,19 @@ export async function createWorkout(
           )
           .get();
 
-        if (!plan) {
-          throw new TransactionRollback("Esse plano já não está disponível.");
-        }
-        if (plan.date.getTime() !== workoutDate.getTime()) {
+        // Deleted with the form open: the workout was done all the same, and
+        // refusing it would leave no way to save it.
+        completesPlan = plan != null && plan.workoutId == null;
+        if (plan && plan.date.getTime() !== workoutDate.getTime()) {
           throw new TransactionRollback("A data do treino não corresponde ao plano.");
         }
-        if (plan.workoutId != null) {
-          throw new TransactionRollback("Esse plano já foi concluído.");
+        // Ours is not stored (checked first), so two ids are two workouts. When
+        // one is missing, this may be the very workout that completed the plan.
+        const isRetry = !submissionId || !plan?.completedBy;
+        if (plan?.workoutId != null && isRetry) {
+          throw new TransactionRollback(
+            "Este plano já foi concluído com outro treino. Se este é um treino diferente, muda a data para o guardares.",
+          );
         }
       }
 
@@ -214,7 +222,7 @@ export async function createWorkout(
         .insert(sets)
         .values(buildWorkoutSetRows(workout.id, entries));
 
-      if (plannedWorkoutId != null) {
+      if (completesPlan && plannedWorkoutId != null) {
         const linked = await tx
           .update(plannedWorkouts)
           .set({ workoutId: workout.id })

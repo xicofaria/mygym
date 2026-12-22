@@ -1,75 +1,69 @@
 "use client";
 
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import {
-  applyRoutineToMonth,
-  saveRoutineDay,
-} from "@/app/(app)/workouts/routine/actions";
+import { saveRoutineDay } from "@/app/(app)/workouts/routine/actions";
 import { failureMessage } from "@/lib/action-failure";
-import { plural } from "@/lib/format";
-import { WEEKDAYS, type RoutineDay } from "@/lib/routine";
 import { formatGroupNames } from "@/lib/muscle-groups";
+import {
+  PLANNING_WEEKS,
+  WEEKDAYS,
+  type PlanningWeeks,
+  type RoutineDay,
+} from "@/lib/routine";
+import { usePlanRoutine } from "@/lib/use-plan-routine";
 import { GroupPicker } from "./group-picker";
 
-type ByWeekday = Record<number, string[]>;
+type Template = { id: number; name: string };
+type DayContent = Pick<RoutineDay, "template" | "groups">;
 
-function toByWeekday(routine: readonly RoutineDay[]): ByWeekday {
-  const result: ByWeekday = {};
-  for (const day of WEEKDAYS) result[day.weekday] = [];
-  for (const day of routine) result[day.weekday] = [...day.groups];
-  return result;
-}
+const REST: DayContent = { template: null, groups: [] };
 
 export function RoutineEditor({
   initialRoutine,
-  months,
+  templates,
 }: {
   initialRoutine: RoutineDay[];
-  months: { key: string; label: string }[];
+  templates: Template[];
 }) {
-  const [routine, setRoutine] = useState<ByWeekday>(() =>
-    toByWeekday(initialRoutine),
+  const [routine, setRoutine] = useState<Record<number, DayContent>>(() =>
+    Object.fromEntries(initialRoutine.map((day) => [day.weekday, day])),
   );
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [savingDay, setSavingDay] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [month, setMonth] = useState(months[0]?.key ?? "");
-  const [applied, setApplied] = useState<string | null>(null);
+  const [weeks, setWeeks] = useState<PlanningWeeks>(4);
   const [saving, startSave] = useTransition();
-  const [applying, startApply] = useTransition();
   const saveInFlight = useRef(false);
-  const applyInFlight = useRef(false);
+  const planning = usePlanRoutine();
 
-  function update(weekday: number, groups: string[]) {
-    if (saveInFlight.current || applyInFlight.current) return;
-    const previousGroups = routine[weekday] ?? [];
+  function update(weekday: number, content: DayContent) {
+    if (saveInFlight.current || planning.pending) return;
+    const previous = routine[weekday] ?? REST;
+    const set = (next: DayContent) =>
+      setRoutine((current) => ({ ...current, [weekday]: next }));
     saveInFlight.current = true;
-    setRoutine((current) => ({ ...current, [weekday]: groups }));
+    set(content);
     setError(null);
-    setApplied(null);
+    planning.setDone("");
     setSavingDay(weekday);
     startSave(async () => {
       try {
-        const res = await saveRoutineDay({ weekday, groups });
+        const res = await saveRoutineDay({
+          weekday,
+          templateId: content.template?.id ?? null,
+          groups: content.groups,
+        });
         if ("error" in res) {
-          setRoutine((current) => ({
-            ...current,
-            [weekday]: previousGroups,
-          }));
+          set(previous);
           setError(res.error ?? "Não foi possível guardar a rotina.");
         } else {
-          setRoutine((current) => ({
-            ...current,
-            [weekday]: res.groups,
-          }));
+          set({ template: content.template, groups: res.groups });
         }
       } catch (cause) {
         unstable_rethrow(cause);
-        setRoutine((current) => ({
-          ...current,
-          [weekday]: previousGroups,
-        }));
+        set(previous);
         setError(failureMessage(cause, "A rotina não ficou guardada."));
       } finally {
         saveInFlight.current = false;
@@ -78,41 +72,15 @@ export function RoutineEditor({
     });
   }
 
-  function apply() {
-    if (saveInFlight.current || applyInFlight.current) return;
-    applyInFlight.current = true;
-    setError(null);
-    setApplied(null);
-    startApply(async () => {
-      try {
-        const res = await applyRoutineToMonth(month);
-        if (res.error !== undefined) {
-          setError(res.error);
-          return;
-        }
-        setApplied(
-          res.created === 0
-            ? "Nada a criar: os dias que faltam neste mês são de descanso ou já têm plano."
-            : `${plural(res.created, "treino planeado", "treinos planeados")}.`,
-        );
-      } catch (cause) {
-        unstable_rethrow(cause);
-        setError(failureMessage(cause));
-      } finally {
-        applyInFlight.current = false;
-      }
-    });
-  }
-
-  const hasAnyGroup = Object.values(routine).some((groups) => groups.length > 0);
-  const savingRoutine = saving || savingDay != null;
-  const interactionBlocked = savingRoutine || applying;
+  const isRest = (day: DayContent) => !day.template && day.groups.length === 0;
+  const hasTraining = Object.values(routine).some((day) => !isRest(day));
+  const blocked = saving || savingDay != null || planning.pending;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         {WEEKDAYS.map((day) => {
-          const groups = routine[day.weekday] ?? [];
+          const content = routine[day.weekday] ?? REST;
           const open = openDay === day.weekday;
           return (
             <section key={day.weekday} className="card flex flex-col gap-3">
@@ -120,7 +88,7 @@ export function RoutineEditor({
                 type="button"
                 onClick={() => setOpenDay(open ? null : day.weekday)}
                 aria-expanded={open}
-                disabled={interactionBlocked}
+                disabled={blocked}
                 className="-my-3 flex min-h-11 w-full cursor-pointer items-center gap-3 text-left disabled:cursor-wait disabled:opacity-60"
               >
                 <span className="w-28 shrink-0 text-sm font-semibold">
@@ -128,16 +96,17 @@ export function RoutineEditor({
                 </span>
                 <span
                   className={`min-w-0 flex-1 truncate text-xs ${
-                    groups.length === 0
+                    isRest(content)
                       ? "text-zinc-500 dark:text-zinc-400"
                       : "text-indigo-600 dark:text-indigo-400"
                   }`}
                 >
                   {savingDay === day.weekday && saving
                     ? "a guardar…"
-                    : groups.length === 0
+                    : isRest(content)
                       ? "Descanso"
-                      : formatGroupNames(groups)}
+                      : (content.template?.name ??
+                        formatGroupNames(content.groups))}
                 </span>
                 <svg
                   viewBox="0 0 24 24"
@@ -156,65 +125,125 @@ export function RoutineEditor({
               </button>
 
               {open && (
-                <GroupPicker
-                  value={groups}
-                  onChange={(next) => update(day.weekday, next)}
-                  disabled={interactionBlocked}
-                />
+                <>
+                  {templates.length > 0 ? (
+                    <div role="group" aria-label="Modelo">
+                      <p className="label">Modelo</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {templates.map((template) => {
+                          const active = content.template?.id === template.id;
+                          return (
+                            <button
+                              key={template.id}
+                              type="button"
+                              aria-pressed={active}
+                              disabled={blocked}
+                              onClick={() =>
+                                update(day.weekday, {
+                                  template: active ? null : template,
+                                  groups: [],
+                                })
+                              }
+                              className={`min-h-11 max-w-full rounded-full px-4 py-1 text-sm font-semibold break-words transition-colors disabled:opacity-40 ${
+                                active
+                                  ? "bg-indigo-600 text-white dark:bg-indigo-500"
+                                  : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/20"
+                              }`}
+                            >
+                              {template.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                      <Link
+                        href="/workouts/templates/new"
+                        className="py-3 font-semibold text-indigo-600 dark:text-indigo-400"
+                      >
+                        Cria um modelo
+                      </Link>{" "}
+                      para o treino abrir já com os exercícios.
+                    </p>
+                  )}
+                  <div role="group" aria-label="Grupos musculares">
+                    <p className="label">
+                      {templates.length > 0
+                        ? "ou só os grupos musculares"
+                        : "Grupos musculares"}
+                    </p>
+                    <GroupPicker
+                      value={content.groups}
+                      onChange={(groups) =>
+                        update(day.weekday, { template: null, groups })
+                      }
+                      disabled={blocked}
+                    />
+                  </div>
+                </>
               )}
             </section>
           );
         })}
       </div>
 
+      {error && (
+        <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+
       <section className="card flex flex-col gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Aplicar a um mês</h2>
+          <h2 className="text-sm font-semibold">Planear no calendário</h2>
           <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-            Cria os treinos planeados de hoje em diante. Não mexe em dias que já
-            tenham plano, por isso podes carregar as vezes que quiseres.
+            Não mexe nos dias que planeaste à mão nem nos já feitos. Os dias que
+            apagaste voltam a ser planeados.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <select
             className="input flex-1"
-            value={month}
-            onChange={(event) => setMonth(event.target.value)}
-            aria-label="Mês a preencher"
-            disabled={interactionBlocked}
+            value={weeks}
+            onChange={(event) =>
+              setWeeks(Number(event.target.value) as PlanningWeeks)
+            }
+            aria-label="Semanas a planear"
+            disabled={blocked}
           >
-            {months.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
+            {PLANNING_WEEKS.map((option) => (
+              <option key={option} value={option}>
+                Próximas {option} semanas
               </option>
             ))}
           </select>
           <button
             type="button"
-            onClick={apply}
+            onClick={() => planning.plan(weeks)}
             className="btn-primary shrink-0"
-            disabled={interactionBlocked || !hasAnyGroup}
+            disabled={blocked || !hasTraining}
           >
-            {applying ? "A aplicar…" : "Aplicar"}
+            {planning.pending ? "A planear…" : "Planear"}
           </button>
         </div>
-        {!hasAnyGroup && (
+        {!hasTraining && (
           <p className="text-xs text-zinc-500 dark:text-zinc-400">
             Escolhe primeiro o que treinas em pelo menos um dia da semana.
           </p>
         )}
-        {applied && (
-          <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
-            {applied}
+        <p
+          role="status"
+          className="text-sm font-medium text-emerald-700 empty:hidden dark:text-emerald-400"
+        >
+          {planning.done}
+        </p>
+        {planning.error && (
+          <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">
+            {planning.error}
           </p>
         )}
       </section>
-
-      {error && (
-        <p className="text-sm font-medium text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

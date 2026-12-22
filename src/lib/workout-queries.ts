@@ -1,10 +1,11 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   exercises,
   plannedWorkouts,
   routineGroups,
+  routineTemplates,
   sets,
   workoutTemplates,
   workouts,
@@ -13,7 +14,7 @@ import type { RoutineDay } from "./routine";
 import type { Measure, SetValues } from "./exercise-measure";
 import { lisbonDateKey } from "./format";
 import type { SetKind } from "./workout";
-import { addUtcDays, dateFromKey } from "./workout-calendar";
+import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
 import { countRecords } from "./workout-summary";
 
 export type WorkoutWithSets = {
@@ -396,27 +397,60 @@ export async function getPlannedWorkout(
   return plan ? toPlannedWorkoutWithTemplate(plan) : null;
 }
 
-/** The user's weekly split, one entry per weekday that has any groups. */
+/** The user's weekly split, one entry per weekday that is not a rest day. */
 export async function getRoutine(userId: number): Promise<RoutineDay[]> {
-  const rows = await db
-    .select({
-      weekday: routineGroups.weekday,
-      name: routineGroups.name,
-    })
-    .from(routineGroups)
-    .where(eq(routineGroups.userId, userId))
-    .orderBy(asc(routineGroups.weekday), asc(routineGroups.position))
-    .all();
+  const [groupRows, templateRows] = await Promise.all([
+    db
+      .select({ weekday: routineGroups.weekday, name: routineGroups.name })
+      .from(routineGroups)
+      .where(eq(routineGroups.userId, userId))
+      .orderBy(asc(routineGroups.weekday), asc(routineGroups.position)),
+    db
+      .select({
+        weekday: routineTemplates.weekday,
+        id: workoutTemplates.id,
+        name: workoutTemplates.name,
+      })
+      .from(routineTemplates)
+      .innerJoin(
+        workoutTemplates,
+        eq(workoutTemplates.id, routineTemplates.templateId),
+      )
+      .where(eq(routineTemplates.userId, userId)),
+  ]);
 
-  const byWeekday = new Map<number, string[]>();
-  for (const row of rows) {
-    const groups = byWeekday.get(row.weekday);
-    if (groups) groups.push(row.name);
-    else byWeekday.set(row.weekday, [row.name]);
+  const byWeekday = new Map<number, RoutineDay>(
+    templateRows.map(({ weekday, id, name }) => [
+      weekday,
+      { weekday, template: { id, name }, groups: [] },
+    ]),
+  );
+  for (const { weekday, name } of groupRows) {
+    const day = byWeekday.get(weekday);
+    if (day) day.groups.push(name);
+    else byWeekday.set(weekday, { weekday, template: null, groups: [name] });
   }
-  return [...byWeekday.entries()]
-    .map(([weekday, groups]) => ({ weekday, groups }))
-    .sort((a, b) => a.weekday - b.weekday);
+  return [...byWeekday.values()].sort((a, b) => a.weekday - b.weekday);
+}
+
+/** Last day with a plan made by the routine, while there is a routine. */
+export async function getRoutineEnd(userId: number): Promise<string | null> {
+  const [routine, last] = await Promise.all([
+    getRoutine(userId),
+    db
+      .select({ date: plannedWorkouts.routineDate })
+      .from(plannedWorkouts)
+      .where(
+        and(
+          eq(plannedWorkouts.userId, userId),
+          isNotNull(plannedWorkouts.routineDate),
+        ),
+      )
+      .orderBy(desc(plannedWorkouts.routineDate))
+      .limit(1)
+      .get(),
+  ]);
+  return routine.length > 0 && last?.date ? dateKey(last.date) : null;
 }
 
 /** A single template (scoped to the owner) for pre-filling a new workout. */

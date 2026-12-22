@@ -5,11 +5,16 @@ import {
   MAX_GROUPS_PER_DAY,
   MAX_GROUP_NAME_LENGTH,
   MUSCLE_GROUP_SUGGESTIONS,
+  formatMuscleGroup,
+  knownMuscleGroup,
   normalizeGroupName,
 } from "@/lib/muscle-groups";
 
+/** As people read them: a stored "Dorsal" and a typed "Costas" are one group. */
 function sameGroup(a: string, b: string): boolean {
-  return a.toLocaleLowerCase("pt-PT") === b.toLocaleLowerCase("pt-PT");
+  const label = (group: string) =>
+    formatMuscleGroup(group).toLocaleLowerCase("pt-PT");
+  return label(a) === label(b);
 }
 
 /**
@@ -43,8 +48,9 @@ export function GroupPicker({
   }
 
   function addCustom() {
-    const name = normalizeGroupName(custom);
-    if (!name || full) return;
+    const typed = normalizeGroupName(custom);
+    if (!typed || full) return;
+    const name = knownMuscleGroup(typed);
     setCustom("");
     if (value.some((item) => sameGroup(item, name))) return;
     onChange([...value, name]);
@@ -68,7 +74,7 @@ export function GroupPicker({
                   : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/20"
               }`}
             >
-              {group}
+              {formatMuscleGroup(group)}
             </button>
           );
         })}
