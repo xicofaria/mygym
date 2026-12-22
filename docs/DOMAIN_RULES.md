@@ -70,9 +70,9 @@ estão em [AGENTS.md](../AGENTS.md).
   row is saved with or without ✓, and the form says so. A half-filled or invalid row is an error on its field, never dropped.
 - Suggestions come from the last session of the exercise strictly before the
   workout date, never from the workout being edited, one row per set with
-  warm-ups kept as warm-ups. "Última" lists its working sets only and skips
-  sessions with nothing but warm-ups. RIR is never suggested or copied to the
-  next set.
+  warm-ups kept as warm-ups. "Última vez" lists its working sets only and skips
+  sessions with nothing but warm-ups. Effort (`rir`) is never suggested or copied
+  to the next set.
 - Every suggestion has a `source`. `last` follows the date and the exercise;
   `repeat` (the workout being repeated) and `adjusted` (a suggestion changed
   with ±) follow the exercise only; `own` holds values typed, already saved or
@@ -85,8 +85,12 @@ estão em [AGENTS.md](../AGENTS.md).
   a block has been started, a new date never adds or removes its rows.
 - That request is a GET Route Handler (`/api/workouts/last-performance`), never
   a Server Action: the client runs actions one at a time and saving would wait.
-- Existing workouts open with their sets done. "+ Série" adds a suggestion with
-  the values of the set above, always as a working set. Sets are numbered 1..n per exercise.
+- Existing workouts open with their sets done. "+ Adicionar série" adds a suggestion
+  with the values of the set above, always as a working set. On screen working sets
+  are numbered 1..n per exercise and warm-ups show "Aquec." without a number.
+- The interface never says "RIR": it asks "Quantas repetições ainda conseguias
+  fazer?" in the options of a working set and shows "sobram 2" on the row.
+  Marking a set as warm-up clears it.
 - Nothing in the form submits it: Enter moves to the next field and only the
   save button saves.
   Keep server limits (1–1000 integer reps, 0–2000 kg, max 500 sets).
@@ -94,9 +98,11 @@ estão em [AGENTS.md](../AGENTS.md).
   only after confirmed persistence; images must never enter local drafts.
 - Choosing exercises alone does not create a draft; doing, typing or changing
   the date does.
-- Disable all set/date/exercise editing during submission. A new blank exercise
-  uses an explicit unselected placeholder, never the first catalogue entry.
-- Returning from workout/body forms explicitly keeps the local draft; discarding
+- Disable all set/date/exercise editing during submission. Sets exist
+  only for a chosen exercise: "+ Adicionar outro exercício" opens the choice, with
+  nothing selected, and an empty workout shows only that choice. Older drafts lose
+  their blank sets without an exercise, never typed ones.
+- Leaving the workout or body form keeps the local draft; discarding
   modified input requires confirmation. Do not claim preservation when storage fails.
 - Recovery (Início and Treinos) lists only the session user's local keys,
   preserving their date/template/plan/repeat context. Its links carry `resume=1`,

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  labelRows,
   readRows,
-  setNumbers,
   type WorkoutRow,
 } from "../../src/components/workout/set-rows";
 
@@ -15,10 +15,23 @@ const row = (
 ): WorkoutRow => ({ exerciseId, weight, reps, ...extra });
 
 test("sets are numbered per exercise and go on when it comes back", () => {
-  assert.deepEqual(
-    setNumbers([row(1, "", ""), row(1, "", ""), row(2, "", ""), row(1, "", "")]),
-    [1, 2, 1, 3],
+  const labels = labelRows(
+    [
+      row(1, "", "", { kind: "warmup" }),
+      row(1, "", ""),
+      row(2, "", ""),
+      row(1, "", "", { kind: "working" }),
+      row(9, "", ""),
+    ],
+    names,
   );
+  assert.deepEqual(
+    labels.map(({ text }) => text),
+    ["Aquec.", "1", "1", "2", "1"],
+  );
+  assert.equal(labels[0].of, "do aquecimento 1 de Supino");
+  assert.equal(labels[3].name, "série 2 de Supino");
+  assert.equal(labels[4].of, "da série 1");
 });
 
 test("an incomplete set is reported by exercise, number and field", () => {

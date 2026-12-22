@@ -277,22 +277,40 @@ export function groupRows(rows: readonly WorkoutRow[]) {
   );
 }
 
-/**
- * The number people see: 1..n per exercise, as the server stores it. It goes on
- * when an exercise comes back later in the session, so it never repeats.
- */
-export function setNumbers(rows: readonly WorkoutRow[]): number[] {
-  const counters = new Map<number, number>();
-  return rows.map(({ exerciseId }) => {
-    const number = (counters.get(exerciseId) ?? 0) + 1;
-    counters.set(exerciseId, number);
-    return number;
-  });
-}
+/** How one set is shown and named, in labels and messages. */
+export type SetLabel = {
+  /** In the narrow first column. */
+  text: string;
+  /** "série 2 de Supino", "aquecimento 1 de Supino" */
+  name: string;
+  /** "da série 2 de Supino", "do aquecimento 1 de Supino" */
+  of: string;
+};
 
-/** "série 2 de Supino": how a set is named in labels and messages. */
-export function setName(number: number, exerciseName: string | undefined) {
-  return exerciseName ? `série ${number} de ${exerciseName}` : `série ${number}`;
+/**
+ * Sets are numbered per exercise and go on when it comes back later in the
+ * session. Warm-ups are counted apart: "série 1" is the first one that counts.
+ */
+export function labelRows(
+  rows: readonly WorkoutRow[],
+  exerciseNames: ReadonlyMap<number, string>,
+): SetLabel[] {
+  const counters = new Map<string, number>();
+  return rows.map(({ exerciseId, kind }) => {
+    const warmup = kind === "warmup";
+    const key = `${exerciseId}:${warmup}`;
+    const number = (counters.get(key) ?? 0) + 1;
+    counters.set(key, number);
+    const exercise = exerciseNames.get(exerciseId);
+    const name =
+      `${warmup ? "aquecimento" : "série"} ${number}` +
+      (exercise ? ` de ${exercise}` : "");
+    return {
+      text: warmup ? "Aquec." : String(number),
+      name,
+      of: `${warmup ? "do" : "da"} ${name}`,
+    };
+  });
 }
 
 type WorkoutEntry = {
@@ -307,10 +325,9 @@ type WorkoutEntry = {
 
 export function readRow(
   row: WorkoutRow,
-  number: number,
+  { of }: SetLabel,
   exerciseName: string | undefined,
 ): { entry: WorkoutEntry } | { error: Omit<RowError, "index"> } {
-  const name = setName(number, exerciseName);
   const fail = (field: RowError["field"], message: string) => ({
     error: { field, message },
   });
@@ -320,18 +337,18 @@ export function readRow(
   if (!row.weight.trim())
     return fail(
       "weight",
-      `Falta o peso da ${name}. Se for só o peso do corpo, escreve 0.`,
+      `Falta o peso ${of}. Se for só o peso do corpo, escreve 0.`,
     );
   const weight = parseWeight(row.weight);
   if (!(weight >= 0 && weight <= 2000))
-    return fail("weight", `O peso da ${name} tem de estar entre 0 e 2000 kg.`);
+    return fail("weight", `O peso ${of} tem de estar entre 0 e 2000 kg.`);
   if (!row.reps.trim())
-    return fail("reps", `Faltam as repetições da ${name}.`);
+    return fail("reps", `Faltam as repetições ${of}.`);
   const reps = Number(row.reps);
   if (!(Number.isInteger(reps) && reps >= 1 && reps <= 1000))
     return fail(
       "reps",
-      `As repetições da ${name} têm de ser um número inteiro entre 1 e 1000.`,
+      `As repetições ${of} têm de ser um número inteiro entre 1 e 1000.`,
     );
   return {
     entry: {
@@ -352,13 +369,13 @@ export function readRows(
   rows: readonly WorkoutRow[],
   exerciseNames: ReadonlyMap<number, string>,
 ): { entries: WorkoutEntry[] } | { error: RowError } {
-  const numbers = setNumbers(rows);
+  const labels = labelRows(rows, exerciseNames);
   const entries: WorkoutEntry[] = [];
   for (const [index, row] of rows.entries()) {
     if (isPending(row)) continue;
     const read = readRow(
       row,
-      numbers[index],
+      labels[index],
       exerciseNames.get(row.exerciseId),
     );
     if ("error" in read) return { error: { ...read.error, index } };
