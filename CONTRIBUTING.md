@@ -36,6 +36,21 @@ referidos e `git diff --check`. Antes de commits, executar `npm run check`.
 As regras completas de isolamento e seleção de testes estão em
 [TESTING.md](docs/TESTING.md).
 
+## Versões
+
+A versão está no `package.json` e aparece em «Conta». As notas de cada uma estão
+no [CHANGELOG.md](CHANGELOG.md), escritas para quem usa a app.
+
+1. Em cada PR que mude algo visível, juntar uma linha a «Por publicar».
+2. Para lançar, correr `npm version <patch|minor|major> --no-git-tag-version` e
+   passar essas linhas para um título `## X.Y.Z — AAAA-MM-DD`. Pode ser no mesmo PR.
+   - `patch`: correções; `minor`: funcionalidades novas;
+   - `major`: mudanças que obrigam quem usa a app a fazer algo de outra forma.
+3. Integrar em `main`. Depois do CI verde e do deploy, o workflow `Release`
+   verifica a app no ar e cria a tag e a release no GitHub. Não criar tags à mão.
+
+Um merge que não mude a versão também é publicado na Vercel, mas sem release nova.
+
 ## Pull request expectations
 
 - Keep server actions authenticated, authorized, and validated.

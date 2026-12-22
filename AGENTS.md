@@ -89,6 +89,7 @@ Ler apenas as referências aplicáveis; os contratos da área alterada são obri
 - Para documentação, verificar links, comandos e `git diff --check`.
   Não criar testes redundantes; repetir verificações só se novas evidências o justificarem.
 - Atualizar README, arquitetura e guias afetados quando o comportamento mudar.
+  Juntar as mudanças visíveis ao [CHANGELOG](CHANGELOG.md); ver [versões](CONTRIBUTING.md#versões).
   Relatar o que foi validado e qualquer bloqueio real, sem apresentar mocks como prova real.
 - Testes com respostas simuladas não demonstram o comportamento do modelo real;
   quando houver teste real autorizado, registar data, modelo, amostra e limites.

@@ -8,6 +8,11 @@ if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
   throw new Error("PLAYWRIGHT_PORT tem de ser uma porta TCP válida.");
 }
 const baseURL = `http://127.0.0.1:${port}`;
+// Safari's engine needs system libraries that not every machine has, so it only
+// runs when asked for. CI always asks.
+const iphone = process.env.E2E_IPHONE === "1";
+const httpsPort = port + 1;
+const httpsURL = `https://127.0.0.1:${httpsPort}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -26,8 +31,23 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    ...(iphone
+      ? [
+          {
+            name: "iphone",
+            testMatch: "phone.spec.ts",
+            use: {
+              ...devices["iPhone 15"],
+              baseURL: httpsURL,
+              ignoreHTTPSErrors: true,
+              // WebKit refuses a worker from a self-signed certificate.
+              serviceWorkers: "block" as const,
+            },
+          },
+        ]
+      : []),
   ],
-  webServer: {
+  webServer: [{
     // Production build, not `next dev`: the dev server compiles the client
     // bundle on demand, so hydration lags and a click can land on the
     // still-unhydrated form, which then submits natively instead of running
@@ -59,4 +79,16 @@ export default defineConfig({
       SEED_USER2_PASSWORD: "e2e-partner-password-123",
     },
   },
+  ...(iphone
+    ? [
+        {
+          command: `node tests/e2e/https-proxy.mjs ${httpsPort} ${port}`,
+          url: `${httpsURL}/login`,
+          ignoreHTTPSErrors: true,
+          reuseExistingServer: false,
+          timeout: 180_000,
+        },
+      ]
+    : []),
+  ],
 });

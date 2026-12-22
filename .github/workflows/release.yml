@@ -1,0 +1,79 @@
+name: Release
+
+# Runs after CI passes on main. Vercel deploys the same commit on its own: this
+# waits for that deployment, checks the live app and, when package.json has a
+# version without a release, publishes it with its CHANGELOG section.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Check production and publish the version
+    # A fork can also have a branch called main: only pushes to this one count.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      deployments: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Checkout the tested commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Wait for the production deployment
+        run: |
+          for _ in $(seq 1 60); do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/deployments?sha=$SHA&environment=Production&per_page=1" --jq '.[0].id // empty')
+            if [ -n "$id" ]; then
+              # An older deployment becomes "inactive", so look at all its states.
+              states=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[].state')
+              if grep -qx success <<<"$states"; then exit 0; fi
+              if grep -qxE 'failure|error' <<<"$states"; then
+                echo "::error::The production deployment of $SHA failed."
+                exit 1
+              fi
+            fi
+            sleep 10
+          done
+          echo "::error::No finished production deployment for $SHA after 10 minutes."
+          exit 1
+
+      - name: Check the live app
+        run: bash scripts/check-production.sh
+
+      - name: Publish the version
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already published." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Plain Node, without npm ci: no dependency runs next to a write token.
+          node scripts/release-notes.ts > "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" --target "$SHA" --title "v$version" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "Published v$version." >> "$GITHUB_STEP_SUMMARY"

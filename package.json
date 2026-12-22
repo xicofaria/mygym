@@ -1,6 +1,6 @@
 {
   "name": "gym-tracker",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -19,6 +19,7 @@
     "db:seed": "node --import tsx scripts/seed.ts",
     "db:prepare:e2e": "node --import tsx scripts/prepare-e2e-database.ts",
     "db:reset": "rm -f dev.db dev.db-shm dev.db-wal && npm run db:migrate && npm run db:seed",
+    "release:notes": "node --import tsx scripts/release-notes.ts",
     "backup:verify": "bash scripts/verify-backup.sh"
   },
   "dependencies": {

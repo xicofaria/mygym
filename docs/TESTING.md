@@ -8,6 +8,9 @@
   `npm run test:e2e` for authentication, workout or calorie flow changes.
   E2E uses disposable `e2e.db` and clears both provider keys; tests must never
   call a billable provider or inherit production database credentials.
+- `tests/e2e/phone.spec.ts` also runs in Safari's engine on an emulated iPhone, in CI
+  or with `E2E_IPHONE=1`. It goes through a local HTTPS proxy, because WebKit drops
+  the app's Secure cookie over plain HTTP. It does not replace a real phone.
 - Unit tests cover decimal parsing, recognition payloads and output validation.
   Keep unit test files directly in `tests/unit/`; the npm glob also works with
   Node 20's shell expansion (which does not understand a recursive `**` glob).

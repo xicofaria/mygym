@@ -3,6 +3,7 @@
 Revisto em 2026-09-09 contra o código atual. Esta lista orienta trabalho futuro;
 não significa que as melhorias estejam implementadas ou que tenham sido medidas
 em produção. O comportamento disponível está no [README](../README.md).
+A lista de UX e de treino está em [PROXIMOS_PASSOS.md](PROXIMOS_PASSOS.md).
 
 Medidas decimais e catálogo base só de leitura com adições privadas foram
 implementados; contratos e migração estão em [DOMAIN_RULES.md](DOMAIN_RULES.md).
