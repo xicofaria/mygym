@@ -1,0 +1,42 @@
+# Relatório pt-forca (treinador de força e hipertrofia) — porta 3223, 22/12/2026
+
+Capturas em `pt-forca/`. Contas usadas: demo (escuro 390 px, claro 390 px, Chrome 1396 px) e nova. Cada achado foi visto na app; os números foram recalculados em SQL.
+Os treinos de teste ficaram na cópia data3.db, incluindo um erro propositado de 375 kg.
+
+## Veredicto
+O registo entre séries é rápido e as contas estão certas. Falha quando a semana não corre como a anterior: semana leve, carga nova, máquina ocupada ou dia falhado deixam sugestões erradas, séries no exercício errado ou planos por cumprir.
+
+## Achados
+
+1. **Alta · M · Registar: a semana leve passa a ser a sugestão seguinte.** Agachamento 15/12 a 85 kg × 4; registei 60 kg × 5 em duas séries a 22/12; a 29/12 o modelo sugere só 2 × 60 kg, sem aquecimentos (`23-next.png`). Os dados da demo mostram o mesmo a 23/11 (supino 52,5 em vez de 65) e 24/11 (65 em vez de 82,5) (`70-pos-leve.png`). "Última vez" é verdade, mas não serve para decidir. Correção: se a melhor série da última sessão ficou mais de 10 % abaixo da melhor das 6 semanas anteriores, sugerir a última sessão normal e mostrar as duas linhas: "Última vez (22/12), mais leve: 60 kg × 5, 60 kg × 5" e "Antes disso (15/12): 85 kg × 4, 85 kg × 4, 85 kg × 3, 85 kg × 3".
+2. **Alta · P · Registar: a carga nova não passa às séries seguintes.** +2,5 kg na série 1 (87,5) e as séries 2 a 4 continuam a 85; escrever 90 na série 2 também não muda a 3 e a 4 (`04-squat.png`, `05-opts.png`). "Marcar todas como feitas" confirma então 85. Num exercício sem histórico, "+ Adicionar série" já copia a carga anterior. Correção: ao mudar o peso de uma série de trabalho, as seguintes ainda a cinzento que tinham o mesmo peso sugerido acompanham; aquecimentos e repetições não mudam.
+3. **Alta · P · Registar: trocar de máquina muda o exercício das séries já feitas.** Fiz 35 kg × 13 no curl sentado, troquei para deitado: a série feita passou para o deitado, sem aviso, e as duas pendentes desapareceram (`71-swap-done.png`, repetido 2×). Fica gravada carga falsa nos dois históricos. Correção: com séries ✓, a troca mantém-nas e abre o novo exercício logo abaixo com as pendentes. Texto: "A série feita fica em Curl femoral sentado." Para corrigir uma escolha errada: desmarcar ✓ e trocar. Sem séries feitas, manter também o número de séries (a prensa de 3 séries passou a 1 linha, `06-swap.png`).
+4. **Média · P · Treinos, dia falhado: três botões para registar e só um cumpre o plano.** Em 10/12, "+ Registar" e "Registar treino" abrem o formulário vazio; depois de guardar, o plano continua "Não realizado" (`20-missed.png`, `42-late-saved.png`). O "Registar" do plano funciona e passa a "Concluído". Correção: num dia com um plano por fazer, "+ Registar" abre esse plano (como já acontece hoje) e o cartão "Sem treinos neste dia" não aparece.
+5. **Média · M · Plano: fazer o treino noutro dia não o cumpre.** Abri o plano de 24/12, mudei a data para 22/12 e guardei: o plano de 24/12 continuou por fazer. Também não há forma de passar um dia falhado para hoje, só apagar e criar outro. Correção: o plano aberto fica cumprido seja qual for a data; num plano passado, acrescentar "Fazer hoje".
+6. **Média · M · Relatório: falta o que decide a semana, séries por músculo.** 14–20/12 mostra 76 séries e 25 524 kg. O volume está certo, mas soma prensa com elevação lateral, e os halteres contam só um. Pelas séries: Pernas 19, Costas 14, Peito 11, Ombros 9, Gémeos 8, Abdominais 6, Lombar 3, Bíceps 3, Tríceps 3; o défice de braços só se vê assim. Correção: trocar a linha "Volume" por "Séries por músculo", com a semana anterior ao lado ("Costas 14 · antes 7"). Manter o volume na página do exercício.
+7. **Média · M · Elevações: pôr peso extra parece perder força.** O gráfico "Mais repetições numa série" cai de 8 para 6 desde que se juntaram +5 kg em 30/11, porque mistura séries com e sem peso (`30-elev.png`). Correção: com peso extra, duas linhas: "Sem peso extra" e "Com peso extra", e mostrar os kg no toque.
+8. **Média · P · Registar: um peso impossível entra sem pergunta.** 375 em vez de 37,5 no press militar deu "Melhor série 375 kg", máximo de 437,5 kg e gráfico esmagado (`72-typo.png`, `73-typo-ex.png`). Enquanto não for corrigido, bloqueia recordes futuros (deduzido da regra do recorde). Correção: acima de 1,5× o melhor peso desse exercício, perguntar ao marcar ✓: "375 kg? O teu melhor é 36,25 kg." com "Corrigir" e "Está certo".
+9. **Média · P · Peso morto está em Lombar.** Ver secção própria.
+10. **Média · P · O mesmo treino tem dois nomes.** O plano diz "Pernas · Glúteos · Gémeos" e o histórico "Inferior A"; em "Hoje" o nome do modelo nem aparece (`01-treinos.png`). O mesmo modelo usado num dia sem plano fica "Pernas". Correção: título = nome do modelo, músculos por baixo; guardar o modelo no treino (esta parte é M).
+11. **Média · M · Catálogo: faltam exercícios de ginásio comuns.** 26 pesquisas sem resultado (`50-nada.png`). Juntar primeiro: Elevações assistidas na máquina, Fundos na máquina, Peso morto romeno com halteres, Peso morto sumo, Agachamento frontal, Hip thrust na máquina, Elevação lateral na polia, Curl inclinado com halteres, Gémeos na prensa, Prancha lateral, Roda abdominal, Subida ao banco. Nas elevações assistidas o peso é ajuda (menos é melhor): não as juntar sem tratar recordes ao contrário; até lá, deixar fora.
+12. **Baixa · P · Um máximo real não conta como recorde.** Peso morto 115 kg × 1 e 110 × 2, com melhor anterior 97,5: o histórico não assinala nada, embora "Melhor série" mostre 115. A regra exige 3 repetições. Correção: assinalar também 1–2 repetições como "carga nova".
+13. **Baixa · P · Descanso igual para tudo.** 1:30 depois do aquecimento, do agachamento e da elevação lateral. Os valores 1:00 a 5:00 estão a dois toques, o que chega; melhoria: lembrar o último descanso escolhido por exercício e não o iniciar após aquecimento.
+14. **Baixa · P · Supersérie.** Funciona, mas os dois blocos ficam a cerca de 500 px e o descanso recomeça em cada ✓. Não criar um modo próprio; basta poder desligar o início automático, o que já existe.
+
+## Peso morto: que grupos
+**Principal: Pernas. Secundário: Lombar.** O movimento é extensão da anca e do joelho com carga: isquiotibiais, quadricípites, adutores e glúteos movem; os eretores da coluna seguram a posição. Na divisão superior/inferior é sempre dia de pernas, e o romeno já está em Pernas/Glúteos. Hoje o filtro "Pernas" mostra o romeno mas não o peso morto, e o plano de sexta separa "Pernas · Lombar" por causa dele.
+Porque não Glúteos como secundário: é defensável, mas uma [revisão sistemática de eletromiografia](https://pmc.ncbi.nlm.nih.gov/articles/PMC7046193/) encontrou eretores e quadricípites mais ativos do que glúteo máximo e bíceps femoral nas variantes de peso morto (só li o resumo; os autores pedem cautela com os métodos). "Lombar" também conserva a fadiga lombar visível junto de remadas e agachamentos.
+Nota: o grupo secundário existe na base de dados mas nenhum ecrã o usa; hoje só a mudança do principal se vê. Manter a pesquisa "lombar" e "costas" a encontrá-lo.
+Outro grupo discutível: Encolhimento de ombros treina trapézio; eu punha-o em Costas, com Ombros secundário.
+
+## Contas verificadas
+- Semana 14–20/12: 76 séries e 25 524 kg, iguais ao SQL, sem aquecimentos.
+- Supino 65 × (1 + 8/30) = 82,33 → 82,3. Agachamento 82,5 × 6 → 99. Press militar 35 × 8 → 44,3. Peso morto 95 × 5 (16/10 e 23/10) → 110,8, acima de 97,5 × 4 = 110,5. 115 × 1 dá 115 e o ecrã passou a 117,3 = 110 × 2.
+- Recordes do supino (+1 repetição, 14/12), agachamento (+2,5 kg, 1/12) e prancha (+5 s, 18/12) certos.
+- O press militar desceu 6, 5, 4 repetições a 36,25 kg: vê-se na linha do máximo estimado (43,5 → 42,3 → 41,1).
+
+## Não mexer
+Sugestões a cinzento com ✓; aquecimentos separados e fora das contas; "por halter", "por perna", segundos na prancha, peso extra opcional; ± de 1 kg em halteres; "Última vez" pela data do treino, também ao registar tarde; descanso que não arranca em treinos de outro dia; aviso das séries por fazer; pergunta das repetições que sobravam; recordes prudentes; planear 4, 8 ou 12 semanas; ordem no modelo; pesquisa por sinónimos.
+
+## Não testado
+Reconhecimento por fotografia (sem chaves), telemóvel físico, ecrã bloqueado com o descanso a correr, email semanal, várias semanas em tempo real (simuladas com datas), botão "Planear" e corrigir um treino em "Editar".
