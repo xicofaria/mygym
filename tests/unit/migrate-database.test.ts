@@ -881,6 +881,54 @@ test("imports a database without a ledger from just before the index migration",
   });
 });
 
+test("submission ids arrive empty on existing rows and are unique per account", async () => {
+  await withTemporaryDatabase(async ({ url }) => {
+    const client = createClient({ url });
+    try {
+      for (let index = 0; index < 13; index += 1)
+        await client.migrate(migrationStatements(index));
+      // Two rows per account: the new unique index must accept them all.
+      await client.batch(
+        [1, 2].flatMap((user) => [
+          `INSERT INTO users (id, email, name, password_hash) VALUES (${user}, 'test${user}@example.test', 'Test', 'hash')`,
+          ...[1, 2].flatMap(() => [
+            `INSERT INTO workouts (user_id, date) VALUES (${user}, 1700100000)`,
+            `INSERT INTO food_entries (user_id, date, meal, quantity, snapshot) VALUES (${user}, '2026-01-01', 'Almoço', 2.8, '{}')`,
+          ]),
+        ]),
+        "write",
+      );
+      assert.deepEqual(
+        await migrateDatabase({ url, migrationsFolder: MIGRATIONS_FOLDER }),
+        {
+          initialState: "known-without-ledger",
+          migrationsApplied: MIGRATION_COUNT - 13,
+          ledgerImported: true,
+        },
+      );
+      for (const table of ["workouts", "food_entries"]) {
+        assert.equal(
+          (
+            await client.execute(
+              `SELECT count(*) AS n FROM ${table} WHERE submission_id IS NULL`,
+            )
+          ).rows[0].n,
+          4,
+        );
+        const claim = (row: number) =>
+          client.execute(
+            `UPDATE ${table} SET submission_id = 'same' WHERE id = ${row}`,
+          );
+        await claim(1);
+        await claim(3);
+        await assert.rejects(claim(2), /UNIQUE/);
+      }
+    } finally {
+      client.close();
+    }
+  });
+});
+
 test("exige token antes de tentar contactar uma base libSQL remota", async () => {
   await assert.rejects(
     migrateDatabase({

@@ -103,6 +103,31 @@ estão em [AGENTS.md](../AGENTS.md).
   words ("costas", "quadríceps", "posterior da coxa") live in `MUSCLE_SYNONYMS`, by group
   or movement: as aliases they would repeat across entries and feed AI matching.
 
+## Saving once
+
+An answer can be lost after the server saved, so "Sem ligação" never proves that
+nothing was written. New workouts and food entries carry a `submission_id` made by
+the client, one per intention to save, unique per account.
+
+- Repeating an id finds only the caller's own row and answers as the first time.
+  The lookup runs first and inside the write transaction: later checks would refuse
+  the plan the same workout completed, and simultaneous requests are serialised.
+- The id is optional: old tabs and drafts keep saving, without this protection.
+- Workout: the id lives in the local draft, so reloading or a second tab with that
+  draft reuses it. Same content: success, nothing written. Different content: nothing
+  is written and the person chooses between replacing the saved workout and keeping
+  it, with the draft kept. Never replace unasked: the other version may be a tab left
+  behind with fewer sets, or the saved workout may have been edited since.
+- Food: there is no persistent draft, so the id is kept in memory per food until the
+  server answers or fresh data shows whether it was saved. Repeating the same food
+  corrects that entry to the quantity and meal now on screen, without asking.
+  Another food is another entry and never replaces the first.
+- Once confirmed, the next save is a new intention: identical workouts and repeated
+  foods are legitimate. Deleting or undoing frees the id, so saving a kept draft
+  after deleting its workout writes it again.
+- Edits need no id: they already overwrite the same row.
+- Not covered: body measurements and new catalogue products.
+
 ## Training metrics and weekly report
 
 - `src/lib/set-metrics.ts` is the only definition of what a set is worth.

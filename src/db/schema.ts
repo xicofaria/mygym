@@ -95,7 +95,15 @@ export const workouts = sqliteTable("workouts", {
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .default(sql`(unixepoch())`),
-}, (table) => [index("workouts_user_date_idx").on(table.userId, table.date)]);
+  /** Chosen by the client per intention to save; null on rows saved without one. */
+  submissionId: text("submission_id"),
+}, (table) => [
+  index("workouts_user_date_idx").on(table.userId, table.date),
+  uniqueIndex("workouts_user_submission_unique").on(
+    table.userId,
+    table.submissionId,
+  ),
+]);
 
 export const exerciseFavorites = sqliteTable(
   "exercise_favorites",
@@ -378,7 +386,14 @@ export const foodEntries = sqliteTable("food_entries", {
   quantity: real("quantity").notNull(),
   // Immutable product/nutrition snapshot: editing a product never rewrites history.
   snapshot: text("snapshot").notNull(),
-});
+  /** Same role as `workouts.submissionId`. */
+  submissionId: text("submission_id"),
+}, (table) => [
+  uniqueIndex("food_entries_user_submission_unique").on(
+    table.userId,
+    table.submissionId,
+  ),
+]);
 
 export const calorieGoals = sqliteTable(
   "calorie_goals",

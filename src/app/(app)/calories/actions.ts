@@ -21,8 +21,11 @@ import { getReferenceWeight } from "@/lib/calorie-queries";
 import { storedEntry, storedProduct } from "@/lib/food-rows";
 import { repeatEntry } from "@/lib/frequent-foods";
 import { proteinGrams } from "@/lib/protein-goal";
+import { isSubmissionId } from "@/lib/submission-id";
 
 const idSchema = z.number().int().positive();
+// Optional: tabs from before submission ids must keep saving.
+const submissionSchema = z.string().refine(isSubmissionId).optional();
 function refresh() {
   revalidatePath("/calories");
 }
@@ -102,6 +105,25 @@ function findEntry(tx: Transaction, userId: number, id: number) {
     .get();
 }
 
+/** The entry an earlier attempt of the same submission already wrote. */
+async function findSubmitted(
+  tx: Transaction,
+  userId: number,
+  submissionId: string | undefined,
+) {
+  if (!submissionId) return undefined;
+  return tx
+    .select()
+    .from(foodEntries)
+    .where(
+      and(
+        eq(foodEntries.userId, userId),
+        eq(foodEntries.submissionId, submissionId),
+      ),
+    )
+    .get();
+}
+
 /** Any change to a day invalidates its completion. True when it was completed. */
 async function reopenDay(tx: Transaction, userId: number, date: string) {
   const day = await tx
@@ -132,16 +154,22 @@ async function removeEntry(tx: Transaction, userId: number, id: number) {
   };
 }
 
+/**
+ * Repeating a submission that was saved, after its answer was lost, brings that
+ * entry to what is sent now instead of adding another.
+ */
 export async function saveFoodEntry(input: unknown) {
   const user = await requireUser();
   const parsed = entryInputSchema
-    .extend({ id: idSchema.optional() })
+    .extend({ id: idSchema.optional(), submissionId: submissionSchema })
     .safeParse(input);
   if (!parsed.success || !isCurrentOrPastDateKey(parsed.data.date))
     return invalid;
-  const { id, portion, ...values } = parsed.data;
+  const { id, portion, submissionId, ...values } = parsed.data;
   const result = await db.transaction(async (tx) => {
-    const previous = id ? await findEntry(tx, user.id, id) : null;
+    const previous = id
+      ? await findEntry(tx, user.id, id)
+      : await findSubmitted(tx, user.id, submissionId);
     if (id && !previous) return { error: "Registo não encontrado." };
     const product = await findActiveProduct(tx, user.id, values.productId);
     // Same product on edit keeps the original nutritional snapshot.
@@ -185,16 +213,21 @@ export async function saveFoodEntry(input: unknown) {
           ),
         );
     }
-    const saved = id
+    const saved = previous
       ? await tx
           .update(foodEntries)
           .set(row)
-          .where(and(eq(foodEntries.id, id), eq(foodEntries.userId, user.id)))
+          .where(
+            and(
+              eq(foodEntries.id, previous.id),
+              eq(foodEntries.userId, user.id),
+            ),
+          )
           .returning({ id: foodEntries.id })
           .get()
       : await tx
           .insert(foodEntries)
-          .values(row)
+          .values({ ...row, submissionId })
           .returning({ id: foodEntries.id })
           .get();
     const reopened = await reopenDay(tx, user.id, values.date);
@@ -211,12 +244,23 @@ export async function logFrequentFood(input: unknown) {
   const user = await requireUser();
   const parsed = entryInputSchema
     .pick({ date: true, meal: true })
-    .extend({ entryId: idSchema })
+    .extend({ entryId: idSchema, submissionId: submissionSchema })
     .safeParse(input);
   if (!parsed.success || !isCurrentOrPastDateKey(parsed.data.date))
     return invalid;
-  const { entryId, date, meal } = parsed.data;
+  const { entryId, date, meal, submissionId } = parsed.data;
   const result = await db.transaction(async (tx) => {
+    const submitted = await findSubmitted(tx, user.id, submissionId);
+    if (submitted) {
+      await tx
+        .update(foodEntries)
+        .set({ date, meal })
+        .where(eq(foodEntries.id, submitted.id));
+      const reopened = await reopenDay(tx, user.id, date);
+      if (submitted.date !== date)
+        await reopenDay(tx, user.id, submitted.date);
+      return { error: null, id: submitted.id, reopened };
+    }
     const source = await findEntry(tx, user.id, entryId);
     if (!source || source.productId === null)
       return { error: "Este registo já não existe. Escolhe o alimento na lista." };
@@ -234,6 +278,7 @@ export async function logFrequentFood(input: unknown) {
         meal,
         quantity,
         snapshot: JSON.stringify(snapshot),
+        submissionId,
       })
       .returning({ id: foodEntries.id })
       .get();

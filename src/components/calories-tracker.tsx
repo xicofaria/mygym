@@ -54,6 +54,7 @@ import { OverviewTab } from "./calories/overview-tab";
 import { ProductCatalogue } from "./calories/product-catalogue";
 import { useLisbonToday } from "./calories/use-lisbon-today";
 import { useSheetHistory } from "./calories/use-sheet-history";
+import { useSubmissionIds } from "./calories/use-submission-ids";
 import { useUnsavedGuard } from "./calories/use-unsaved-guard";
 
 export function CaloriesTracker({
@@ -97,6 +98,7 @@ export function CaloriesTracker({
   const lookupForDiaryRef = useRef(false);
   const [draft, dispatch] = useEntryDraft();
   const [sheet, setSheet] = useState<SheetStep | null>(null);
+  const submitOnce = useSubmissionIds(data);
   const goalDetailsRef = useRef<HTMLDetailsElement>(null);
   const goalFieldRef = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -297,11 +299,14 @@ export function CaloriesTracker({
     let created: { id: number; reopened: boolean } | null = null;
     save(
       async () => {
-        const result = await logFrequentFood({
-          entryId: food.entryId,
-          date,
-          meal: draft.meal,
-        });
+        const result = await submitOnce(`entry:${food.entryId}`, (submissionId) =>
+          logFrequentFood({
+            entryId: food.entryId,
+            date,
+            meal: draft.meal,
+            submissionId,
+          }),
+        );
         if ("id" in result) created = result;
         return result;
       },
@@ -317,15 +322,19 @@ export function CaloriesTracker({
     let saved: { id: number; reopened: boolean } | null = null;
     save(
       async () => {
-        const result = await saveFoodEntry({
-          id: editing?.id,
+        const entry = {
           productId: Number(draft.productId),
           quantity: amount,
           portion: draftPortion(draft, details),
           meal: draft.meal,
           // The day on screen can change under an open edit.
           date: editing?.date ?? date,
-        });
+        };
+        const result = editing
+          ? await saveFoodEntry({ ...entry, id: editing.id })
+          : await submitOnce(`product:${entry.productId}`, (submissionId) =>
+              saveFoodEntry({ ...entry, submissionId }),
+            );
         if ("id" in result) saved = result;
         return result;
       },
