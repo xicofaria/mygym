@@ -53,7 +53,8 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
     )
     .toBe(false);
   let workout = await openWorkout(page, fixtureNotes);
-  await expect(workout.getByText("20 kg × 10")).toBeVisible();
+  // The folded line repeats the best set; the list holds every one.
+  await expect(workout.getByRole("listitem").getByText("20 kg × 10")).toBeVisible();
 
   await page.goto("/dashboard");
   const calendarDay = page.locator(
@@ -81,7 +82,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await fillSet(page, "12");
   await page.getByRole("button", { name: "Guardar alterações" }).click();
   workout = await openWorkout(page, fixtureNotes);
-  await expect(workout.getByText("20 kg × 12")).toBeVisible();
+  await expect(workout.getByRole("listitem").getByText("20 kg × 12")).toBeVisible();
   const stored = await database.execute({
     sql: `SELECT reps, kind, rir FROM sets WHERE ${setsOfFixture}`,
     args: [fixtureNotes],

@@ -169,7 +169,8 @@ test("prancha em tempo e passadeira em duração, com o registo antigo por conve
   await expect(card(page, "Mais tempo")).toContainText(/1\smin\s15\ss/);
 
   await page.goto("/workouts");
-  await expect(page.getByText(/^20\smin · 3,2\skm$/)).toBeVisible();
+  const session = await openWorkout(page, /20\smin · 3,2\skm/);
+  await expect(session.getByText(/^20\smin · 3,2\skm$/)).toBeVisible();
 });
 
 test("a ligação do email abre a semana de que fala, com todos os recordes", async ({ page }) => {
@@ -200,9 +201,8 @@ test("a ligação do email abre a semana de que fala, com todos os recordes", as
   await expect(page.getByText(/^Semana passada \(/)).toBeVisible();
 
   await page.goto("/workouts");
-  // Repetitions of an exercise that is timed today are old records.
-  const plank = await openWorkout(page, "10 (registo antigo)");
-  await expect(plank.getByText("10 (registo antigo)", { exact: true })).toBeVisible();
+  const crunch = await openWorkout(page, "10 repetições");
+  await expect(crunch.getByText("10 repetições", { exact: true })).toBeVisible();
   await expect(page.getByText(/^0\skg/)).toHaveCount(0);
 });
 
