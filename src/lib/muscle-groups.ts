@@ -23,26 +23,35 @@ export const MUSCLE_GROUP_SUGGESTIONS = [
 export const MAX_GROUP_NAME_LENGTH = 30;
 export const MAX_GROUPS_PER_DAY = 8;
 
-const LEGACY_MUSCLE_GROUP_LABELS: Readonly<Record<string, string>> = {
+/** By stored name, in lower case. */
+const MUSCLE_GROUP_LABELS: Readonly<Record<string, string>> = {
+  // Nobody says "dorsal" in a gym, but routines, plans and exercises store it.
+  dorsal: "Costas",
+  // Older seeded data.
   arms: "Braços",
-  back: "Dorsal",
+  back: "Costas",
   chest: "Peito",
   core: "Abdominais",
   legs: "Pernas",
   shoulders: "Ombros",
 };
 
-/** Keeps older seeded exercise data readable in pt-PT without rewriting it. */
+/**
+ * How a stored group is written on screen. Every place that shows one goes
+ * through here; what is stored and sent back to the server never does.
+ */
 export function formatMuscleGroup(value: string): string {
-  return LEGACY_MUSCLE_GROUP_LABELS[value.trim().toLowerCase()] ?? value;
+  return MUSCLE_GROUP_LABELS[value.trim().toLowerCase()] ?? value;
 }
 
-/** The listed spelling of a group ("peito" → "Peito"), or the text as it is. */
+/** The stored name of a listed group ("peito" → "Peito", "Costas" → "Dorsal"),
+ * or the text as it is. */
 export function knownMuscleGroup(value: string): string {
   const name = value.trim();
+  const label = formatMuscleGroup(name).toLowerCase();
   return (
     MUSCLE_GROUP_SUGGESTIONS.find(
-      (group) => group.toLowerCase() === name.toLowerCase(),
+      (group) => formatMuscleGroup(group).toLowerCase() === label,
     ) ?? name
   );
 }
@@ -75,5 +84,6 @@ export function normalizeGroupNames(values: readonly string[]): string[] {
 
 /** "Peito · Tríceps · Ombros" — the compact form used in lists and labels. */
 export function formatGroupNames(names: readonly string[]): string {
-  return names.join(" · ");
+  // "Dorsal" from the list and a typed "Costas" are the same to who reads them.
+  return [...new Set(names.map(formatMuscleGroup))].join(" · ");
 }

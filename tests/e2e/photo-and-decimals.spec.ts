@@ -244,7 +244,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
   await other.getByLabel("Palavra-passe").fill("e2e-partner-password-123");
   await other.getByRole("button", { name: "Iniciar sessão" }).click();
   await expect(other).toHaveURL(/dashboard/);
-  await other.goto("/exercises");
+  await other.goto("/exercises?q=pec+deck+e2e");
   await expect(
     other.getByRole("article", { name: "Pec Deck E2E", exact: true }),
   ).toHaveCount(0);

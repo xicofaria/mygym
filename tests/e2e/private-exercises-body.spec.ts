@@ -52,28 +52,31 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
 }) => {
   await login(page);
   const name = `Máquina privada ${Date.now()}`;
+  const alias = `Só minha ${Date.now()}`;
   const id = await createExercise(page, name);
   const article = page.getByRole("article", { name, exact: true });
-  await article.getByRole("button", { name: `Editar ${name}` }).click();
-  await article.getByLabel("Nomes alternativos").fill("Máquina só minha");
+  await article.getByRole("link").click();
+  await page.getByRole("button", { name: `Editar ${name}` }).click();
+  await page.getByLabel("Nomes alternativos").fill(alias);
   const updatePromise = page.waitForRequest(actionRequest);
-  await article.getByRole("button", { name: "Guardar detalhes" }).click();
+  await page.getByRole("button", { name: "Guardar detalhes" }).click();
   const update = await updatePromise;
+  await expect(page.getByRole("button", { name: `Editar ${name}` })).toBeVisible();
+  await page.goto("/exercises?q=prensa+de+pernas");
+  await page.getByRole("article", { name: "Prensa de pernas", exact: true }).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Prensa de pernas" })).toBeVisible();
   await expect(
-    article.getByText("Máquina só minha", { exact: true }),
-  ).toBeVisible();
-  const base = page.getByRole("article", { name: "Prensa de pernas", exact: true });
-  await expect(
-    base.getByRole("button", { name: "Editar Prensa de pernas" }),
+    page.getByRole("button", { name: "Editar Prensa de pernas" }),
   ).toHaveCount(0);
-  const baseId = Number(
-    (await base.getByRole("link").getAttribute("href"))!.split("/").at(-1),
-  );
+  const baseId = Number(new URL(page.url()).pathname.split("/").at(-1));
   const updateArgs = JSON.parse(update.postData()!);
   expect(await replay(page, update, [baseId, updateArgs[1]])).toContain(
     "Só podes editar os teus exercícios privados",
   );
 
+  // Found by the name only its owner gave it.
+  await page.goto(`/exercises?q=${encodeURIComponent(alias)}`);
+  await page.waitForLoadState("networkidle");
   const favoritePromise = page.waitForRequest(actionRequest);
   await article
     .getByRole("button", { name: `Adicionar ${name} aos favoritos` })
@@ -86,7 +89,8 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   const context = await browser.newContext();
   const partner = await context.newPage();
   await login(partner, true);
-  await partner.goto("/exercises");
+  await partner.goto(`/exercises?q=${encodeURIComponent(name)}`);
+  await expect(partner.getByText(/^Nenhum exercício com/)).toBeVisible();
   await expect(partner.getByRole("article", { name, exact: true })).toHaveCount(
     0,
   );
@@ -136,11 +140,8 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   expect(await replay(partner, template)).toContain(
     "Um dos exercícios selecionados já não está disponível",
   );
-  await page.goto("/exercises");
-  await page.reload();
-  await expect(
-    article.getByText("Máquina só minha", { exact: true }),
-  ).toBeVisible();
+  await page.goto(`/exercises?q=${encodeURIComponent(alias)}`);
+  await expect(article).toContainText("Última vez (");
   await context.close();
 });
 
@@ -259,5 +260,6 @@ test("um exercício próprio diz como se regista e pode mudar com histórico", a
   expect([stored.measure, stored.muscle_group, stored.reps, stored.duration_s]).toEqual([
     "reps", "Resistência", 0, 1500,
   ]);
-  await expect(page.getByText(/^25\smin$/)).toBeVisible();
+  // In the history: until the page refreshes, a card still shows the same total.
+  await expect(page.locator("section").getByText(/^25\smin$/)).toBeVisible();
 });

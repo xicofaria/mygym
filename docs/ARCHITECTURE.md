@@ -141,7 +141,9 @@ marked `data-wide` gets two columns from the app layout. `registerHref` sends
 (`plannedWorkoutGroups`) independently of *which exercises* it starts from (the
 optional template). Groups are plain labels, not an entity — `MUSCLE_GROUP_SUGGESTIONS`
 in `src/lib/muscle-groups.ts` is only a shortcut, and any text the user types is
-equally valid, so never validate against the suggestion list.
+equally valid, so never validate against the suggestion list. Stored names are not
+always what is shown: "Dorsal" reads "Costas". Write a group on screen only through
+`formatMuscleGroup()`/`formatGroupNames()`, and never send their result to the server.
 `normalizeGroupNames()` (trim, collapse spaces, drop case-insensitive
 duplicates, cap at 8) is the single funnel every write goes through.
 The recurring weekly split has, per ISO weekday (1 = Monday … 7 = Sunday), either a
@@ -176,8 +178,16 @@ medidas e sem rascunho local; saltar não exige dados corporais. «Definir meta�
 `/calories?setup=goal`, que apenas apresenta/foca o formulário: não escreve uma
 meta nem aceita um dono fornecido no URL. A verificação de email continua intacta.
 
-**Feedback e preservação.** O catálogo reutiliza `getLastPerformanceByExercise`
-para separar a última sessão do máximo histórico. Os nomes em `WorkoutCard`
+**Página Exercícios.** `src/lib/exercise-list.ts` (puro, com testes) decide o que se
+lista: ao abrir, até 5 favoritos e 5 treinados há pouco; sem treinos, sugestões para
+começar; o resto só a pedido. Um filtro junta os grupos que as pessoas veem como um
+(Costas inclui Lombar) e soma-se à pesquisa; «Outros» só existe se algo ficasse fora.
+A vista vive no URL (`q`, `filtro`, `todos`) e segue para `/exercises/<id>`, para que
+«Voltar» devolva a mesma lista. Cada linha mostra a melhor série da última sessão
+(`bestText`). Criar abre `ExerciseForm` numa folha; editar está na página do exercício.
+Com `data-wide`, uma página usa a largura do computador (`(app)/layout.tsx`).
+
+**Feedback e preservação.** Os nomes em `WorkoutCard`
 ligam aos gráficos existentes: a linha do nome é tocável (mínimo 44 px), sem
 sublinhado, com chevron decorativo e foco visível por teclado. As séries ficam
 fora da ligação, com os aquecimentos numa linha própria; o cartão inteiro não é clicável. Peso corporal no dashboard mostra a variação da média semanal, em tom neutro.
