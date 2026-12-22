@@ -360,9 +360,10 @@ the client, one per intention to save, unique per account.
   Saving consumption computes grams server-side from the validated count/factor,
   snapshots that factor and remembers it for future new entries in one transaction.
   Editing history never updates catalogue conversion metadata or nutrition.
-- The first food photo needs an explicit tap after reading who receives it. That
+- The first food photo needs an explicit tap after reading the notice, which leaves
+  out the AI provider at the owner's request (2026-12-22). That
   consent is stored per device, account and provider, and only then are new photos
-  analysed at once. Keep the recipient visible and the way back available. Never
+  analysed at once. From then on keep the recipient visible and the way back available. Never
   auto-analyse over typed or saved values. Consent never skips the review. Read the
   consent when sending, not when the photo is chosen; the request names the provider
   shown and the server refuses any other. An answer never replaces values typed while

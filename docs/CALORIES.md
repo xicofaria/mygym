@@ -75,7 +75,7 @@ cartão e preencher os campos à mão é sempre um caminho válido.
 
 O consentimento fica neste dispositivo (`localStorage`, `src/lib/photo-consent.ts`),
 por conta e por fornecedor: mudar de fornecedor, de conta ou de telemóvel volta a
-perguntar. O destinatário continua sempre escrito junto dos botões, com o aviso
+perguntar. A partir daí, o destinatário fica escrito junto dos botões, com o aviso
 completo em **Saber mais** e **Perguntar antes de enviar** para voltar atrás. Não
 há envio automático ao editar um produto nem depois de a pessoa preencher campos.
 O consentimento lê-se no momento do envio: retirá-lo enquanto a fotografia é
@@ -86,8 +86,8 @@ ficam como estão e aparece **Usar valores da IA**.
 Escolher uma fotografia nova descarta a análise anterior — correspondências,
 proveniência e a caixa de revisão — para que nunca se guarde a tabela de uma
 imagem com a fotografia de outra. Escolher a fotografia leva o ecrã até ao aviso e ao
-botão de analisar; um erro da análise aparece junto dele, não no fim do formulário. O aviso antes de analisar identifica o
-fornecedor de IA e diz que nome, marca e código de barras seguem para o
+botão de analisar; um erro da análise aparece junto dele, não no fim do formulário. O aviso antes de analisar diz
+que nome, marca e código de barras seguem para o
 Open Food Facts.
 
 O modo rótulo pede apenas dados legíveis e admite ausência de correspondência.
