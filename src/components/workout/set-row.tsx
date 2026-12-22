@@ -1,11 +1,16 @@
 "use client";
 
 import type { ComponentProps, Dispatch } from "react";
+import { setText } from "@/lib/set-text";
 import type { WorkoutFormAction } from "./form-state";
 import { SetDetails } from "./set-details";
-import type { ExerciseHints } from "./exercise-hints";
+import type { SetField } from "./exercise-hints";
+import { isOptional, mainField } from "./set-fields";
 import {
+  isOld,
   isPending,
+  measureOf,
+  type OldSet,
   type RowError,
   type SetLabel,
   type WorkoutRow,
@@ -16,13 +21,27 @@ function effortText(rir: number): string {
   return rir === 1 ? "sobra 1" : `sobram ${rir}`;
 }
 
+const WHAT = { reps: "as repetições", duration: "a duração" };
+
+/** Says what the old set was and what happens to it. */
+function oldText(old: OldSet, row: WorkoutRow): string {
+  const text = setText(old, measureOf(row));
+  if (!isOld(row)) return `Substitui o que estava: ${text}.`;
+  const missing = WHAT[mainField(measureOf(row))];
+  if (!old.kept) return `Neste rascunho estava ${text}. Escreve ${missing}.`;
+  return row.done
+    ? `Guardado como ${text}. Fica assim enquanto não escreveres ${missing}.`
+    : `Guardado como ${text}. Desmarcado, vai ser removido.`;
+}
+
 const FIELD =
   "input min-w-0 px-1 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-zinc-500 aria-invalid:border-red-500 dark:placeholder:text-zinc-400";
 
 export function SetRow({
   index,
   label,
-  hints,
+  fields,
+  columns,
   row,
   last,
   current,
@@ -36,7 +55,9 @@ export function SetRow({
 }: {
   index: number;
   label: SetLabel;
-  hints: ExerciseHints;
+  fields: SetField[];
+  /** Of the grid, shared with the titles above. */
+  columns: string;
   row: WorkoutRow;
   /** Last of its exercise: the keyboard closes instead of going on. */
   last: boolean;
@@ -51,15 +72,25 @@ export function SetRow({
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
   const { name, of } = label;
-  const done = Boolean(row.done) && !isPending(row);
-  const warmup = row.kind === "warmup";
-  const effort = warmup || row.rir == null ? null : effortText(row.rir);
+  const measure = measureOf(row);
+  const cardio = measure === "cardio";
+  const done =
+    Boolean(row.done) && !isPending(row) && (!isOld(row) || row.old.kept);
+  const warmup = !cardio && row.kind === "warmup";
+  const effort =
+    warmup || row.rir == null || mainField(measure) !== "reps"
+      ? null
+      : effortText(row.rir);
   const detailsId = `set-details-${index}`;
   const errorId = `set-error-${index}`;
 
-  function field(name: "weight" | "reps", text: string) {
+  function field({ name, label: text, placeholder, ...input }: SetField) {
     const invalid = error?.field === name;
+    // Left empty in a set already done, it is empty: nothing in grey counts.
+    const suggested =
+      !(done && isOptional(name, measure)) && row.suggestion?.[name];
     return {
+      ...input,
       id: `${name}-${index}`,
       "data-set-field": name,
       "aria-label": `${text} ${of}`,
@@ -68,10 +99,10 @@ export function SetRow({
       className: FIELD,
       // Text, not number: a number field reports what it cannot parse as empty.
       type: "text",
-      enterKeyHint: last && name === "reps" ? "done" : "next",
+      enterKeyHint: last && name === fields.at(-1)?.name ? "done" : "next",
       autoComplete: "off",
-      placeholder: row.suggestion?.[name] || "—",
-      value: row[name],
+      placeholder: suggested || placeholder,
+      value: row[name] ?? "",
       onFocus: (event) => {
         event.currentTarget.select();
         onTouch();
@@ -88,31 +119,29 @@ export function SetRow({
   return (
     <div className="mt-2">
       {/* Side columns in px: with larger text they would take the fields' room. */}
-      <div className="grid grid-cols-[44px_1fr_1fr_44px_44px] items-center gap-1.5">
-        <span
-          aria-hidden="true"
-          className={`flex h-11 items-center justify-center rounded-xl font-semibold tabular-nums ${
-            warmup
-              ? "bg-amber-200 text-[11px] text-amber-950 dark:bg-amber-300"
-              : "bg-black/5 text-sm text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
-          } ${current ? "ring-2 ring-indigo-500" : ""}`}
-        >
-          {label.text}
-        </span>
-        <input
-          {...field("weight", hints.weightLabel)}
-          inputMode="decimal"
-          maxLength={16}
-        />
-        <input
-          {...field("reps", hints.repsLabel)}
-          inputMode="numeric"
-          maxLength={4}
-        />
+      <div
+        className="grid items-center gap-1.5"
+        style={{ gridTemplateColumns: columns }}
+      >
+        {!cardio && (
+          <span
+            aria-hidden="true"
+            className={`flex h-11 items-center justify-center rounded-xl font-semibold tabular-nums ${
+              warmup
+                ? "bg-amber-200 text-[11px] text-amber-950 dark:bg-amber-300"
+                : "bg-black/5 text-sm text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
+            } ${current ? "ring-2 ring-indigo-500" : ""}`}
+          >
+            {label.text}
+          </span>
+        )}
+        {fields.map((setField) => (
+          <input key={setField.name} {...field(setField)} />
+        ))}
         <button
           id={`done-${index}`}
           type="button"
-          aria-label={`Feita: ${name}`}
+          aria-label={`${cardio ? "Feito" : "Feita"}: ${name}`}
           aria-pressed={done}
           onClick={() => {
             onTouch();
@@ -156,6 +185,11 @@ export function SetRow({
           )}
         </button>
       </div>
+      {row.old && (
+        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+          {oldText(row.old, row)}
+        </p>
+      )}
       {error && (
         <p
           id={errorId}

@@ -1,21 +1,23 @@
 import { parseWeight } from "@/lib/decimal";
+import { fitsMeasure, type Measure, type SetValues } from "@/lib/exercise-measure";
 import { decimalInput, round } from "@/lib/format";
 import type { PerformedSet } from "@/lib/last-performance";
 import type { SetKind } from "@/lib/workout";
+import {
+  BLANK_FIELDS,
+  FIELD_NAMES,
+  fieldsFromSet,
+  isOptional,
+  isTimedMeasure,
+  mainField,
+  readFields,
+  sameFields,
+  type FieldName,
+  type SetFields,
+} from "./set-fields";
 
 /** Zero is a placeholder, never a catalogue choice or a valid persisted ID. */
 export const NO_EXERCISE = 0;
-
-/**
- * As typed. A set of a timed exercise fills `duration`, and `distance` if it is
- * cardio, instead of `reps`.
- */
-type SetValues = {
-  weight: string;
-  reps: string;
-  duration?: string;
-  distance?: string;
-};
 
 /**
  * Where a suggestion came from decides what may replace it:
@@ -29,14 +31,22 @@ type SetValues = {
 type SuggestionSource = "last" | "repeat" | "adjusted" | "own";
 
 /**
- * `weight` and `reps` hold only what the person did: typed or confirmed. What
- * they might do next waits in `suggestion`, shown in grey and never saved.
+ * The fields hold only what the person did: typed or confirmed. What they
+ * might do next waits in `suggestion`, shown in grey and never saved.
  */
-export type WorkoutRow = SetValues & {
+export type WorkoutRow = SetFields & {
   /** Stable while the form is open: an index moves when a set is removed. */
   id?: number;
   exerciseId: number;
-  suggestion?: SetValues & { source: SuggestionSource };
+  /** How its exercise is logged. Absent in older drafts, all in repetitions. */
+  measure?: Measure;
+  suggestion?: SetFields & { source: SuggestionSource };
+  /**
+   * A set written in a form its exercise no longer has, such as repetitions on
+   * a treadmill. Nobody can tell what they were, so it is never put in a field:
+   * it stays as it is until the right one is typed.
+   */
+  old?: OldSet;
   /** Already on the server: leaving it un-ticked deletes it. */
   saved?: boolean;
   /** Confirmed with ✓. A typed set is saved with or without it. */
@@ -46,44 +56,130 @@ export type WorkoutRow = SetValues & {
   rir?: number | null;
 };
 
-export const emptyRow = (exerciseId = NO_EXERCISE): WorkoutRow => ({
-  exerciseId,
-  reps: "",
-  weight: "",
-});
+/** `kept`: the workout being edited has it, so the server takes it back. */
+export type OldSet = SetValues & { kept: boolean };
+
+export const measureOf = (row: WorkoutRow): Measure => row.measure ?? "load";
+
+export const emptyRow = (
+  exerciseId = NO_EXERCISE,
+  measure: Measure = "load",
+): WorkoutRow => ({ exerciseId, measure, ...BLANK_FIELDS });
+
+const isBlank = (fields: SetFields) =>
+  FIELD_NAMES.every((name) => !fields[name]?.trim());
 
 /** Nothing typed nor confirmed: there is no set to save yet. */
 export function isPending(row: WorkoutRow): boolean {
-  return !row.weight.trim() && !row.reps.trim();
+  return isBlank(row) && !(row.old && row.done);
+}
+
+/** The old set is what this row still stands for. */
+export const isOld = (row: WorkoutRow): row is WorkoutRow & { old: OldSet } =>
+  row.old != null && isBlank(row);
+
+/** Every field that cannot be left empty was typed. */
+export function isComplete(row: WorkoutRow): boolean {
+  const measure = measureOf(row);
+  return Boolean(
+    row[mainField(measure)]?.trim() &&
+      (measure !== "load" || row.weight.trim()),
+  );
 }
 
 /** What each field shows, typed or suggested. */
-export function shownValues(row: WorkoutRow): SetValues {
+export function shownValues(row: WorkoutRow): Required<SetFields> {
+  const shown = (name: FieldName) => {
+    const typed = row[name] ?? "";
+    // Emptied after ✓: there was no extra load or no distance.
+    if (typed.trim() || (row.done && isOptional(name, measureOf(row))))
+      return typed;
+    return row.suggestion?.[name] ?? "";
+  };
   return {
-    weight: row.weight.trim() ? row.weight : (row.suggestion?.weight ?? ""),
-    reps: row.reps.trim() ? row.reps : (row.suggestion?.reps ?? ""),
+    weight: shown("weight"),
+    reps: shown("reps"),
+    duration: shown("duration"),
+    distance: shown("distance"),
   };
 }
 
 /** RIR is left out on purpose: it is how that day went, not a plan for today. */
 export function suggestedRow(
   exerciseId: number,
+  measure: Measure,
   set: PerformedSet,
   source: "last" | "repeat",
 ): WorkoutRow {
   return {
-    ...emptyRow(exerciseId),
+    ...emptyRow(exerciseId, measure),
     kind: set.kind,
-    suggestion: suggestionFrom(set, source),
+    suggestion: suggestionFrom(set, measure, source),
   };
 }
 
+/** None for a set logged in another form: its numbers mean something else. */
 function suggestionFrom(
   set: PerformedSet,
+  measure: Measure,
   source: "last" | "repeat",
 ): WorkoutRow["suggestion"] {
-  return { weight: decimalInput(set.weight), reps: String(set.reps), source };
+  return fitsMeasure(set, measure)
+    ? { ...fieldsFromSet(set, measure), source }
+    : undefined;
 }
+
+/** A stored set: in its fields, or beside them if the exercise changed form. */
+export function placeSet(
+  set: SetValues,
+  measure: Measure,
+  kept: boolean,
+): SetFields & { old?: OldSet } {
+  if (fitsMeasure(set, measure)) return fieldsFromSet(set, measure);
+  const { reps, weight, durationS, distanceM } = set;
+  return { ...BLANK_FIELDS, old: { reps, weight, durationS, distanceM, kept } };
+}
+
+/**
+ * A row of a draft, for the way its exercise is logged today: older drafts have
+ * minutes typed as repetitions, and the measure may have changed meanwhile.
+ */
+export function fitDraftRow(
+  row: WorkoutRow,
+  measure: Measure,
+  isKept: (set: SetValues) => boolean,
+): WorkoutRow {
+  const from = measureOf(row);
+  if (sameFields(from, measure)) {
+    // Bodyweight used to be a load of 0.
+    const bare = <T extends SetFields>(fields: T): T =>
+      measure === "reps" && from === "load" && parseWeight(fields.weight) === 0
+        ? { ...fields, weight: "" }
+        : fields;
+    return {
+      ...bare(row),
+      measure,
+      suggestion: row.suggestion && bare(row.suggestion),
+    };
+  }
+  const { id, exerciseId, saved, kind, rir } = row;
+  const next = { id, exerciseId, saved, kind, rir, measure };
+  const typed = !isBlank(row);
+  const own = typed || row.suggestion?.source === "own";
+  // On a treadmill the load was left empty: it is not missing here.
+  const read = readFields(shownValues(row), from === "load" ? "reps" : from, "");
+  const set = own && "values" in read ? { ...NO_VALUES, ...read.values } : row.old;
+  return set
+    ? { ...next, ...placeSet(set, measure, isKept(set)), done: typed || row.done }
+    : { ...next, ...BLANK_FIELDS };
+}
+
+const NO_VALUES: SetValues = {
+  reps: 0,
+  weight: 0,
+  durationS: null,
+  distanceM: null,
+};
 
 export function confirmRow(row: WorkoutRow): WorkoutRow {
   return { ...row, ...shownValues(row), done: true };
@@ -91,9 +187,10 @@ export function confirmRow(row: WorkoutRow): WorkoutRow {
 
 /** Values nobody changed since they were suggested still belong to the app. */
 function sourceOf(row: WorkoutRow): SuggestionSource {
-  const { weight, reps } = shownValues(row);
+  const shown = shownValues(row);
   const { suggestion } = row;
-  return suggestion?.weight === weight && suggestion.reps === reps
+  return suggestion &&
+    FIELD_NAMES.every((name) => shown[name] === (suggestion[name] ?? ""))
     ? suggestion.source
     : "own";
 }
@@ -103,14 +200,13 @@ function sourceOf(row: WorkoutRow): SuggestionSource {
  * theirs; a suggestion ticked by mistake goes back to being one.
  */
 export function unconfirmRow(row: WorkoutRow): WorkoutRow {
+  const values = shownValues(row);
   return {
     ...row,
-    weight: "",
-    reps: "",
-    suggestion: {
-      ...shownValues(row),
-      source: row.saved ? "own" : sourceOf(row),
-    },
+    ...BLANK_FIELDS,
+    suggestion: isBlank(values)
+      ? undefined
+      : { ...values, source: row.saved ? "own" : sourceOf(row) },
     done: false,
   };
 }
@@ -123,36 +219,41 @@ export function unconfirmRow(row: WorkoutRow): WorkoutRow {
 export function nextRow(row: WorkoutRow): WorkoutRow {
   const values = shownValues(row);
   return {
-    ...emptyRow(row.exerciseId),
+    ...emptyRow(row.exerciseId, row.measure),
     kind: "working",
-    suggestion:
-      values.weight || values.reps ? // A copy of a suggestion is as replaceable as the suggestion itself.
-          { ...values, source: sourceOf(row) }
-        : undefined,
+    // A copy of a suggestion is as replaceable as the suggestion itself.
+    suggestion: isBlank(values)
+      ? undefined
+      : { ...values, source: sourceOf(row) },
   };
 }
+
+/** Zero of a duration is not a smaller one: there would be no set. */
+const LIMITS = { weight: [0, 2000], reps: [1, 1000], duration: [1, 3600] } as const;
+export type AdjustableField = keyof typeof LIMITS;
 
 /** ± buttons: a suggestion stays a suggestion, a done set stays done. */
 export function adjustRow(
   row: WorkoutRow,
-  field: "weight" | "reps",
+  field: AdjustableField,
   delta: number,
 ): WorkoutRow {
   const shown = shownValues(row)[field];
-  const current = field === "weight" ? parseWeight(shown) : Number(shown);
+  const current = parseWeight(shown);
   if (!shown || !Number.isFinite(current)) return row;
-  const [min, max] = field === "weight" ? [0, 2000] : [1, 1000];
-  const value = decimalInput(
-    round(Math.min(max, Math.max(min, current + delta)), 3),
-  );
+  const [min, max] = LIMITS[field];
+  const next = round(Math.min(max, Math.max(min, current + delta)), 3);
+  // No extra load is an empty field, never "0 kg".
+  const none = next === 0 && isOptional(field, measureOf(row));
+  const value = none ? "" : decimalInput(next);
   const { suggestion } = row;
-  const typed = row[field].trim();
+  const typed = (row[field] ?? "").trim();
   return {
     ...row,
     [field]: typed ? value : row[field],
     // Also under a ticked one, so un-ticking knows nothing was typed.
     suggestion:
-      suggestion && (!typed || row[field] === suggestion[field])
+      suggestion && (none || !typed || row[field] === suggestion[field])
         ? {
             ...suggestion,
             [field]: value,
@@ -168,18 +269,20 @@ const suggestsLast = (row: WorkoutRow) =>
 
 /** Nothing in it, or only what a new date replaces. */
 const isOpen = (row: WorkoutRow) =>
-  isPending(row) && (!row.suggestion || suggestsLast(row));
+  isPending(row) && !row.old && (!row.suggestion || suggestsLast(row));
 
-const isOwn = (row: WorkoutRow) =>
-  !isPending(row) || row.suggestion?.source === "own";
+/** Typed, saved or done by the person, ticked or not. */
+export const isOwn = (row: WorkoutRow) =>
+  !isPending(row) || row.old != null || row.suggestion?.source === "own";
 
 /** `set` as the suggestion of a row that keeps its identity and its RIR. */
 function openRow(
   row: WorkoutRow | undefined,
   exerciseId: number,
+  measure: Measure,
   set: PerformedSet,
 ): WorkoutRow {
-  const suggested = suggestedRow(exerciseId, set, "last");
+  const suggested = suggestedRow(exerciseId, measure, set, "last");
   return row ? { ...suggested, id: row.id, rir: row.rir, saved: row.saved } : suggested;
 }
 
@@ -207,28 +310,44 @@ export function refreshSession(
   exerciseId: number,
   session: readonly PerformedSet[] = [],
 ): WorkoutRow[] {
+  const measure = measureOf(group[0]);
   const untouched = group.every((row) => isOpen(row) && row.rir == null);
   if (untouched && session.length > 0)
     return session.map((set, position) =>
-      openRow(group[position], exerciseId, set),
+      openRow(group[position], exerciseId, measure, set),
     );
   return group.map((row, position) => {
     const set = session[position];
-    if (!set) return row;
-    if (isOpen(row)) return openRow(row, exerciseId, set);
-    return row.suggestion ? row : { ...row, suggestion: suggestionFrom(set, "last") };
+    // Ticking an old set must not turn it into the one suggested.
+    if (!set || row.old) return row;
+    if (isOpen(row)) return openRow(row, exerciseId, measure, set);
+    return row.suggestion
+      ? row
+      : { ...row, suggestion: suggestionFrom(set, measure, "last") };
   });
 }
 
+/** Whether changing to an exercise logged like `measure` discards sets. */
+export const losesSets = (group: readonly WorkoutRow[], measure: Measure) =>
+  group.some(
+    (row) =>
+      isOwn(row) && (row.old != null || !sameFields(measureOf(row), measure)),
+  );
+
 /**
  * Another exercise for these rows. What the person did or prepared moves with
- * it; suggestions belonged to the previous exercise and are replaced.
+ * it; suggestions belonged to the previous exercise and are replaced. Nothing
+ * moves to an exercise logged in another form: 60 kg × 8 is no duration.
  */
 export function changeExercise(
-  group: readonly WorkoutRow[],
+  previous: readonly WorkoutRow[],
   exerciseId: number,
+  measure: Measure,
   session: readonly PerformedSet[] = [],
 ): WorkoutRow[] {
+  const group = previous.filter(
+    (row) => !row.old && sameFields(measureOf(row), measure),
+  );
   const started = group.some(isOwn);
   const rows: WorkoutRow[] = [];
   for (
@@ -238,38 +357,44 @@ export function changeExercise(
   ) {
     const row = group[position];
     const set = session[position];
-    if (row && isOwn(row))
+    if (row && isOwn(row)) {
+      const fitted = fitDraftRow(row, measure, () => false);
       rows.push({
-        ...row,
+        ...fitted,
         exerciseId,
         suggestion:
-          row.suggestion?.source === "own"
-            ? row.suggestion
-            : set && suggestionFrom(set, "last"),
+          fitted.suggestion?.source === "own"
+            ? fitted.suggestion
+            : set && suggestionFrom(set, measure, "last"),
       });
-    else if (set) rows.push(openRow(row, exerciseId, set));
+    }
+    else if (set) rows.push(openRow(row, exerciseId, measure, set));
     // Blank rows came from the person; suggested ones leave with their session.
     else if (row && !row.suggestion && (started || session.length === 0))
-      rows.push({ ...row, exerciseId });
+      rows.push({ ...row, exerciseId, measure });
   }
   return rows.length > 0
     ? rows
-    : [{ ...emptyRow(exerciseId), id: group[0]?.id }];
+    : [{ ...emptyRow(exerciseId, measure), id: group[0]?.id }];
 }
 
 /** The field to correct, so the form can take the person there. */
 export type RowError = {
   index: number;
-  field: "exercise" | "weight" | "reps" | "duration" | "distance";
+  field: "exercise" | FieldName;
   message: string;
 };
 
-/** Consecutive sets of the same exercise render as one block. */
+/**
+ * Consecutive sets of the same exercise render as one block. Cardio has no
+ * sets: each entry is a block, also twice in a row on the same machine.
+ */
 export function groupRows(rows: readonly WorkoutRow[]) {
   return rows.reduce<{ exerciseId: number; indices: number[] }[]>(
     (groups, row, index) => {
       const last = groups.at(-1);
-      if (last?.exerciseId === row.exerciseId) last.indices.push(index);
+      if (last?.exerciseId === row.exerciseId && measureOf(row) !== "cardio")
+        last.indices.push(index);
       else groups.push({ exerciseId: row.exerciseId, indices: [index] });
       return groups;
     },
@@ -281,7 +406,7 @@ export function groupRows(rows: readonly WorkoutRow[]) {
 export type SetLabel = {
   /** In the narrow first column. */
   text: string;
-  /** "série 2 de Supino", "aquecimento 1 de Supino" */
+  /** "série 2 de Supino", "aquecimento 1 de Supino"; for cardio "Passadeira" */
   name: string;
   /** "da série 2 de Supino", "do aquecimento 1 de Supino" */
   of: string;
@@ -296,12 +421,18 @@ export function labelRows(
   exerciseNames: ReadonlyMap<number, string>,
 ): SetLabel[] {
   const counters = new Map<string, number>();
-  return rows.map(({ exerciseId, kind }) => {
-    const warmup = kind === "warmup";
+  return rows.map((row) => {
+    const { exerciseId } = row;
+    const cardio = measureOf(row) === "cardio";
+    const warmup = !cardio && row.kind === "warmup";
     const key = `${exerciseId}:${warmup}`;
     const number = (counters.get(key) ?? 0) + 1;
     counters.set(key, number);
     const exercise = exerciseNames.get(exerciseId);
+    if (cardio) {
+      const name = `${exercise ?? "cardio"}${number > 1 ? ` (${number})` : ""}`;
+      return { text: "", name, of: `de ${name}` };
+    }
     const name =
       `${warmup ? "aquecimento" : "série"} ${number}` +
       (exercise ? ` de ${exercise}` : "");
@@ -328,35 +459,29 @@ export function readRow(
   { of }: SetLabel,
   exerciseName: string | undefined,
 ): { entry: WorkoutEntry } | { error: Omit<RowError, "index"> } {
-  const fail = (field: RowError["field"], message: string) => ({
-    error: { field, message },
-  });
-
   if (exerciseName == null)
-    return fail("exercise", "Escolhe o exercício destas séries.");
-  if (!row.weight.trim())
-    return fail(
-      "weight",
-      `Falta o peso ${of}. Se for só o peso do corpo, escreve 0.`,
-    );
-  const weight = parseWeight(row.weight);
-  if (!(weight >= 0 && weight <= 2000))
-    return fail("weight", `O peso ${of} tem de estar entre 0 e 2000 kg.`);
-  if (!row.reps.trim())
-    return fail("reps", `Faltam as repetições ${of}.`);
-  const reps = Number(row.reps);
-  if (!(Number.isInteger(reps) && reps >= 1 && reps <= 1000))
-    return fail(
-      "reps",
-      `As repetições ${of} têm de ser um número inteiro entre 1 e 1000.`,
-    );
+    return {
+      error: {
+        field: "exercise",
+        message: "Escolhe o exercício destas séries.",
+      },
+    };
+  const measure = measureOf(row);
+  const { exerciseId, kind, rir } = row;
+  if (isOld(row) && row.old.kept) {
+    const { reps, weight, durationS, distanceM } = row.old;
+    return {
+      entry: { exerciseId, reps, weight, durationS, distanceM, kind, rir },
+    };
+  }
+  const read = readFields(row, measure, of);
+  if ("error" in read) return read;
   return {
     entry: {
-      exerciseId: row.exerciseId,
-      reps,
-      weight,
-      kind: row.kind,
-      rir: row.rir,
+      exerciseId,
+      ...read.values,
+      kind,
+      ...(!isTimedMeasure(measure) && { rir }),
     },
   };
 }

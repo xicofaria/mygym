@@ -1,5 +1,6 @@
 import { useId } from "react";
-import type { WorkoutRow } from "./set-rows";
+import { isTimedMeasure } from "./set-fields";
+import { measureOf, type WorkoutRow } from "./set-rows";
 
 /** By value of `rir`: repetitions left in reserve. */
 const EFFORT = ["Nenhuma", "1", "2", "3", "4", "5 ou mais"];
@@ -20,13 +21,16 @@ export function SetDetails({
   onRemove: () => void;
 }) {
   const labelId = useId();
-  const warmup = row.kind === "warmup";
+  const measure = measureOf(row);
+  const timed = isTimedMeasure(measure);
+  const warmup = measure !== "cardio" && row.kind === "warmup";
   return (
     <div
       id={id}
       className="mt-2 flex flex-col gap-2 rounded-xl bg-black/5 p-3 dark:bg-white/5"
     >
-      {!warmup && (
+      {/* Without repetitions there are none left to do. */}
+      {!warmup && !timed && (
         <>
           <p id={labelId} className="text-sm">
             Quantas repetições ainda conseguias fazer?{" "}
@@ -52,25 +56,34 @@ export function SetDetails({
         </>
       )}
       <div className="flex flex-wrap justify-between gap-x-4">
-        <button
-          type="button"
-          className="min-h-11 text-left text-sm font-semibold text-indigo-600 dark:text-indigo-400"
-          onClick={() =>
-            // Nobody takes a warm-up near the limit: its effort means nothing.
-            onChange(warmup ? { kind: "working" } : { kind: "warmup", rir: null })
-          }
-        >
-          {warmup
-            ? "Marcar como série normal"
-            : "Marcar como série de aquecimento"}
-        </button>
+        {(warmup || !timed) && (
+          <button
+            type="button"
+            className="min-h-11 text-left text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+            onClick={() =>
+              // Nobody takes a warm-up near the limit: its effort means nothing.
+              onChange(
+                warmup ? { kind: "working" } : { kind: "warmup", rir: null },
+              )
+            }
+          >
+            {warmup
+              ? "Marcar como série normal"
+              : "Marcar como série de aquecimento"}
+          </button>
+        )}
         <button
           type="button"
           className="min-h-11 text-left text-sm text-zinc-700 dark:text-zinc-300"
           aria-label={`Remover ${name}`}
           onClick={onRemove}
         >
-          Remover {warmup ? "aquecimento" : "série"}
+          Remover{" "}
+          {measure === "cardio"
+            ? "exercício"
+            : warmup
+              ? "aquecimento"
+              : "série"}
         </button>
       </div>
     </div>

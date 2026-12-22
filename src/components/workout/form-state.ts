@@ -1,4 +1,9 @@
-import { decimalInput } from "@/lib/format";
+import {
+  fitsMeasure,
+  isTimed,
+  type Measure,
+  type SetValues,
+} from "@/lib/exercise-measure";
 import { isPlausibleDate } from "@/lib/workout-calendar";
 import type { LastPerformance, PerformedSet } from "@/lib/last-performance";
 import {
@@ -6,16 +11,23 @@ import {
   changeExercise,
   confirmRow,
   dropLastSession,
+  emptyRow,
+  fitDraftRow,
   groupRows,
+  isComplete,
   isPending,
+  measureOf,
   nextRow,
   NO_EXERCISE,
+  placeSet,
   refreshSession,
   suggestedRow,
   unconfirmRow,
+  type AdjustableField,
   type RowError,
   type WorkoutRow,
 } from "./set-rows";
+import { sameFields } from "./set-fields";
 
 type StoredSet = PerformedSet & { exerciseId: number; rir: number | null };
 
@@ -39,6 +51,13 @@ export type WorkoutDraftData = {
 
 type FormRow = WorkoutRow & { id: number };
 
+/** How each exercise of the catalogue is logged; `load` when it is not there. */
+type Measures = ReadonlyMap<number, Measure>;
+
+/** The server takes back the form a workout already has for an exercise. */
+const formKey = (exerciseId: number, set: Pick<SetValues, "durationS">) =>
+  `${exerciseId}:${isTimed(set)}`;
+
 /**
  * The fields and the local-draft lifecycle change together: every edit marks
  * the form dirty, and restoring a draft replaces fields and flags at once.
@@ -46,6 +65,9 @@ type FormRow = WorkoutRow & { id: number };
 export type WorkoutFormState = WorkoutDraftData & {
   rows: FormRow[];
   suggestionsDate: string | null;
+  /** Both as the form opened, to read a draft with. */
+  measures: Measures;
+  keptForms: ReadonlySet<string>;
   /** Another exercise is being chosen. Always so while there are no sets. */
   choosing: boolean;
   /** Never reused, so state kept by row ID cannot land on another set. */
@@ -68,14 +90,20 @@ export type WorkoutFormAction =
   | { type: "updateRow"; index: number; patch: Partial<WorkoutRow> }
   | { type: "confirm"; indices: number[] }
   | { type: "unconfirm"; index: number }
-  | { type: "adjust"; index: number; field: "weight" | "reps"; delta: number }
+  | { type: "adjust"; index: number; field: AdjustableField; delta: number }
   | { type: "addSet"; after: number }
   | { type: "removeRow"; index: number }
-  | { type: "useExercise"; exerciseId: number; session?: PerformedSet[] }
+  | {
+      type: "useExercise";
+      exerciseId: number;
+      measure?: Measure;
+      session?: PerformedSet[];
+    }
   | {
       type: "setGroupExercise";
       indices: number[];
       exerciseId: number;
+      measure?: Measure;
       session?: PerformedSet[];
     }
   /** What came before `date` is known. */
@@ -91,7 +119,9 @@ export type WorkoutFormAction =
 function initialRows(
   start: WorkoutStart,
   performance: LastPerformance,
+  measures: Measures,
 ): WorkoutRow[] {
+  const measure = (exerciseId: number) => measures.get(exerciseId) ?? "load";
   switch (start.type) {
     case "blank":
       return [];
@@ -102,19 +132,43 @@ function initialRows(
           ...changeExercise(
             [],
             exerciseId,
-            sessionAfter(rows, exerciseId, performance[exerciseId]?.sets),
+            measure(exerciseId),
+            sessionAfter(
+              rows,
+              exerciseId,
+              measure(exerciseId),
+              performance[exerciseId]?.sets,
+            ),
           ),
         ],
         [],
       );
     case "repeat":
-      return start.sets.map((set) => suggestedRow(set.exerciseId, set, "repeat"),
-      );
+      return start.sets.reduce<WorkoutRow[]>((rows, set) => {
+        const { exerciseId } = set;
+        if (fitsMeasure(set, measure(exerciseId)))
+          return [
+            ...rows,
+            suggestedRow(exerciseId, measure(exerciseId), set, "repeat"),
+          ];
+        const [last] = sessionAfter(
+          rows,
+          exerciseId,
+          measure(exerciseId),
+          performance[exerciseId]?.sets,
+        );
+        return appendUnfilled(
+          rows,
+          last
+            ? suggestedRow(exerciseId, measure(exerciseId), last, "last")
+            : emptyRow(exerciseId, measure(exerciseId)),
+        );
+      }, []);
     case "edit":
       return start.sets.map((set) => ({
         exerciseId: set.exerciseId,
-        weight: decimalInput(set.weight),
-        reps: String(set.reps),
+        measure: measure(set.exerciseId),
+        ...placeSet(set, measure(set.exerciseId), true),
         kind: set.kind,
         rir: set.rir,
         saved: true,
@@ -123,15 +177,33 @@ function initialRows(
   }
 }
 
-/** Sets of the last session not yet laid out by an earlier block. */
+/**
+ * Three old "sets" of a treadmill were one effort: with nothing of them left,
+ * they are one entry to fill in and not three.
+ */
+function appendUnfilled(
+  rows: readonly WorkoutRow[],
+  row: WorkoutRow,
+): WorkoutRow[] {
+  const again =
+    measureOf(row) === "cardio" && rows.at(-1)?.exerciseId === row.exerciseId;
+  return again ? [...rows] : [...rows, row];
+}
+
+/**
+ * Sets of the last session not yet laid out by an earlier block, of those
+ * logged the way the exercise is today. A block of cardio takes only one.
+ */
 function sessionAfter(
   earlier: readonly WorkoutRow[],
   exerciseId: number,
+  measure: Measure,
   session: readonly PerformedSet[] = [],
 ): readonly PerformedSet[] {
-  return session.slice(
-    earlier.filter((row) => row.exerciseId === exerciseId).length,
-  );
+  const from = earlier.filter((row) => row.exerciseId === exerciseId).length;
+  return session
+    .filter((set) => fitsMeasure(set, measure))
+    .slice(from, measure === "cardio" ? from + 1 : undefined);
 }
 
 export function initialWorkoutFormState({
@@ -139,14 +211,22 @@ export function initialWorkoutFormState({
   date,
   notes,
   performance,
+  measures = new Map(),
 }: {
   start: WorkoutStart;
   date: string;
   notes?: string;
   performance: LastPerformance;
+  measures?: Measures;
 }): WorkoutFormState {
-  const rows = initialRows(start, performance);
+  const rows = initialRows(start, performance, measures);
   return {
+    measures,
+    keptForms: new Set(
+      start.type === "edit"
+        ? start.sets.map((set) => formKey(set.exerciseId, set))
+        : [],
+    ),
     date,
     notes: notes ?? "",
     ...identify(rows, 1),
@@ -198,11 +278,21 @@ function restoreDraft(
   state: WorkoutFormState,
   draft: WorkoutDraftData,
 ): WorkoutFormState {
-  const known = draft.suggestionsDate === draft.date;
-  // Older drafts hold blank sets waiting for an exercise. Typed ones stay.
-  const rows = draft.rows.filter(
-    (row) => row.exerciseId !== NO_EXERCISE || !isPending(row),
-  );
+  let known = draft.suggestionsDate === draft.date;
+  const rows = draft.rows.reduce<WorkoutRow[]>((fitted, row) => {
+    // Older drafts hold blank sets waiting for an exercise. Typed ones stay.
+    if (row.exerciseId === NO_EXERCISE && isPending(row)) return fitted;
+    const measure = state.measures.get(row.exerciseId) ?? measureOf(row);
+    const next = fitDraftRow(row, measure, (set) =>
+      state.keptForms.has(formKey(row.exerciseId, set)),
+    );
+    if (sameFields(measureOf(row), measure)) return [...fitted, next];
+    // Its suggestions were in the other form: ask for them again.
+    known = false;
+    return isPending(next) && !next.old
+      ? appendUnfilled(fitted, next)
+      : [...fitted, next];
+  }, []);
   return {
     ...state,
     date: draft.date,
@@ -283,20 +373,23 @@ export function workoutFormReducer(
         ),
       );
     case "addSet":
-      return editRows(state, (rows) => [
-        ...rows.slice(0, action.after),
+      return editRows(state, (rows) => {
+        const source = rows[action.after];
         // Asking for another set is how a typed one is finished.
-        rows[action.after].weight.trim() && rows[action.after].reps.trim()
-          ? { ...rows[action.after], done: true }
-          : rows[action.after],
-        nextRow(rows[action.after]),
-        ...rows.slice(action.after + 1),
-      ]);
+        const above = isComplete(source) ? { ...source, done: true } : source;
+        return [
+          ...rows.slice(0, action.after),
+          above,
+          nextRow(above),
+          ...rows.slice(action.after + 1),
+        ];
+      });
     case "removeRow":
       return editRows(state, (rows) =>
         rows.filter((_, index) => index !== action.index),
       );
-    case "useExercise":
+    case "useExercise": {
+      const { exerciseId, measure = "load", session } = action;
       // Choosing an exercise is not an edit yet: with nothing done there is no
       // workout to keep as a draft.
       return {
@@ -304,14 +397,17 @@ export function workoutFormReducer(
           ...state.rows,
           ...changeExercise(
             [],
-            action.exerciseId,
-            sessionAfter(state.rows, action.exerciseId, action.session),
+            exerciseId,
+            measure,
+            sessionAfter(state.rows, exerciseId, measure, session),
           ),
         ]),
         choosing: false,
       };
+    }
     case "setGroupExercise": {
       const { rows } = state;
+      const { exerciseId, measure = "load", session } = action;
       const first = action.indices[0];
       const before = rows.slice(0, first);
       const group = action.indices.map((index) => rows[index]);
@@ -320,8 +416,9 @@ export function workoutFormReducer(
           ...before,
           ...changeExercise(
             group,
-            action.exerciseId,
-            sessionAfter(before, action.exerciseId, action.session),
+            exerciseId,
+            measure,
+            sessionAfter(before, exerciseId, measure, session),
           ),
           ...rows.slice(first + group.length),
         ]),
@@ -336,14 +433,16 @@ export function workoutFormReducer(
           state,
           groupRows(state.rows).reduce<WorkoutRow[]>((rows, group) => {
             const { exerciseId } = group;
+            const current = group.indices.map((index) => state.rows[index]);
             return [
               ...rows,
               ...refreshSession(
-                group.indices.map((index) => state.rows[index]),
+                current,
                 exerciseId,
                 sessionAfter(
                   rows,
                   exerciseId,
+                  measureOf(current[0]),
                   action.performance[exerciseId]?.sets,
                 ),
               ),
