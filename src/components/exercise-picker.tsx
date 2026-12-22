@@ -26,6 +26,7 @@ export function ExercisePicker({
 }) {
   const [searching, setSearching] = useState(false);
   const select = useRef<HTMLSelectElement>(null);
+  const firstResult = useRef<HTMLButtonElement>(null);
   const [search, setSearch] = useState("");
   const matching = exercises.filter((ex) => matchesExercise(ex, search));
   const favorite = matching.filter((ex) => favoriteIds.includes(ex.id));
@@ -36,6 +37,14 @@ export function ExercisePicker({
     (ex) => !favoriteIds.includes(ex.id) && !recentIds.includes(ex.id),
   );
   const selected = exercises.find((ex) => ex.id === value);
+  const results = search.trim()
+    ? [...favorite, ...recent, ...remaining].slice(0, 6)
+    : [];
+  function choose(id: number) {
+    onChange(id);
+    setSearch("");
+    setSearching(false);
+  }
   return (
     <div className="flex flex-col gap-2">
       {(value === 0 || searching) && (
@@ -53,9 +62,26 @@ export function ExercisePicker({
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             e.preventDefault();
-            select.current?.focus();
+            (firstResult.current ?? select.current)?.focus();
           }}
         />
+      )}
+      {/* A closed list says nothing about what was just typed. */}
+      {results.length > 0 && (
+        <ul aria-label="Resultados" className="flex flex-col gap-1">
+          {results.map((ex, index) => (
+            <li key={ex.id}>
+              <button
+                ref={index === 0 ? firstResult : undefined}
+                type="button"
+                className="min-h-11 w-full rounded-xl bg-black/5 px-3 text-left text-sm font-semibold hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20"
+                onClick={() => choose(ex.id)}
+              >
+                {ex.name}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       <div className="flex gap-2">
       <select
@@ -65,11 +91,7 @@ export function ExercisePicker({
         aria-describedby={error}
         className="input min-w-0 flex-1 font-semibold aria-invalid:border-red-500"
         value={value}
-        onChange={(e) => {
-          onChange(Number(e.target.value));
-          setSearch("");
-          setSearching(false);
-        }}
+        onChange={(e) => choose(Number(e.target.value))}
       >
         <option value={0} disabled>Escolher exercício</option>
         {selected && !matching.some((ex) => ex.id === value) && (

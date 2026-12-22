@@ -47,7 +47,7 @@ export function latestPerformance(
     latest[exerciseId] = {
       workoutId,
       date: date.toISOString().slice(0, 10),
-      summary: working.map(fmtSet).join(" · "),
+      summary: working.map(fmtSet).join(", "),
       sets: session.map(({ reps, weight, kind }) => ({ reps, weight, kind })),
     };
   }

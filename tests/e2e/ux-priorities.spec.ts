@@ -83,7 +83,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   await expect(page.getByRole("button", { name: "A guardar…", exact: true })).toBeDisabled();
   await expect(page.getByLabel("Peso (kg) da série 1")).toBeDisabled();
   await expect(page.getByLabel("Exercício 1", { exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "+ Exercício", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "+ Adicionar outro exercício", exact: true })).toBeDisabled();
   expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("gym-tracker:workout-draft:user-"))?.[1])).toContain('"40"');
   release();
   await expect(page.getByRole("alert").filter({ hasText: "Sem ligação" })).toBeVisible();
@@ -127,7 +127,7 @@ test("catálogo separa a última sessão do máximo e novo bloco não escolhe ex
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await newWorkout(page, "2026-01-12", "30");
-  await page.getByRole("button", { name: "+ Exercício", exact: true }).click();
+  await page.getByRole("button", { name: "+ Adicionar outro exercício", exact: true }).click();
   await expect(page.getByLabel("Exercício 2", { exact: true })).toHaveValue("0");
   await expect(page.getByLabel("Exercício 1", { exact: true })).not.toHaveValue("0");
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
@@ -213,7 +213,7 @@ test("retoma encontra o contexto e distingue continuar de começar hoje sem perd
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("8");
   await page.getByLabel("Peso (kg) da série 1").fill("32,5");
-  await page.getByRole("button", { name: "Voltar — manter rascunho", exact: true }).click();
+  await page.getByRole("link", { name: "Treinos", exact: true }).click();
   await page.goto("/dashboard");
   const resume = page.getByRole("link", { name: "Continuar treino de 05/01/2026", exact: true });
   await expect(resume).toHaveAttribute("href", "/workouts/new?date=2026-01-05&resume=1");
@@ -222,7 +222,7 @@ test("retoma encontra o contexto e distingue continuar de começar hoje sem perd
   await expect(page.getByLabel("Peso (kg) da série 1")).toBeDisabled();
   await page.getByRole("button", { name: "Começar um treino hoje", exact: true }).click();
   await expect(page).toHaveURL(/session=/);
-  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("");
+  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveCount(0);
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("10");
   await page.getByRole("link", { name: "Início", exact: true }).click();
@@ -235,10 +235,10 @@ test("retoma encontra o contexto e distingue continuar de começar hoje sem perd
   await expect(page.getByRole("button", { name: "Continuar este treino", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Data", { exact: true })).toHaveValue("2026-01-05");
   page.once("dialog", dialog => dialog.dismiss());
-  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
+  await page.getByRole("button", { name: "Descartar treino", exact: true }).click();
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("32,5");
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
+  await page.getByRole("button", { name: "Descartar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.goto("/dashboard");
   await expect(resume).toHaveCount(0);

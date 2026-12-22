@@ -289,7 +289,7 @@ test("o rascunho de treino sobrevive a uma perda de ligação", async ({
   await page.goto("/workouts");
   await page.goto("/workouts/new");
   await expect(
-    page.getByText("Recuperámos o rascunho guardado neste dispositivo."),
+    page.getByText("Rascunho recuperado."),
   ).toBeVisible();
   await expect(page.getByLabel("Repetições da série 1")).toHaveValue("11");
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("35");
@@ -341,7 +341,7 @@ test("um rascunho do formulário em branco não substitui uma data pedida no URL
   await page.goto(`/workouts/new?date=${planned}`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel("Data")).toHaveValue(planned);
-  await expect(page.getByLabel("Repetições da série 1")).toHaveValue("");
+  await expect(page.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
 
   // That form keeps its own draft, so offline recovery still works per URL.
   await chooseExercise(page);

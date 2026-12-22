@@ -11,7 +11,6 @@ export function ExerciseChoice({
   favoriteIds,
   recentIds,
   onChoose,
-  onPhoto,
   onCancel,
 }: {
   position: number;
@@ -19,13 +18,14 @@ export function ExerciseChoice({
   favoriteIds: number[];
   recentIds: number[];
   onChoose: (exerciseId: number) => void;
-  /** Takes the person to the photo card, below the sets. */
-  onPhoto: () => void;
   /** Absent while there is nothing to go back to. */
   onCancel?: () => void;
 }) {
   return (
-    <section aria-label="Escolher exercício">
+    <section aria-label="Escolher exercício" className="card p-3">
+      <p aria-hidden="true" className="label">
+        Exercício {position}
+      </p>
       <ExercisePicker
         exercises={exercises}
         value={NO_EXERCISE}
@@ -34,24 +34,15 @@ export function ExerciseChoice({
         recentIds={recentIds}
         onChange={onChoose}
       />
-      <div className="mt-1 flex items-center justify-between">
+      {onCancel && (
         <button
           type="button"
-          className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
-          onClick={onPhoto}
+          className="mt-1 min-h-11 w-full text-sm font-semibold text-zinc-700 dark:text-zinc-300"
+          onClick={onCancel}
         >
-          Fotografar máquina
+          Cancelar
         </button>
-        {onCancel && (
-          <button
-            type="button"
-            className="min-h-11 px-2 text-sm font-semibold text-zinc-600 dark:text-zinc-300"
-            onClick={onCancel}
-          >
-            Cancelar
-          </button>
-        )}
-      </div>
+      )}
     </section>
   );
 }

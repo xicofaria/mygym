@@ -186,7 +186,12 @@ function editRows(
   state: WorkoutFormState,
   rows: (current: WorkoutRow[]) => WorkoutRow[],
 ): WorkoutFormState {
-  return { ...withRows(state, rows(state.rows)), dirty: true };
+  return {
+    ...withRows(state, rows(state.rows)),
+    dirty: true,
+    // Said once: from here on it is simply the workout being typed.
+    restoredDraft: false,
+  };
 }
 
 function restoreDraft(

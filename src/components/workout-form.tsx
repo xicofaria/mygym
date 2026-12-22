@@ -14,7 +14,6 @@ import { useRouter, unstable_rethrow } from "next/navigation";
 import { createWorkout, updateWorkout } from "@/app/(app)/workouts/actions";
 import { fmtDate, plural, toDateInputValue } from "@/lib/format";
 import {
-  DRAFT_NOT_KEPT_ON_LEAVE,
   DRAFT_RESTORED,
   draftFailureMessage,
 } from "@/lib/draft-messages";
@@ -27,6 +26,7 @@ import type { LastPerformance } from "@/lib/last-performance";
 import { isSubmissionId, newSubmissionId } from "@/lib/submission-id";
 import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
+import { SuggestedExerciseForm } from "@/components/suggested-exercise-form";
 import { RestTimer, type RestTimerHandle } from "@/components/rest-timer";
 import {
   labelOwnDuplicates,
@@ -50,10 +50,11 @@ import {
   confirmRow,
   groupRows,
   isPending,
+  labelRows,
   readRow,
   readRows,
-  setNumbers,
 } from "./workout/set-rows";
+import { WorkoutDate } from "./workout/workout-date";
 import { useLastPerformance } from "./workout/use-last-performance";
 
 type Ex = SearchableExercise;
@@ -140,6 +141,8 @@ export function WorkoutForm({
     // A draft restored on the same date may still be missing its suggestions.
   }, [date, lastPerformance, suggestionsDate]);
   const [pending, start] = useTransition();
+  /** Open below the sets, for whoever does not find the exercise. */
+  const [helper, setHelper] = useState<"photo" | "create" | null>(null);
   const submittingRef = useRef(false);
   /** Kept in the draft: a reload, or another tab with it, saves the same workout. */
   const submissionIdRef = useRef("");
@@ -298,7 +301,16 @@ export function WorkoutForm({
     // The block, not the field: a phone would open its keyboard over the sets.
     field?.closest("section")?.focus({ preventScroll: true });
   }
-  function goToPhoto() {
+  function addCreated(exercise: { id: number; name: string }) {
+    setExtraExercises((current) =>
+      current.some((ex) => ex.id === exercise.id)
+        ? current
+        : [...current, { ...exercise, userId }],
+    );
+    addExercise(exercise.id);
+  }
+  function openPhoto() {
+    flushSync(() => setHelper("photo"));
     const camera = formRef.current?.querySelector<HTMLButtonElement>(
       '[aria-label="Identificação por fotografia"] button',
     );
@@ -326,7 +338,7 @@ export function WorkoutForm({
     .map(([id]) => Number(id));
 
   const groups = groupRows(rows);
-  const numbers = setNumbers(rows);
+  const labels = labelRows(rows, exerciseNames);
   const pendingSets = rows.filter(isPending).length;
   const deletedSets = rows.filter((row) => row.saved && isPending(row)).length;
   const newPendingSets = pendingSets - deletedSets;
@@ -335,7 +347,7 @@ export function WorkoutForm({
     for (const index of indices) {
       const read = readRow(
         confirmRow(rows[index]),
-        numbers[index],
+        labels[index],
         exerciseNames.get(rows[index].exerciseId),
       );
       if ("error" in read) {
@@ -350,6 +362,17 @@ export function WorkoutForm({
   // Typing up a session from another day is not training: nobody is resting.
   function startRest() {
     if (isTrainingDay(date, Date.now())) restRef.current?.setDone();
+  }
+
+  function discard() {
+    const question =
+      workoutId == null
+        ? "Descartar este treino? O que escreveste é apagado deste dispositivo."
+        : "Descartar as alterações deste treino? O treino guardado não muda.";
+    if (!window.confirm(question)) return;
+    removeLocalDraft(localStorage, draftKey);
+    dispatch({ type: "discarded" });
+    router.push("/workouts");
   }
 
   function addSet(after: number) {
@@ -375,31 +398,21 @@ export function WorkoutForm({
         <button type="button" className="btn-ghost" onClick={() => router.push(`/workouts/new?session=${crypto.randomUUID()}`)}>Começar um treino hoje</button>
       </section>}
       <fieldset disabled={pending || needsResumeChoice || !draftReady} className="contents">
-      {/* One line, with photo and notes after the sets: on a phone the first
-          set has to be on screen, above the fixed bars. */}
-      <div className="flex items-center gap-3">
-        <label className="label mb-0" htmlFor="workout-date">
-          Data
-        </label>
-        <input
-          id="workout-date"
-          type="date"
-          className="input min-w-0 flex-1"
-          value={date}
-          onChange={(e) => dispatch({ type: "date", value: e.target.value })}
-          required
-        />
-      </div>
+      {restoredDraft && (
+        <p
+          role="status"
+          className="text-sm font-medium text-amber-700 dark:text-amber-300"
+        >
+          {DRAFT_RESTORED}
+        </p>
+      )}
+      <WorkoutDate
+        value={date}
+        onChange={(value) => dispatch({ type: "date", value })}
+      />
 
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">Exercícios e séries</h2>
-        <span className="text-xs text-zinc-500">
-          {pendingSets > 0
-            ? `${rows.length - pendingSets} de ${plural(rows.length, "série feita", "séries feitas")}`
-            : plural(rows.length, "série", "séries")}
-        </span>
-      </div>
-      <div className="flex flex-col gap-5">
+      <h2 className="sr-only">Exercícios e séries</h2>
+      <div className="flex flex-col gap-4">
         {groups.map((group, position) => (
           <SetGroup
             // Not the first row's ID: removing that set would remount the block.
@@ -409,7 +422,7 @@ export function WorkoutForm({
             exerciseName={exerciseNames.get(group.exerciseId)}
             indices={group.indices}
             rows={rows}
-            numbers={numbers}
+            labels={labels}
             error={rowError}
             exercises={allExercises}
             favoriteIds={favoriteIds}
@@ -428,43 +441,76 @@ export function WorkoutForm({
             favoriteIds={favoriteIds}
             recentIds={recentIds}
             onChoose={addExercise}
-            onPhoto={goToPhoto}
             onCancel={rows.length > 0 ? cancelChoice : undefined}
           />
         )}
       </div>
 
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">
-        ✓ marca a série como feita. A marca aquecimento. O que escreves fica
-        guardado, mesmo sem ✓; os valores a cinzento são sugestões e não ficam.
-      </p>
+      {rows.length > 0 && (
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          Só fica guardado o que escreves ou marcas com ✓. Os valores a cinzento
+          são sugestões.
+        </p>
+      )}
 
       {!choosing && (
         <button
           ref={addExerciseRef}
           type="button"
-          className="btn-ghost min-h-11"
+          className="btn-ghost min-h-12"
           onClick={chooseExercise}
         >
-          + Exercício
+          + Adicionar outro exercício
         </button>
       )}
 
-      <MachinePhotoPicker
-        provider={aiProvider}
-        exercises={allExercises}
-        disabled={pending}
-        onSelect={addExercise}
-        onChooseFromList={chooseExercise}
-        onCreated={(exercise) => {
-          setExtraExercises((current) =>
-            current.some((ex) => ex.id === exercise.id)
-              ? current
-              : [...current, { ...exercise, userId }],
-          );
-          addExercise(exercise.id);
-        }}
-      />
+      <section aria-labelledby="missing-exercise">
+        <p
+          id="missing-exercise"
+          className="text-sm text-zinc-600 dark:text-zinc-400"
+        >
+          Não encontras o exercício?
+        </p>
+        <div className="flex flex-wrap gap-x-6">
+          <button
+            type="button"
+            aria-expanded={helper === "photo"}
+            className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+            onClick={openPhoto}
+          >
+            Fotografar máquina
+          </button>
+          <button
+            type="button"
+            aria-expanded={helper === "create"}
+            className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+            onClick={() => setHelper(helper === "create" ? null : "create")}
+          >
+            Criar exercício
+          </button>
+        </div>
+        {helper === "create" && (
+          <SuggestedExerciseForm
+            suggestion={{ name: "", muscleGroup: "", aliases: "", equipment: "" }}
+            disabled={pending}
+            onCreated={(exercise) => {
+              setHelper(null);
+              addCreated(exercise);
+            }}
+            onCancel={() => setHelper(null)}
+          />
+        )}
+        {helper === "photo" && (
+          <MachinePhotoPicker
+            provider={aiProvider}
+            exercises={allExercises}
+            disabled={pending}
+            onSelect={addExercise}
+            onChooseFromList={chooseExercise}
+            onCreated={addCreated}
+          />
+        )}
+      </section>
 
       <div>
         <label className="label" htmlFor="workout-notes">
@@ -481,21 +527,25 @@ export function WorkoutForm({
             if (e.key === "Enter") e.currentTarget.blur();
           }}
         />
+        {dirty && (
+          <div className="mt-1 flex items-center justify-between gap-4">
+            <p role="status" className="text-xs text-zinc-600 dark:text-zinc-400">
+              {pending || error
+                ? ""
+                : draftSaved
+                  ? "Rascunho guardado neste dispositivo"
+                  : "Não foi possível guardar o rascunho neste dispositivo. Mantém o formulário aberto até guardar o treino."}
+            </p>
+            <button
+              type="button"
+              className="min-h-11 shrink-0 text-sm font-semibold text-red-700 dark:text-red-400"
+              onClick={discard}
+            >
+              {workoutId == null ? "Descartar treino" : "Descartar alterações"}
+            </button>
+          </div>
+        )}
       </div>
-
-      {restoredDraft && !error && (
-        <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-          {DRAFT_RESTORED}
-        </p>
-      )}
-
-      {dirty && !pending && !error && (
-        <p role="status" className="text-xs text-zinc-500 dark:text-zinc-400">
-          {draftSaved
-            ? "Rascunho guardado neste dispositivo. Falta guardar o treino no servidor."
-            : "Não foi possível guardar o rascunho neste dispositivo. Mantém o formulário aberto até guardar o treino."}
-        </p>
-      )}
 
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-10 -mx-4 border-t border-black/10 bg-background px-4 pt-3 pb-4 dark:border-white/10">
         {error && (
@@ -534,19 +584,6 @@ export function WorkoutForm({
         </button>
         </div>
       </div>
-      <button type="button" className="btn-ghost min-h-11" onClick={() => {
-        if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate, submissionId: submissionIdRef.current })) {
-          setError(DRAFT_NOT_KEPT_ON_LEAVE);
-          return;
-        }
-        router.push("/workouts");
-      }}>Voltar — manter rascunho</button>
-      <button type="button" className="btn-ghost min-h-11" onClick={() => {
-        if (dirty && !window.confirm("Descartar as alterações deste treino? O rascunho será removido deste dispositivo.")) return;
-        removeLocalDraft(localStorage, draftKey);
-        dispatch({ type: "discarded" });
-        router.push("/workouts");
-      }}>Descartar alterações</button>
       </fieldset>
     </form>
   );
