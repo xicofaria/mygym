@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  /* Native controls (date icon, pickers) follow the theme too. */
+  color-scheme: light dark;
   --chart-tick: #52525b;
   --chart-trend: #4f46e5;
   --background: #f4f4f5;

@@ -58,7 +58,7 @@ export function DayNav({
       <input
         type="date"
         aria-label="Data do diário"
-        className="input min-w-0 flex-1 text-center dark:[color-scheme:dark]"
+        className="input min-w-0 flex-1 text-center"
         max={today}
         value={date}
         onChange={(e) => {
