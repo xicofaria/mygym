@@ -1,5 +1,6 @@
 import { removeLocalDraft } from "./local-draft";
 import { isDateKey } from "./workout-calendar";
+import { MEASURES, type Measure, type SetValues } from "./exercise-measure";
 import type { SetKind } from "./workout";
 
 const WORKOUT_DRAFT_PREFIX = "gym-tracker:workout-draft:";
@@ -13,13 +14,32 @@ type WorkoutDraft = {
     exerciseId: number;
     reps: string;
     weight: string;
-    suggestion?: { reps: string; weight: string; source: "last" | "repeat" | "own" };
+    duration?: string;
+    distance?: string;
+    suggestion?: { reps: string; weight: string; duration?: string; distance?: string; source: "last" | "repeat" | "own" };
     done?: boolean;
+    /** Absent in drafts from before exercises had one. */
+    measure?: Measure;
+    old?: SetValues & { kept: boolean };
     kind?: SetKind;
     rir?: number | null;
   }[];
   /** Missing in drafts from before 0013; checked where it is used. */
   submissionId?: unknown;
+};
+
+const isOptionalText = (value: unknown) =>
+  value === undefined || typeof value === "string";
+
+const isOldSet = (old: unknown) => {
+  if (typeof old !== "object" || old === null) return false;
+  const { reps, weight, durationS, distanceM } = old as Partial<SetValues>;
+  return (
+    typeof reps === "number" &&
+    typeof weight === "number" &&
+    (durationS === null || typeof durationS === "number") &&
+    (distanceM === null || typeof distanceM === "number")
+  );
 };
 
 export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
@@ -33,10 +53,15 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
     draft.rows.every(row => row !== null && typeof row === "object" &&
       Number.isSafeInteger(row.exerciseId) && row.exerciseId >= 0 &&
       typeof row.reps === "string" && typeof row.weight === "string" &&
+      isOptionalText(row.duration) && isOptionalText(row.distance) &&
+      (row.measure === undefined || MEASURES.includes(row.measure)) &&
+      (row.old === undefined || isOldSet(row.old)) &&
       (row.suggestion === undefined || (row.suggestion !== null &&
         typeof row.suggestion === "object" &&
         typeof row.suggestion.reps === "string" &&
-        typeof row.suggestion.weight === "string")));
+        typeof row.suggestion.weight === "string" &&
+        isOptionalText(row.suggestion.duration) &&
+        isOptionalText(row.suggestion.distance))));
 }
 
 /** Account-scoped key; `scope` separates forms opened with different prefills. */

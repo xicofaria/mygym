@@ -104,6 +104,8 @@ test("an older draft loses its blank sets without an exercise, never typed ones"
 const set = (weight: number, reps: number, kind: "working" | "warmup" = "working") => ({
   weight,
   reps,
+  durationS: null,
+  distanceM: null,
   kind,
 });
 const session = (...sets: ReturnType<typeof set>[]) => ({

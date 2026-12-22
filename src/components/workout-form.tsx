@@ -12,7 +12,7 @@ import {
 import { flushSync } from "react-dom";
 import { useRouter, unstable_rethrow } from "next/navigation";
 import { createWorkout, updateWorkout } from "@/app/(app)/workouts/actions";
-import { fmtDate, plural, toDateInputValue } from "@/lib/format";
+import { fmtDate, toDateInputValue } from "@/lib/format";
 import {
   DRAFT_RESTORED,
   draftFailureMessage,
@@ -22,6 +22,7 @@ import {
   removeLocalDraft,
   writeLocalDraft,
 } from "@/lib/local-draft";
+import type { Measure } from "@/lib/exercise-measure";
 import type { LastPerformance } from "@/lib/last-performance";
 import { isSubmissionId, newSubmissionId } from "@/lib/submission-id";
 import { showToast } from "@/lib/toast";
@@ -46,11 +47,14 @@ import {
 } from "./workout/form-state";
 import { ExerciseChoice } from "./workout/exercise-choice";
 import { SetGroup } from "./workout/set-group";
+import { pendingText } from "./workout/pending-text";
 import {
   confirmRow,
   groupRows,
-  isPending,
+  isComplete,
   labelRows,
+  losesSets,
+  measureOf,
   readRow,
   readRows,
 } from "./workout/set-rows";
@@ -109,6 +113,7 @@ export function WorkoutForm({
       date: initialDate ?? toDateInputValue(),
       notes: initialNotes,
       performance: initialPerformance,
+      measures: new Map(exercises.map((ex) => [ex.id, ex.measure])),
     },
     initialWorkoutFormState,
   );
@@ -214,7 +219,7 @@ export function WorkoutForm({
     const { entries } = read;
     if (entries.length === 0) {
       setError(
-        "Ainda não há séries feitas. Toca em ✓ nas que fizeste ou escreve o peso e as repetições.",
+        "Ainda não há séries feitas. Toca em ✓ no que fizeste ou escreve os valores.",
       );
       return;
     }
@@ -286,7 +291,14 @@ export function WorkoutForm({
     );
   }
 
-  function addExercise(exerciseId: number) {
+  const measureById = (exerciseId: number) =>
+    allExercises.find((ex) => ex.id === exerciseId)?.measure ?? "load";
+
+  /** One just created is not in the list yet: its measure comes with it. */
+  function addExercise(
+    exerciseId: number,
+    measure: Measure = measureById(exerciseId),
+  ) {
     const at = rows.length;
     // The choice, or the photo card below the sets, gives way to the new ones.
     flushSync(() => {
@@ -294,21 +306,44 @@ export function WorkoutForm({
       dispatch({
         type: "useExercise",
         exerciseId,
+        measure,
         session: lastPerformance?.[exerciseId]?.sets,
       });
     });
-    const field = document.getElementById(`weight-${at}`);
+    const field = document.getElementById(`done-${at}`);
     field?.scrollIntoView({ block: "center" });
     // The block, not the field: a phone would open its keyboard over the sets.
     field?.closest("section")?.focus({ preventScroll: true });
   }
-  function addCreated(exercise: { id: number; name: string }) {
+  function changeExercise(indices: number[], exerciseId: number) {
+    const measure = measureById(exerciseId);
+    const group = indices.map((index) => rows[index]);
+    if (
+      losesSets(group, measure) &&
+      !window.confirm(
+        `${exerciseNames.get(exerciseId)} regista-se de outra forma. O que escreveste em ${exerciseNames.get(group[0].exerciseId)} sai deste treino. Trocar de exercício?`,
+      )
+    )
+      return;
+    dispatch({
+      type: "setGroupExercise",
+      indices,
+      exerciseId,
+      measure,
+      session: lastPerformance?.[exerciseId]?.sets,
+    });
+  }
+  function addCreated(exercise: {
+    id: number;
+    name: string;
+    measure: Measure;
+  }) {
     setExtraExercises((current) =>
       current.some((ex) => ex.id === exercise.id)
         ? current
         : [...current, { ...exercise, userId }],
     );
-    addExercise(exercise.id);
+    addExercise(exercise.id, exercise.measure);
     showToast(`«${exercise.name}» criado e adicionado ao treino.`);
   }
   function togglePhoto() {
@@ -342,9 +377,7 @@ export function WorkoutForm({
 
   const groups = groupRows(rows);
   const labels = labelRows(rows, exerciseNames);
-  const pendingSets = rows.filter(isPending).length;
-  const deletedSets = rows.filter((row) => row.saved && isPending(row)).length;
-  const newPendingSets = pendingSets - deletedSets;
+  const unsaved = pendingText(rows);
 
   function confirmSets(indices: number[]) {
     for (const index of indices) {
@@ -359,7 +392,9 @@ export function WorkoutForm({
       }
     }
     dispatch({ type: "confirm", indices });
-    startRest();
+    // Nobody rests between sets of a treadmill.
+    if (indices.some((index) => measureOf(rows[index]) !== "cardio"))
+      startRest();
   }
 
   // Typing up a session from another day is not training: nobody is resting.
@@ -379,8 +414,7 @@ export function WorkoutForm({
   }
 
   function addSet(after: number) {
-    const { done, weight, reps } = rows[after];
-    if (!done && weight.trim() && reps.trim()) startRest();
+    if (!rows[after].done && isComplete(rows[after])) startRest();
     dispatch({ type: "addSet", after });
   }
 
@@ -433,6 +467,7 @@ export function WorkoutForm({
             lastPerformance={lastPerformance}
             onConfirm={confirmSets}
             onAddSet={addSet}
+            onChangeExercise={changeExercise}
             onEmpty={focusSearch}
             dispatch={dispatch}
           />
@@ -443,7 +478,7 @@ export function WorkoutForm({
             exercises={allExercises}
             favoriteIds={favoriteIds}
             recentIds={recentIds}
-            onChoose={addExercise}
+            onChoose={(exerciseId) => addExercise(exerciseId)}
             onCancel={rows.length > 0 ? cancelChoice : undefined}
           />
         )}
@@ -508,7 +543,7 @@ export function WorkoutForm({
             provider={aiProvider}
             exercises={allExercises}
             disabled={pending}
-            onSelect={addExercise}
+            onSelect={(exerciseId) => addExercise(exerciseId)}
             onChooseFromList={chooseExercise}
             onCreated={addCreated}
           />
@@ -559,16 +594,9 @@ export function WorkoutForm({
             {error}
           </p>
         )}
-        {pendingSets > 0 && pendingSets < rows.length && !error && (
+        {unsaved && !error && (
           <p className="mb-2 text-xs text-zinc-600 dark:text-zinc-400">
-            {[
-              deletedSets > 0 &&
-                plural(deletedSets, "série desmarcada vai ser removida", "séries desmarcadas vão ser removidas"),
-              newPendingSets > 0 &&
-                plural(newPendingSets, "série por fazer não fica guardada", "séries por fazer não ficam guardadas"),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {unsaved}
           </p>
         )}
         <div className="flex gap-2">

@@ -7,6 +7,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { MEASURES } from "../lib/exercise-measure";
 
 /**
  * Data model for private accounts with a common exercise catalogue.
@@ -73,6 +74,10 @@ export const exercises = sqliteTable(
     secondaryMuscleGroup: text("secondary_muscle_group"),
     aliases: text("aliases").notNull().default(""),
     equipment: text("equipment").notNull().default(""),
+    /** What a set of it is made of; see `exercise-measure.ts`. */
+    measure: text("measure", { enum: MEASURES })
+      .notNull()
+      .default("load"),
     createdAt: integer("created_at", { mode: "timestamp" })
       .notNull()
       .default(sql`(unixepoch())`),
@@ -149,6 +154,7 @@ export const sets = sqliteTable("sets", {
     .notNull()
     .references(() => exercises.id, { onDelete: "cascade" }),
   setNumber: integer("set_number").notNull(),
+  /** 0 exactly when `durationS` is set: dropping NOT NULL would rebuild the table. */
   reps: integer("reps").notNull(),
   weight: real("weight").notNull(),
   // Validated in the workout actions: a CHECK would force a table rebuild.
@@ -157,6 +163,10 @@ export const sets = sqliteTable("sets", {
     .default("working"),
   /** Repetitions in reserve, 0–5; null when not recorded. */
   rir: integer("rir"),
+  /** Seconds, for holds and cardio; null for sets counted in repetitions. */
+  durationS: integer("duration_s"),
+  /** Metres, for cardio; null when not recorded. */
+  distanceM: integer("distance_m"),
 }, (table) => [
   index("sets_workout_idx").on(table.workoutId),
   index("sets_exercise_idx").on(table.exerciseId),

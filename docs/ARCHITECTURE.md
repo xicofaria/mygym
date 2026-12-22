@@ -171,7 +171,8 @@ fora da ligação, com os aquecimentos numa linha própria; o cartão inteiro n�
 um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
 como exercício persistido. Campos, séries e estado do rascunho vivem num único
 `useReducer` puro (`src/components/workout/form-state.ts`, com testes unitários);
-as regras de uma série (sugestão, ✓, ajuste, validação) estão em `workout/set-rows.ts`.
+as regras de uma série (sugestão, ✓, ajuste) estão em `workout/set-rows.ts` e os campos,
+unidades e limites de cada tipo de registo em `workout/set-fields.ts`.
 Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-row.tsx`;
 `workout/exercise-choice.tsx` escolhe o exercício seguinte antes de existirem séries.
 `latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão; ao mudar
@@ -234,7 +235,7 @@ fundo soma `env(safe-area-inset-*)`.
 **Relatório semanal.** `getWeeklyReport` (`report-queries.ts`) lê os dados de uma conta
 e `calculateWeeklyReport` (`weekly-report.ts`, puro) calcula-os. A página, o cartão
 «A tua semana» (`week-card.tsx`, no Início) e o email usam os mesmos cálculos e a
-mesma redação (`weekly-report-text.ts`): alterar um texto ou uma métrica muda os três.
+mesma redação (`weekly-report-text.ts` e `set-text.ts`): alterar um texto ou uma métrica muda os três.
 `?semana=` aceita `atual`, `anterior` ou uma data da semana (usada pelo email).
 A tendência de peso vem de `weeklyWeightChange` (`body-progress.ts`). Regras em
 [DOMAIN_RULES](DOMAIN_RULES.md#training-metrics-and-weekly-report).

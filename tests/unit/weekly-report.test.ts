@@ -30,10 +30,12 @@ const row = (
   dateKey,
   exerciseId: 1,
   exercise: "Supino plano",
-  muscleGroup: "Peito",
+  measure: "load",
   kind: "working",
   weight,
   reps,
+  durationS: null,
+  distanceM: null,
   ...extra,
 });
 
@@ -91,17 +93,47 @@ test("records are ranked by relative gain, whatever their type", () => {
   assert.deepEqual(records.map((record) => record.exercise), ["Fundos", "Elevações", "Prensa"]);
 });
 
-test("cardio minutes are neither a record nor an effective set, but still a workout", () => {
-  const cardio = { exerciseId: 9, muscleGroup: "Cardio" };
+const cardio = { exerciseId: 9, exercise: "Passadeira", measure: "cardio" } as const;
+
+test("cardio has its own line and is neither a record, a set nor volume", () => {
   const week = training([
-    row(1, "2026-08-01", 0, 20, cardio),
-    row(2, "2026-09-01", 0, 35, cardio),
-    row(3, "2026-09-02", 0, 10, cardio),
+    row(1, "2026-08-01", 0, 0, { ...cardio, durationS: 600 }),
+    row(2, "2026-09-01", 0, 0, { ...cardio, durationS: 1800, distanceM: 5000 }),
+    row(2, "2026-09-01", 0, 0, { ...cardio, durationS: 300 }),
+    row(3, "2026-09-02", 0, 0, { ...cardio, durationS: 1200, distanceM: 1400 }),
     row(3, "2026-09-02", 50, 10),
   ]);
   assert.equal(week.sets, 1);
+  assert.equal(week.volume, 500);
   assert.equal(week.workouts, 2);
   assert.deepEqual(week.records, []);
+  assert.deepEqual(week.cardio, { sessions: 2, durationS: 3300, distanceM: 6400 });
+});
+
+test("repetitions typed for cardio count as a workout and are not added up", () => {
+  const week = training([
+    row(1, "2026-08-01", 0, 20, cardio),
+    row(2, "2026-09-01", 0, 35, cardio),
+  ]);
+  assert.deepEqual(
+    { ...week, records: week.records.length },
+    { workouts: 1, sets: 0, volume: 0, cardio: null, records: 0 },
+  );
+});
+
+test("the first hold with a duration is a mark, whatever was typed before", () => {
+  const plank = { exerciseId: 5, exercise: "Prancha", measure: "time" } as const;
+  const old = row(1, "2026-08-01", 0, 90, plank);
+  const held = (workoutId: number, day: string, durationS: number) =>
+    row(workoutId, day, 0, 0, { ...plank, durationS });
+  assert.deepEqual(training([old, held(2, "2026-09-01", 45)]).records, []);
+  const [record] = training([
+    old,
+    held(2, "2026-09-01", 45),
+    held(3, "2026-09-03", 60),
+  ]).records;
+  assert.equal(record.type, "time");
+  assert.equal(record.durationS, 60);
 });
 
 test("averages use completed days only and say how many", () => {
@@ -212,4 +244,20 @@ test("the email carries the same figures as the page and skips what is missing",
       "Relatório completo: https://example.com/relatorios",
     ].join("\n"),
   );
+});
+
+test("the email of a cardio week says what was done and never 0 kg", () => {
+  const { text } = weeklyReportEmail(
+    calculateWeeklyReport({
+      ...base,
+      sets: [row(1, "2026-09-01", 0, 0, { ...cardio, durationS: 1500, distanceM: 3200 })],
+    }),
+    "Ana",
+    "https://example.com/relatorios",
+  );
+  assert.match(
+    text.replaceAll("\u00a0", " "),
+    /- Treinos: 1\n- Cardio: 1 sessão · 25 min · 3,2 km\n/,
+  );
+  assert.ok(!text.includes("0\u00a0kg"));
 });

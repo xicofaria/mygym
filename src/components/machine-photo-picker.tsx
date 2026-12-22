@@ -7,6 +7,7 @@ import {
   readApiResponse,
   requestErrorMessage,
 } from "@/lib/action-failure";
+import type { Measure } from "@/lib/exercise-measure";
 import { preparePhoto } from "@/lib/prepare-photo";
 import { AIThinking } from "./ai-thinking";
 import { AIPhotoPrompt, photoRecipient } from "./ai-photo-prompt";
@@ -27,7 +28,7 @@ export function MachinePhotoPicker({
 }: {
   exercises: { id: number; name: string }[];
   onSelect: (exerciseId: number) => void;
-  onCreated?: (exercise: { id: number; name: string }) => void;
+  onCreated?: (exercise: { id: number; name: string; measure: Measure }) => void;
   /** Takes the person to the manual picker of a set without an exercise. */
   onChooseFromList: () => void;
   disabled?: boolean;
@@ -155,7 +156,7 @@ export function MachinePhotoPicker({
     }
   }
 
-  function created(exercise: { id: number; name: string }) {
+  function created(exercise: { id: number; name: string; measure: Measure }) {
     if (onCreated) onCreated(exercise);
     else onSelect(exercise.id);
     clear();

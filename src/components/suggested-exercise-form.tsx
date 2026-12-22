@@ -4,9 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createExercise } from "@/app/(app)/exercises/actions";
 import { EQUIPMENT } from "@/lib/exercise-catalog";
-import { MUSCLE_GROUP_SUGGESTIONS } from "@/lib/muscle-groups";
+import { suggestMeasure, type Measure } from "@/lib/exercise-measure";
+import { knownMuscleGroup } from "@/lib/muscle-groups";
 import type { ExerciseSuggestion } from "@/lib/recognition-contract";
 import { useAction } from "@/lib/use-action";
+import { MeasureField, MuscleGroupField } from "./exercise-fields";
 
 /** Reviews an AI-suggested exercise before it joins the private catalogue. */
 export function SuggestedExerciseForm({
@@ -17,7 +19,7 @@ export function SuggestedExerciseForm({
 }: {
   suggestion: ExerciseSuggestion;
   disabled: boolean;
-  onCreated: (exercise: { id: number; name: string }) => void;
+  onCreated: (exercise: { id: number; name: string; measure: Measure }) => void;
   onCancel: () => void;
 }) {
   const router = useRouter();
@@ -27,6 +29,9 @@ export function SuggestedExerciseForm({
     aliases: suggestion.aliases,
     equipment: suggestion.equipment,
   });
+  // Follows the other fields until the person chooses.
+  const [chosen, setChosen] = useState<Measure | null>(null);
+  const measure = chosen ?? suggestMeasure(form);
   const { pending, error, run } = useAction();
 
   function create() {
@@ -37,16 +42,17 @@ export function SuggestedExerciseForm({
       async () => {
         const res = await createExercise({
           name: form.name,
-          muscleGroup: form.muscleGroup,
+          muscleGroup: knownMuscleGroup(form.muscleGroup),
           aliases: form.aliases,
           equipment: form.equipment,
+          measure,
         });
         if (!res.error && "id" in res) id = res.id;
         return res;
       },
       () => {
         router.refresh();
-        if (typeof id === "number") onCreated({ id, name });
+        if (typeof id === "number") onCreated({ id, name, measure });
         else onCancel();
       },
     );
@@ -72,21 +78,11 @@ export function SuggestedExerciseForm({
           onChange={(e) => setForm({ ...form, name: e.target.value })}
         />
       </label>
-      <label className="label">
-        Grupo muscular
-        <input
-          className="input"
-          maxLength={40}
-          list="suggestion-muscle-groups"
-          value={form.muscleGroup}
-          onChange={(e) => setForm({ ...form, muscleGroup: e.target.value })}
-        />
-        <datalist id="suggestion-muscle-groups">
-          {MUSCLE_GROUP_SUGGESTIONS.map((group) => (
-            <option key={group} value={group} />
-          ))}
-        </datalist>
-      </label>
+      <MeasureField value={measure} onChange={setChosen} />
+      <MuscleGroupField
+        value={form.muscleGroup}
+        onChange={(muscleGroup) => setForm({ ...form, muscleGroup })}
+      />
       <label className="label">
         Equipamento
         <select

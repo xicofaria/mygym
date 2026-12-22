@@ -1,5 +1,5 @@
 import { chooseExercise } from "./exercise-selection";
-import { registerFreshAccount } from "./fresh-account";
+import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { createClient } from "@libsql/client";
 import { expect, test, type Page, type Request } from "@playwright/test";
 
@@ -217,4 +217,48 @@ test("body decimals preserve precision, reject malformed optional fields and kee
         ).length,
     ),
   ).toBe(0);
+});
+
+test("um exercício próprio diz como se regista e pode mudar com histórico", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await page.goto("/exercises");
+  await page.getByRole("button", { name: "+ Novo exercício" }).click();
+  await page.getByLabel("Nome do exercício", { exact: true }).fill("Corrida na rua");
+  await expect(page.getByRole("radio", { name: "Peso e repetições" })).toBeChecked();
+  await page.getByLabel("Grupo muscular").selectOption("Cardio");
+  await expect(page.getByRole("radio", { name: "Cardio (duração)" })).toBeChecked();
+  await page.getByRole("button", { name: "Adicionar exercício", exact: true }).click();
+  const article = page.getByRole("article", { name: "Corrida na rua", exact: true });
+  await expect(article).toBeVisible();
+
+  await queryE2e(
+    "INSERT INTO workouts (user_id, date) SELECT id, 1788825600 FROM users WHERE email = ?",
+    [email],
+  );
+  await queryE2e(
+    "INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight, duration_s) SELECT w.id, e.id, 1, 0, 0, 1500 FROM workouts w JOIN users u ON u.id = w.user_id JOIN exercises e ON e.user_id = u.id WHERE u.email = ?",
+    [email],
+  );
+  // A group typed before there was a list is kept until another is chosen.
+  await queryE2e(
+    "UPDATE exercises SET muscle_group = 'Resistência' WHERE user_id = (SELECT id FROM users WHERE email = ?)",
+    [email],
+  );
+  await article.getByRole("link").click();
+  await page.getByRole("button", { name: "Editar Corrida na rua" }).click();
+  await expect(page.getByLabel("Grupo muscular")).toHaveValue("Resistência");
+  await page.getByText("Só repetições").click();
+  await expect(page.getByText("O que já registaste fica como está.")).toBeVisible();
+  await page.getByRole("button", { name: "Guardar detalhes" }).click();
+  await expect(page.getByRole("button", { name: "Editar Corrida na rua" })).toBeVisible();
+
+  const [stored] = await queryE2e(
+    "SELECT e.measure, e.muscle_group, s.reps, s.duration_s FROM exercises e JOIN users u ON u.id = e.user_id JOIN sets s ON s.exercise_id = e.id WHERE u.email = ?",
+    [email],
+  );
+  expect([stored.measure, stored.muscle_group, stored.reps, stored.duration_s]).toEqual([
+    "reps", "Resistência", 0, 1500,
+  ]);
+  // In the history: until the page refreshes, a card still shows the same total.
+  await expect(page.locator("section").getByText(/^25\smin$/)).toBeVisible();
 });
