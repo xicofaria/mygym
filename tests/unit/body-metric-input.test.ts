@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bodyMetricInputSchema } from "../../src/lib/body-metric-input";
+import {
+  bodyMetricInputSchema,
+  bodyMetricRules,
+} from "../../src/lib/body-metric-input";
+import { fieldErrors } from "../../src/lib/field-rules";
 
 test("body metrics preserve comma/dot precision and optional blanks", () => {
   const value = bodyMetricInputSchema.parse({
@@ -88,4 +92,26 @@ test("a height in metres becomes centimetres and other implausible ones are reje
     assert.equal(result.success, false, bad);
     assert.match(result.error!.issues[0].message, /centímetros/, bad);
   }
+});
+
+test("each invalid measurement field gets its own message, in form order", () => {
+  const errors = (values: Record<string, string>) => {
+    const data = new FormData();
+    for (const [name, value] of Object.entries(values)) data.set(name, value);
+    return fieldErrors(data, bodyMetricRules);
+  };
+
+  assert.deepEqual(errors({ date: "2026-09-08", waistCm: "80,5" }), {});
+  assert.deepEqual(errors({ date: "2026-09-08", weightKg: " " }), {
+    weightKg: "Introduz pelo menos uma medida.",
+  });
+  assert.deepEqual(errors({ date: "2999-01-01", weightKg: "80" }), {
+    date: "A data não pode ser futura.",
+  });
+  assert.deepEqual(
+    Object.keys(
+      errors({ date: "", heightCm: "17,8", waistCm: "abc", weightKg: "501" }),
+    ),
+    ["date", "weightKg", "waistCm", "heightCm"],
+  );
 });

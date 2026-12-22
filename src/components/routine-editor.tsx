@@ -121,7 +121,7 @@ export function RoutineEditor({
                 onClick={() => setOpenDay(open ? null : day.weekday)}
                 aria-expanded={open}
                 disabled={interactionBlocked}
-                className="flex w-full cursor-pointer items-center gap-3 text-left disabled:cursor-wait disabled:opacity-60"
+                className="-my-3 flex min-h-11 w-full cursor-pointer items-center gap-3 text-left disabled:cursor-wait disabled:opacity-60"
               >
                 <span className="w-28 shrink-0 text-sm font-semibold">
                   {day.long}

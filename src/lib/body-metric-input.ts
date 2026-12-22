@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { HEIGHT_ERROR, normalizeHeightCm } from "./body-height";
 import { parseWeight } from "./decimal";
+import type { FieldRule } from "./field-rules";
+import { toDateInputValue } from "./format";
 import { isDateKey } from "./workout-calendar";
 
 export const BODY_METRIC_FIELDS = [
@@ -13,6 +15,8 @@ export const BODY_METRIC_FIELDS = [
   { key: "hipCm", label: "Anca (cm)", max: 300 },
   { key: "heightCm", label: "Altura (cm)", max: 250 },
 ] as const;
+
+const NO_MEASURE = "Introduz pelo menos uma medida.";
 
 function decimalText(value: unknown): unknown {
   if (typeof value !== "string") return value;
@@ -48,5 +52,30 @@ export const bodyMetricInputSchema = z
     notes: z.string().max(500).optional(),
   })
   .refine((value) => BODY_METRIC_FIELDS.some(({ key }) => value[key] != null), {
-    message: "Introduz pelo menos uma medida.",
+    message: NO_MEASURE,
   });
+
+function measureRule({ key, max }: (typeof BODY_METRIC_FIELDS)[number]): FieldRule {
+  return (value, data) => {
+    if (
+      key === "weightKg" &&
+      BODY_METRIC_FIELDS.every((field) => !String(data.get(field.key) ?? "").trim())
+    )
+      return NO_MEASURE;
+    if (bodyMetricInputSchema.shape[key].safeParse(value).success) return null;
+    return key === "heightCm"
+      ? HEIGHT_ERROR
+      : `Usa só números, com vírgula ou ponto, até ${max}.`;
+  };
+}
+
+/** The same limits as the schema, as one message per field in form order. */
+export const bodyMetricRules: Record<string, FieldRule> = {
+  date: (value) => {
+    if (!isDateKey(value)) return "Indica a data da medição.";
+    return value > toDateInputValue() ? "A data não pode ser futura." : null;
+  },
+  ...Object.fromEntries(
+    BODY_METRIC_FIELDS.map((field) => [field.key, measureRule(field)]),
+  ),
+};

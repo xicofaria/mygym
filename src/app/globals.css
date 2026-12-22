@@ -7,6 +7,8 @@
   --chart-trend: #4f46e5;
   --background: #f4f4f5;
   --foreground: #18181b;
+  /* Tailwind's own zinc-500 is 4.4:1 on this background, below the 4.5:1 minimum. */
+  --color-zinc-500: #6b6b74;
 }
 
 @theme inline {
@@ -27,6 +29,13 @@
        readable. */
     --color-zinc-500: var(--color-zinc-400);
   }
+}
+
+/* Keyboard focus scrolls just far enough to be visible, which left it behind the
+   sticky header and the navigation plus the button docked above it. */
+html {
+  scroll-padding-top: calc(env(safe-area-inset-top) + 4.5rem);
+  scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 9.5rem);
 }
 
 /* Page padding of the screens without the app header, clear of the iOS clock. */
@@ -95,20 +104,20 @@ body {
   }
 
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-indigo-600 text-white hover:bg-indigo-500;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-indigo-600 text-white hover:bg-indigo-500;
   }
   .btn-ghost {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/20;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/20;
   }
   .btn-danger {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-400;
   }
 
   .input {
-    @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-zinc-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-[#71717a];
+    @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-zinc-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-[#7f7f89];
   }
 
   .label {

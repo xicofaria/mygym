@@ -5,7 +5,7 @@ import {
   fieldErrors,
   nameRule,
   newPasswordRule,
-} from "../../src/lib/auth-input";
+} from "../../src/lib/field-rules";
 
 const rules = { name: nameRule, email: emailRule, password: newPasswordRule };
 

@@ -115,7 +115,7 @@ export default async function BodyPage({
                     measure: selected?.key,
                   })}
                   aria-current={active ? "true" : undefined}
-                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-3 text-xs font-semibold transition-colors ${
                     active
                       ? "bg-indigo-600 text-white dark:bg-indigo-500"
                       : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/20"

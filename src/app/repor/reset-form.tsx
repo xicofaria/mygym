@@ -1,7 +1,7 @@
 "use client";
 
-import { AuthField, AuthFormError, useFieldErrors } from "@/components/auth-form";
-import { newPasswordRule } from "@/lib/auth-input";
+import { FormField, FormError, useFieldErrors } from "@/components/form-field";
+import { newPasswordRule } from "@/lib/field-rules";
 import { useFormAction } from "@/lib/use-action";
 import { performReset, type ResetState } from "./actions";
 
@@ -21,7 +21,7 @@ export function ResetForm({ token, email }: { token: string; email: string }) {
     <form {...fields.formProps(handleSubmit)} className="card flex flex-col gap-4">
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="email" value={email} />
-      <AuthField
+      <FormField
         name="password"
         label="Nova palavra-passe"
         type="password"
@@ -31,7 +31,7 @@ export function ResetForm({ token, email }: { token: string; email: string }) {
         error={fields.errors.password}
       />
 
-      <AuthFormError message={state.error} />
+      <FormError message={state.error} />
 
       <button type="submit" className="btn-primary min-h-11" disabled={pending}>
         {pending ? "A guardar…" : "Guardar nova palavra-passe"}
