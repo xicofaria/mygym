@@ -26,3 +26,4 @@ Primeira versão numerada.
 - «Marcar todas como feitas» completa também as séries escritas a meio.
 - Trocar de exercício com séries feitas pergunta primeiro o que fazer com elas.
 - Repetir um pedido depois de perder a ligação não duplica treinos nem refeições.
+- Ao fotografar uma máquina, a IA dá prioridade ao nome escrito nela.

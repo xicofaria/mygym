@@ -136,6 +136,22 @@ candidato do exercício existente em vez de oferecer criação. Equipamento
 inválido degrada para desconhecido; propostas sem nome são descartadas. A IA
 nunca cria nada sem o clique do utilizador e nunca estima cargas.
 
+## Experiência real (2026-12-22) — nome escrito na máquina
+
+Na app, uma máquina com a etiqueta «Diverging Lat Pulldown» deu «Remada na máquina»,
+apesar de o catálogo ter «Lat pulldown» como sinónimo de «Puxada à frente». As
+instruções passaram a mandar comparar primeiro o nome legível com `name` e `aliases`.
+
+Mesmo modelo e routing de 2026-12-21, catálogo base com 66 exercícios:
+
+- **Essa fotografia, instruções antigas:** 14/14 certas ao repetir, 9 com confiança
+  alta. O erro da app não voltou a aparecer: é raro.
+- **Essa fotografia, instruções novas:** 15/15 certas, 14 com confiança alta.
+- **Outras cinco fotografias, instruções novas:** duas máquinas de pernas e uma
+  passadeira com candidatos plausíveis; salada e bicicleta sem candidatos.
+- **Limites:** uma só máquina com etiqueta legível, com fotografia pública. A amostra
+  não prova que o erro deixou de acontecer. Foram 34 análises, cerca de 0,003 USD.
+
 ## Experiência real (2026-12-21) — DeepSeek V4.1 Flash 1214
 
 Modelo `deepseek/deepseek-v4.1-flash-1214` no OpenRouter, com o routing de

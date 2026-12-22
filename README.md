@@ -26,6 +26,12 @@ proteína, hidratos, gorduras, açúcares, fibra e sal, e procura o produto no O
 Food Facts. Podes pedir só o que está escrito no rótulo ou aceitar estimativas,
 que ficam sempre assinaladas.
 
+| Fotografas a máquina | Fotografas a comida | Confirmas os valores |
+| --- | --- | --- |
+| <img src="docs/images/ia-maquina.jpg" width="240" alt="Fotografia de uma máquina de ginásio e a sugestão da IA: Puxada à frente, mais provável"> | <img src="docs/images/ia-alimento.jpg" width="240" alt="Fotografia de frango grelhado com arroz pronta a analisar"> | <img src="docs/images/ia-valores.jpg" width="240" alt="Valores nutricionais por 100 g preenchidos pela IA e marcados como estimativa"> |
+
+As respostas das imagens são reais, dadas pela IA a estas fotografias.
+
 **Tu decides.** Nada é guardado sem a tua confirmação, a IA nunca sugere cargas e
 a app diz-te para que fornecedor segue a fotografia. As respostas podem falhar,
 sobretudo nas estimativas a partir de um prato. É opcional: sem IA, preenches à mão.
