@@ -9,3 +9,9 @@ export async function chooseExercise(page: Page) {
     await expect(picker).not.toHaveValue("0");
   }
 }
+
+/** The photo card opens below the sets, on request. */
+export async function openPhotoCard(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Fotografar máquina", exact: true }).click();
+}

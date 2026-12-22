@@ -75,7 +75,7 @@ test("sem rede, a página offline lista só os rascunhos da conta com sessão", 
   await page.goto("/workouts/new?date=2026-01-05");
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("8");
-  await page.getByRole("button", { name: "Voltar — manter rascunho", exact: true }).click();
+  await page.getByRole("link", { name: "Treinos", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);

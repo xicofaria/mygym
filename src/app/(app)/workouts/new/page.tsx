@@ -14,7 +14,6 @@ import {
 import { EmptyState, PageHeader } from "@/components/ui";
 import { WorkoutForm } from "@/components/workout-form";
 import type { WorkoutStart } from "@/components/workout/form-state";
-import { AddExercise } from "@/components/add-exercise";
 import { lisbonDateKey } from "@/lib/format";
 import { dateFromKey, dateKey, readDateKey } from "@/lib/workout-calendar";
 
@@ -212,20 +211,14 @@ export default async function NewWorkoutPage({
         resuming={resume === "1"}
       />
 
-      <div className="border-t border-black/5 pt-4 dark:border-white/10">
-        <p className="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-          Falta algum exercício?
-        </p>
-        <AddExercise />
-        {templates.length === 0 && (
-          <Link
-            href="/workouts/templates"
-            className="mt-2 block text-center text-xs font-medium text-indigo-600 dark:text-indigo-400"
-          >
-            + Criar um modelo de treino reutilizável
-          </Link>
-        )}
-      </div>
+      {templates.length === 0 && (
+        <Link
+          href="/workouts/templates"
+          className="block py-3 text-center text-sm font-medium text-indigo-600 dark:text-indigo-400"
+        >
+          + Criar um modelo de treino reutilizável
+        </Link>
+      )}
     </div>
   );
 }
