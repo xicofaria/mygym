@@ -116,6 +116,7 @@ function initialRows(
         reps: String(set.reps),
         kind: set.kind,
         rir: set.rir,
+        saved: true,
         done: true,
       }));
   }

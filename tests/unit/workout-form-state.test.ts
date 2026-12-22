@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   initialWorkoutFormState,
   workoutFormReducer,
+  type WorkoutDraftData,
 } from "../../src/components/workout/form-state";
 import {
   groupRows,
@@ -296,9 +297,10 @@ const before = (date: string, ...sets: ReturnType<typeof set>[]) => ({
     : {}) as LastPerformance,
 });
 
-test("an un-ticked set keeps its values through a new date and a new exercise", () => {
+test("a typed set keeps its values un-ticked through a new date and a new exercise", () => {
   const form = open(set(60, 8), set(60, 8));
   form.do(
+    { type: "updateRow", index: 0, patch: { weight: "65" } },
     { type: "updateRow", index: 1, patch: { weight: "85", reps: "6" } },
     { type: "confirm", indices: [0, 1] },
     { type: "unconfirm", index: 0 },
@@ -307,7 +309,7 @@ test("an un-ticked set keeps its values through a new date and a new exercise", 
     before("2026-12-10", set(50, 5)),
   );
   const own = [
-    ["×", "60×8"],
+    ["×", "65×8"],
     ["×", "85×6"],
   ];
   assert.deepEqual(form.shown, own);
@@ -324,7 +326,83 @@ test("an un-ticked set keeps its values through a new date and a new exercise", 
   assert.equal(form.shown[1][0], "85×6");
 });
 
-test("a value adjusted with ± is the person's too", () => {
+test("a suggestion ticked by mistake goes back to being one", () => {
+  const mistap = (index: number) => [
+    { type: "confirm" as const, indices: [index] },
+    { type: "unconfirm" as const, index },
+  ];
+  const form = open(set(70, 8));
+  form.do(...mistap(0), moveTo("2026-12-10"));
+  assert.deepEqual(form.shown, [["×", undefined]]);
+  form.do(before("2026-12-10", set(50, 8)), ...mistap(0), {
+    type: "setGroupExercise",
+    indices: [0],
+    exerciseId: 2,
+    session: [set(30, 5)],
+  });
+  assert.deepEqual(form.shown, [["×", "30×5"]]);
+});
+
+test("± on a suggestion does not travel to another exercise, ticked or not", () => {
+  const nudge = { type: "adjust" as const, index: 0, field: "weight" as const, delta: 2.5 };
+  const change = { type: "setGroupExercise" as const, indices: [0], exerciseId: 2 };
+  for (const actions of [
+    [nudge],
+    [{ type: "confirm" as const, indices: [0] }, nudge, { type: "unconfirm" as const, index: 0 }],
+  ]) {
+    const form = open(set(70, 8));
+    form.do(...actions);
+    assert.deepEqual(form.shown, [["×", "72,5×8"]]);
+    form.do({ ...change, session: [set(30, 5)] });
+    assert.deepEqual(form.shown, [["×", "30×5"]]);
+  }
+  const typed = open(set(70, 8));
+  typed.do(
+    { type: "updateRow", index: 0, patch: { weight: "80" } },
+    { type: "confirm", indices: [0] },
+    nudge,
+    { type: "unconfirm", index: 0 },
+    change,
+  );
+  assert.deepEqual(typed.shown, [["×", "82,5×8"]]);
+});
+
+test("a saved set un-ticked stays the person's, even when it equals the last session", () => {
+  let state = initialWorkoutFormState({
+    start: { type: "edit", sets: [{ ...set(60, 8), exerciseId: 1, rir: null }] },
+    date: "2026-12-21",
+    performance: {},
+  });
+  state = [
+    moveTo("2026-12-20"),
+    before("2026-12-20", set(60, 8)),
+    { type: "unconfirm" as const, index: 0 },
+    moveTo("2026-12-10"),
+  ].reduce(workoutFormReducer, state);
+  assert.deepEqual(shown(state.rows), [["×", "60×8"]]);
+  assert.equal(state.rows[0].saved, true);
+});
+
+test("a draft of the same date without suggestions, or without their source, gets them", () => {
+  const form = open(set(60, 8));
+  const draft = {
+    date: "2026-12-21",
+    notes: "",
+    rows: [
+      { exerciseId: 1, weight: "62", reps: "8", done: true },
+      { exerciseId: 1, weight: "", reps: "", suggestion: { weight: "99", reps: "9" } },
+    ],
+  } as WorkoutDraftData;
+  form.do({ type: "loaded", draft, needsResumeChoice: false });
+  assert.equal(form.shown[1][1], undefined);
+  form.do(before("2026-12-21", set(60, 8), set(60, 7)));
+  assert.deepEqual(form.shown, [
+    ["62×8", "60×8"],
+    ["×", "60×7"],
+  ]);
+});
+
+test("a value adjusted with ± survives a new date", () => {
   const form = open(set(60, 8), set(60, 8));
   form.do(
     { type: "adjust", index: 0, field: "weight", delta: 2.5 },
