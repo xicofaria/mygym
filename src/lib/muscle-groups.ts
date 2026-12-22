@@ -44,12 +44,14 @@ export function formatMuscleGroup(value: string): string {
   return MUSCLE_GROUP_LABELS[value.trim().toLowerCase()] ?? value;
 }
 
-/** The listed spelling of a group ("peito" → "Peito"), or the text as it is. */
+/** The stored name of a listed group ("peito" → "Peito", "Costas" → "Dorsal"),
+ * or the text as it is. */
 export function knownMuscleGroup(value: string): string {
   const name = value.trim();
+  const label = formatMuscleGroup(name).toLowerCase();
   return (
     MUSCLE_GROUP_SUGGESTIONS.find(
-      (group) => group.toLowerCase() === name.toLowerCase(),
+      (group) => formatMuscleGroup(group).toLowerCase() === label,
     ) ?? name
   );
 }

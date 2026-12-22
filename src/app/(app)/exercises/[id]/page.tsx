@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { exercisesHref, readExercisesView } from "@/lib/exercise-list";
 import { getExerciseProgression } from "@/lib/exercise-queries";
 import { AddExercise } from "@/components/add-exercise";
 import { ExerciseProgress } from "@/components/exercise-progress";
@@ -11,8 +12,10 @@ export const metadata = { title: "Evolução do exercício" };
 
 export default async function ExerciseDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireUser();
   const { id } = await params;
@@ -31,7 +34,10 @@ export default async function ExerciseDetailPage({
         title={exercise.name}
         subtitle="A tua progressão"
         action={
-          <Link href="/exercises" className="btn-ghost">
+          <Link
+            href={exercisesHref(readExercisesView(await searchParams))}
+            className="btn-ghost"
+          >
             Voltar
           </Link>
         }

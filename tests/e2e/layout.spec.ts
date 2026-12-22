@@ -41,6 +41,7 @@ test("nenhuma página principal sai do ecrã a 360 px, com ou sem dia selecionad
     "/workouts/routine",
     "/workouts/templates",
     "/exercises",
+    "/exercises?todos=1",
     `/exercises/${exerciseId}`,
     "/body",
     "/calories",

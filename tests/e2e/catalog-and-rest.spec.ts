@@ -56,7 +56,7 @@ test("catalogue aliases, editable metadata and favorites persist, isolated per a
   ).toHaveText(["Prensa de pernas"]);
 
   // Restore this account's preference; the common catalogue is read-only.
-  await page.goto("/exercises");
+  await page.goto("/exercises?q=prensa+de+pernas");
   await page.waitForLoadState("networkidle");
   await leg
     .getByRole("button", { name: "Remover Prensa de pernas dos favoritos" })

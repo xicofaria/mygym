@@ -125,7 +125,7 @@ export function ExerciseCatalog({
               type="button"
               aria-pressed={filter === id}
               onClick={() => show({ filter: id })}
-              className={`min-h-11 min-w-11 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ${
+              className={`min-h-11 min-w-11 rounded-full px-2.5 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ${
                 filter === id
                   ? "bg-indigo-600 text-white"
                   : "bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/20"

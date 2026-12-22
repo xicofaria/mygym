@@ -5,7 +5,7 @@ import {
   matchesExercise,
   exerciseInputSchema,
 } from "../../src/lib/exercise-catalog";
-import { formatGroupNames } from "../../src/lib/muscle-groups";
+import { formatGroupNames, knownMuscleGroup } from "../../src/lib/muscle-groups";
 
 test("search combines aliases, equipment and legacy muscle groups, ignoring accents and hyphens", () => {
   const bench = {
@@ -51,5 +51,7 @@ test("the stored \"Dorsal\" is read as \"Costas\" and found by both words", () =
   assert.ok(matchesExercise(row, "costas"));
   assert.ok(matchesExercise(row, "dorsal"));
   assert.ok(matchesExercise({ ...row, muscleGroup: "Costas" }, "dorsal"));
+  // The list only knows one of them.
+  assert.equal(knownMuscleGroup("costas"), "Dorsal");
   assert.equal(formatGroupNames(["Dorsal", "Bíceps", "Costas"]), "Costas · Bíceps");
 });
