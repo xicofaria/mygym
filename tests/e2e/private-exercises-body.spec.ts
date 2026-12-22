@@ -126,14 +126,16 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   );
 
   await page.goto("/workouts/templates");
-  await page.getByRole("button", { name: "+ Novo modelo" }).click();
+  await page.getByRole("link", { name: "+ Novo modelo" }).click();
   await page.getByLabel("Nome do modelo").fill(`Modelo ${name}`);
+  await page.getByRole("button", { name: "+ Adicionar exercício" }).click();
   await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Concluir (1)" }).click();
   const templatePromise = page.waitForRequest(actionRequest);
   await page.getByRole("button", { name: "Guardar modelo" }).click();
   const template = await templatePromise;
   await expect(
-    page.getByRole("button", { name: "+ Novo modelo" }),
+    page.getByRole("link", { name: "+ Novo modelo" }),
   ).toBeVisible();
   expect(await replay(partner, template)).toContain(
     "Um dos exercícios selecionados já não está disponível",
