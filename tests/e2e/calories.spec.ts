@@ -819,10 +819,16 @@ test("external product lookup is explicitly reviewed and missing AI key is handl
   expect(
     (
       await page.request.post("/api/calories/recognize", {
-        headers: { Cookie: cookies, Origin: origin, "x-food-mode": "label" },
+        headers: { Cookie: cookies, Origin: origin, "x-food-mode": "label", "x-ai-provider": "openai" },
       })
     ).status(),
   ).toBe(503);
+  // A page opened before the provider changed must not reach the new one.
+  const changed = await page.request.post("/api/calories/recognize", {
+    headers: { Cookie: cookies, Origin: origin, "x-food-mode": "label", "x-ai-provider": "openrouter" },
+  });
+  expect(changed.status()).toBe(409);
+  expect((await changed.json()).error).toContain("O fornecedor de IA mudou.");
   await page.route("**/api/calories/products?*", (route) =>
     route.fulfill({
       json: {

@@ -14,6 +14,7 @@ import {
 import { decimalInput } from "@/lib/format";
 import { hasPhotoConsent, savePhotoConsent } from "@/lib/photo-consent";
 import { useAction } from "@/lib/use-action";
+import { LateAnalysis } from "./calories/late-analysis";
 import { NutritionTable } from "./calories/nutrition-table";
 import {
   nutrientsFromFields,
@@ -71,6 +72,12 @@ export function FoodProductForm({
   const dirtyRef = useRef(false);
   // Values the person typed, or saved before, are never replaced without a tap.
   const typedRef = useRef(Boolean(initial?.nutrients));
+  const typedWhileAnalyzingRef = useRef(false);
+  const [lateAnalysis, setLateAnalysis] = useState<AnalyzedProduct | null>(null);
+  function markTyped() {
+    typedRef.current = true;
+    typedWhileAnalyzingRef.current = true;
+  }
   const [consented, setConsented] = useState(() =>
     hasPhotoConsent(localStorage, userId, provider),
   );
@@ -83,6 +90,8 @@ export function FoodProductForm({
     const next =
       data.details.nutritionReference ?? standardReference(data.unit);
     typedRef.current = false;
+    setLateAnalysis(null);
+    photoAnalysis.setPhotoExpanded(false);
     dispatch({
       type: "propose",
       fields: {
@@ -99,15 +108,25 @@ export function FoodProductForm({
   const photoAnalysis = usePhotoAnalysis({
     pending,
     dirtyRef,
-    autoAnalyze: () => consented && !typedRef.current,
+    provider,
+    // Read when about to send: it can be withdrawn while the photo is prepared.
+    autoAnalyze: () =>
+      hasPhotoConsent(localStorage, userId, provider) && !typedRef.current,
+    onSend: () => {
+      typedWhileAnalyzingRef.current = false;
+    },
     onError: setError,
     onNotice: setNotice,
     onCandidates: setCandidates,
     onInvalidate: () => {
       setCandidates([]);
+      setLateAnalysis(null);
       dispatch({ type: "invalidate" });
     },
-    onProduct: applyAnalysis,
+    onProduct: (data) => {
+      if (typedWhileAnalyzingRef.current) setLateAnalysis(data);
+      else applyAnalysis(data);
+    },
   });
   const { photo, busy } = photoAnalysis;
 
@@ -126,6 +145,7 @@ export function FoodProductForm({
       setError("Correspondência inválida; preenche ou confirma manualmente.");
       return;
     }
+    setLateAnalysis(null);
     dispatch({
       type: "propose",
       chosen: parsed.data,
@@ -279,7 +299,10 @@ export function FoodProductForm({
             setConsented(true);
             void photoAnalysis.analyze();
           }}
-          onRemove={photoAnalysis.remove}
+          onRemove={() => {
+            setLateAnalysis(null);
+            photoAnalysis.remove();
+          }}
           onCancel={photoAnalysis.cancel}
         />
         {notice && (
@@ -289,6 +312,12 @@ export function FoodProductForm({
           >
             {notice}
           </p>
+        )}
+        {lateAnalysis && (
+          <LateAnalysis
+            onUse={() => applyAnalysis(lateAnalysis)}
+            onDismiss={() => setLateAnalysis(null)}
+          />
         )}
         <ProductCandidates
           candidates={candidates}
@@ -311,7 +340,7 @@ export function FoodProductForm({
             maxLength={120}
             value={name}
             onChange={(e) => {
-              typedRef.current = true;
+              markTyped();
               dispatch({ type: "name", value: e.target.value });
             }}
           />
@@ -336,7 +365,7 @@ export function FoodProductForm({
             maxLength={80}
             value={brand}
             onChange={(e) => {
-              typedRef.current = true;
+              markTyped();
               dispatch({ type: "brand", value: e.target.value });
             }}
             placeholder="Ex.: Continente, Pingo Doce, Mercadona"
@@ -368,11 +397,11 @@ export function FoodProductForm({
             setError("");
             setFieldErrors({});
             dirtyRef.current = true;
-            typedRef.current = true;
+            markTyped();
             dispatch({ type: "reference", next, convert });
           }}
           onValue={(key, value) => {
-            typedRef.current = true;
+            markTyped();
             dispatch({ type: "value", key, value });
           }}
           onConfirm={(value) => dispatch({ type: "confirm", value })}
