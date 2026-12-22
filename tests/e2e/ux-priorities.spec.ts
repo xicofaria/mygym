@@ -121,7 +121,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   await expect(page.getByRole("heading", { name: "Remada com barra", exact: true })).toBeVisible();
 });
 
-test("catálogo separa a última sessão do máximo e novo bloco não escolhe exercício", async ({ page }) => {
+test("catálogo mostra a última sessão e novo bloco não escolhe exercício", async ({ page }) => {
   await register(page);
   await newWorkout(page, "2026-01-05", "40");
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
@@ -134,8 +134,7 @@ test("catálogo separa a última sessão do máximo e novo bloco não escolhe ex
   await expect(page).toHaveURL(/\/workouts$/);
   await page.goto("/exercises");
   const exercise = page.getByRole("article", { name: "Remada com barra", exact: true });
-  await expect(exercise).toContainText("Última sessão: 12/01 · 30 kg × 8");
-  await expect(exercise).toContainText("Carga máxima registada: 40 kg");
+  await expect(exercise).toContainText("Última vez (12/01): 30 kg × 8");
 });
 
 test("produto preserva campos entre separadores e pede confirmação ao sair", async ({ page }) => {

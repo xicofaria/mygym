@@ -27,7 +27,7 @@ type Searchable = {
   equipment?: string;
 };
 export type SearchableExercise = Searchable & { measure: Measure };
-function normalizeSearch(value: string) {
+export function normalizeSearch(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -66,7 +66,7 @@ const MUSCLE_SYNONYMS: readonly {
   movement?: RegExp;
 }[] = [
   { group: "Peito", words: "peitoral" },
-  { group: "Dorsal", words: "costas" },
+  { group: "Costas", words: "dorsal dorsais" },
   { group: "Lombar", words: "costas" },
   { group: "Ombros", words: "deltoides" },
   { group: "Bíceps", words: "braços" },

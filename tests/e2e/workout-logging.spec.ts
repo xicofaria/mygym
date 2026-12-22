@@ -47,7 +47,7 @@ test("a última sessão é sugerida e só fica guardado o que foi feito", async 
   await expect(
     page
       .getByRole("article", { name: EXERCISE, exact: true })
-      .getByText(/^Última sessão: 05\/01 · 60\skg\s×\s8, 60\skg\s×\s8$/),
+      .getByText(/^Última vez \(05\/01\): 60\skg\s×\s8$/),
   ).toBeVisible();
 
   await page.goto("/workouts/new");

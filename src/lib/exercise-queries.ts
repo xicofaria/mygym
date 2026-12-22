@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, lt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, lt, max, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { exercises, exerciseFavorites, sets, workouts } from "@/db/schema";
 import { requireUser } from "./auth";
@@ -12,7 +12,7 @@ import {
   summarizeSets,
   type LoggedSet,
 } from "./set-metrics";
-import { cardioText, setsText, setText } from "./set-text";
+import { bestText, cardioText, setsText, setText } from "./set-text";
 import { dateKey } from "./workout-calendar";
 import { latestPerformance, type LastPerformance } from "./last-performance";
 
@@ -83,41 +83,29 @@ export type ExerciseStat = {
   aliases: string;
   equipment: string;
   measure: Measure;
-  /** Heaviest working set, or extra load; null without any. */
-  bestWeight: number | null;
   lastPerformed: Date | null;
-  lastPerformance: string | null;
+  /** Best set of that session; null when it has none to compare. */
+  lastBest: string | null;
 };
 
-/** The full catalog, annotated with this user's stats for each movement. */
+/** The full catalog, annotated with what this user last did in each movement. */
 export async function getExercisesWithStats(
   userId: number,
 ): Promise<ExerciseStat[]> {
-  const catalog = await getExerciseCatalog();
-  const lastPerformance = await getLastPerformanceByExercise(userId);
-  const userSets = await db
-    .select({
-      exerciseId: sets.exerciseId,
-      kind: sets.kind,
-      weight: sets.weight,
-      date: workouts.date,
-    })
-    .from(sets)
-    .innerJoin(workouts, eq(sets.workoutId, workouts.id))
-    .where(eq(workouts.userId, userId))
-    .all();
-
-  const stats = new Map<number, { bestWeight: number; last: Date }>();
-  for (const s of userSets) {
-    const cur = stats.get(s.exerciseId) ?? { bestWeight: 0, last: s.date };
-    if (countsForProgress(s))
-      cur.bestWeight = Math.max(cur.bestWeight, s.weight);
-    if (s.date > cur.last) cur.last = s.date;
-    stats.set(s.exerciseId, cur);
-  }
+  const [catalog, lastPerformance, lastDates] = await Promise.all([
+    getExerciseCatalog(),
+    getLastPerformanceByExercise(userId),
+    db
+      .select({ exerciseId: sets.exerciseId, date: max(workouts.date) })
+      .from(sets)
+      .innerJoin(workouts, eq(sets.workoutId, workouts.id))
+      .where(eq(workouts.userId, userId))
+      .groupBy(sets.exerciseId)
+      .all(),
+  ]);
+  const anyDate = new Map(lastDates.map((row) => [row.exerciseId, row.date]));
 
   return catalog.map((e) => {
-    const st = stats.get(e.id);
     const last = lastPerformance[e.id];
     return {
       id: e.id,
@@ -127,12 +115,9 @@ export async function getExercisesWithStats(
       aliases: e.aliases,
       equipment: e.equipment,
       measure: e.measure,
-      bestWeight:
-        st && st.bestWeight > 0 && (e.measure === "load" || e.measure === "reps")
-          ? st.bestWeight : null,
-      // Date and sets of the same session, even if a later one only warmed up.
-      lastPerformed: last ? new Date(last.date) : (st?.last ?? null),
-      lastPerformance: last?.summary ?? null,
+      // Date and set of the same session, even if a later one only warmed up.
+      lastPerformed: last ? new Date(last.date) : (anyDate.get(e.id) ?? null),
+      lastBest: last ? bestText(last.sets, e.measure) : null,
     };
   });
 }
