@@ -7,6 +7,7 @@ import {
   fmtSet,
   plural,
 } from "./format";
+import { chooseTopSet, type SetKind } from "./workout";
 
 /** How a set is written everywhere, so that no screen says "0 kg × 35". */
 
@@ -81,4 +82,27 @@ export function setsText(sets: readonly SetValues[], measure: Measure): string {
     }
   }
   return sets.map((set) => setText(set, measure)).join(" · ");
+}
+
+/**
+ * The set worth remembering of one session: the heaviest, or the longest hold.
+ * Cardio is one effort. Null when nothing in it can be read that way.
+ */
+export function bestText(
+  sets: readonly (SetValues & { kind: SetKind })[],
+  measure: Measure,
+): string | null {
+  const counted = sets.filter(
+    (set) => set.kind !== "warmup" && !isOldRecord(set, measure),
+  );
+  if (counted.length === 0) return null;
+  if (measure === "cardio") return setsText(counted, measure);
+  const best = counted.reduce((top, set) =>
+    (set.durationS ?? 0) === (top.durationS ?? 0)
+      ? chooseTopSet(top, set)
+      : (set.durationS ?? 0) > (top.durationS ?? 0)
+        ? set
+        : top,
+  );
+  return setText(best, measure);
 }
