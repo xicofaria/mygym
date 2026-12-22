@@ -60,6 +60,10 @@ test("the title is the two muscle groups with more counted sets", () => {
   const warmup = group(1, "Supino", "Peito", [{ reps: 10, weight: 40, kind: "warmup" }]);
   assert.equal(workoutTitle([warmup]), "Peito");
   assert.equal(workoutTitle([]), "Treino");
+  // Stored as "Dorsal", or as "Costas" when typed: one group to who reads it.
+  const row = group(5, "Remada", "Dorsal", [{ reps: 8, weight: 60 }]);
+  const own = group(6, "Remada minha", "Costas", [{ reps: 8, weight: 60 }]);
+  assert.equal(workoutTitle([curl, row, own]), "Costas, Bíceps");
 });
 
 test("the line shows the best set of the first lift and adds cardio up apart", () => {

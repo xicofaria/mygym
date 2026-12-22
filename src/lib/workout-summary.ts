@@ -2,8 +2,7 @@ import type { Measure } from "./exercise-measure";
 import { fmtDuration, plural } from "./format";
 import { formatMuscleGroup } from "./muscle-groups";
 import { countsForProgress, findRecord, type LoggedSet } from "./set-metrics";
-import { cardioTotal, isOldRecord, setsText, setText } from "./set-text";
-import { chooseTopSet } from "./workout";
+import { bestText, cardioTotal, isOldRecord, setsText } from "./set-text";
 
 /** What a workout says in one closed row of the history. */
 
@@ -38,22 +37,6 @@ export function workoutTitle(groups: readonly Group[]): string {
   return `${names.slice(0, MAX_TITLE_GROUPS).join(", ")}${rest > 0 ? ` +${rest}` : ""}`;
 }
 
-/** The set worth showing of one exercise; cardio is a single effort. */
-function resultText({ sets, measure }: Group): string {
-  const counted = sets.filter(
-    (set) => countsForProgress(set) && !isOldRecord(set, measure),
-  );
-  if (counted.length === 0) return "";
-  if (measure === "cardio") return setsText(counted, measure);
-  const best =
-    measure === "time"
-      ? counted.reduce((a, b) =>
-          (b.durationS ?? 0) > (a.durationS ?? 0) ? b : a,
-        )
-      : counted.reduce(chooseTopSet);
-  return setText(best, measure);
-}
-
 /** On a phone the line wraps between its parts, not in the middle of one. */
 const unbroken = (text: string) => text.replaceAll(" ", "\u00a0");
 
@@ -82,7 +65,7 @@ export function workoutLine(
       .flatMap((group) => group.sets),
   );
   return [
-    [lead.exerciseName, resultText(lead)].filter(Boolean).join(" "),
+    [lead.exerciseName, bestText(lead.sets, lead.measure)].filter(Boolean).join(" "),
     rest > 0 && unbroken(`mais ${plural(rest, "exercício", "exercícios")}`),
     cardio.durationS > 0 &&
       unbroken(`${fmtDuration(cardio.durationS)} de cardio`),
