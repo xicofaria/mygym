@@ -929,6 +929,67 @@ test("submission ids arrive empty on existing rows and are unique per account", 
   });
 });
 
+test("routine templates arrive empty beside existing routines and plans", async () => {
+  await withTemporaryDatabase(async ({ url }) => {
+    const client = createClient({ url });
+    try {
+      for (let index = 0; index < 15; index += 1)
+        await client.migrate(migrationStatements(index));
+      await client.batch(
+        [
+          "INSERT INTO users (id, email, name, password_hash) VALUES (1, 'test@example.test', 'Test', 'hash')",
+          "INSERT INTO workout_templates (id, user_id, name) VALUES (1, 1, 'Superior A')",
+          "INSERT INTO routine_groups (user_id, weekday, name, position) VALUES (1, 1, 'Peito', 0), (1, 1, 'Tríceps', 1)",
+          "INSERT INTO planned_workouts (id, user_id, date, template_id, routine_date) VALUES (1, 1, 1700092800, NULL, 1700092800), (2, 1, 1700179200, 1, NULL)",
+          "INSERT INTO planned_workout_groups (planned_workout_id, name, position) VALUES (1, 'Peito', 0)",
+        ],
+        "write",
+      );
+      const tables = [
+        "routine_groups",
+        "planned_workouts",
+        "planned_workout_groups",
+        "workout_templates",
+      ];
+      const read = async () =>
+        JSON.stringify(
+          await Promise.all(
+            tables.map(async (table) =>
+              (await client.execute(`SELECT * FROM ${table} ORDER BY id`)).rows,
+            ),
+          ),
+        );
+      const before = await read();
+      assert.deepEqual(
+        await migrateDatabase({ url, migrationsFolder: MIGRATIONS_FOLDER }),
+        {
+          initialState: "known-without-ledger",
+          migrationsApplied: MIGRATION_COUNT - 15,
+          ledgerImported: true,
+        },
+      );
+      assert.equal(await read(), before);
+      assert.equal(
+        (await client.execute("SELECT * FROM routine_templates")).rows.length,
+        0,
+      );
+
+      const assign = () =>
+        client.execute(
+          "INSERT INTO routine_templates (user_id, weekday, template_id) VALUES (1, 2, 1)",
+        );
+      await assign();
+      await assert.rejects(assign(), /UNIQUE/);
+      assert.equal(
+        (await client.execute("PRAGMA foreign_key_check")).rows.length,
+        0,
+      );
+    } finally {
+      client.close();
+    }
+  });
+});
+
 test("exige token antes de tentar contactar uma base libSQL remota", async () => {
   await assert.rejects(
     migrateDatabase({

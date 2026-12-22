@@ -82,8 +82,12 @@ export default async function NewWorkoutPage({
   // A draft being resumed may be what completed the plan, if the answer was
   // lost. The form is the only place to settle it; the server still refuses a
   // plan completed by another workout.
-  const alreadyCompleted = linkedPlan?.workoutId != null && resume !== "1";
-  if (plannedWorkoutId != null && (!linkedPlan || alreadyCompleted)) {
+  const resuming = resume === "1";
+  const alreadyCompleted = linkedPlan?.workoutId != null && !resuming;
+  // The plan of a draft may be gone, deleted by hand or by planning the routine
+  // again. The draft is still the person's workout: it opens without a plan.
+  const planGone = plannedWorkoutId != null && !linkedPlan;
+  if ((planGone && !resuming) || alreadyCompleted) {
     const completed = linkedPlan?.workoutId != null;
     return (
       <div className="flex flex-col gap-4">
@@ -127,12 +131,13 @@ export default async function NewWorkoutPage({
    * Drafts are scoped to what the URL asked for. Without this, a draft left on
    * the blank form restores over an explicit prefill — silently saving a
    * planned session on today's date instead of the day it was planned for.
+   * Plan, template and repeated workout go by the id asked for, so that the
+   * draft is still found once one of them was deleted.
    */
   const draftScope = [
     initialDate ? `date:${initialDate}` : null,
-    linkedPlan ? `plan:${linkedPlan.id}` : null,
-    activeTemplate ? `tpl:${activeTemplate.id}` : null,
-    // By the id asked for: the draft must survive the original being deleted.
+    plannedWorkoutId != null ? `plan:${plannedWorkoutId}` : null,
+    !shouldRepeat && templateId != null ? `tpl:${templateId}` : null,
     repeatId != null
       ? `repeat:${repeatId}`
       : repeatedWorkout
@@ -154,6 +159,12 @@ export default async function NewWorkoutPage({
               : "Repetir último treino"
         }
       />
+
+      {planGone && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Este treino já não está no plano. Podes continuar e guardá-lo na mesma.
+        </p>
+      )}
 
       {templates.length > 0 && (
         <div>
@@ -208,7 +219,7 @@ export default async function NewWorkoutPage({
         lastPerformance={lastPerformance}
         lastPerformanceDate={workoutDate}
         plannedWorkoutId={linkedPlan?.id}
-        resuming={resume === "1"}
+        resuming={resuming}
       />
 
       {templates.length === 0 && (

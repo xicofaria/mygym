@@ -272,6 +272,40 @@ export const routineGroups = sqliteTable("routine_groups", {
   position: integer("position").notNull(),
 });
 
+/**
+ * Weekdays of the routine that train a whole template instead of loose groups:
+ * a weekday has rows in one of the two tables, never in both.
+ */
+export const routineTemplates = sqliteTable(
+  "routine_templates",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    weekday: integer("weekday").notNull(),
+    templateId: integer("template_id")
+      .notNull()
+      .references(() => workoutTemplates.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("routine_templates_user_weekday_unique").on(
+      table.userId,
+      table.weekday,
+    ),
+  ],
+);
+
+export const routineTemplatesRelations = relations(
+  routineTemplates,
+  ({ one }) => ({
+    template: one(workoutTemplates, {
+      fields: [routineTemplates.templateId],
+      references: [workoutTemplates.id],
+    }),
+  }),
+);
+
 export const usersRelations = relations(users, ({ many }) => ({
   workouts: many(workouts),
   bodyMetrics: many(bodyMetrics),

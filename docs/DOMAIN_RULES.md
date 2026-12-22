@@ -27,6 +27,22 @@ estão em [AGENTS.md](../AGENTS.md).
   and `visibleExercises` to detail reads and all caller-supplied exercise IDs in favorites, workouts and templates. Never trust
   UI hiding or a caller-supplied owner. Account deletion cascades private exercises.
 
+## Routine and templates
+
+- A weekday has a template or muscle groups, never both; the template must belong
+  to the session user.
+- Planning the routine only creates plans on days without any plan, from today on
+  (from tomorrow when a workout was already logged today).
+- It also brings the plans it created itself (`routine_date` set) in line with the
+  current routine, however far ahead: changed days are updated, days that became
+  rest are removed. It never touches past days, completed plans, plans with notes,
+  or days where the person added another plan.
+- A plan deleted by hand is planned again the next time; the screen says so.
+- Editing a template changes what the routine and its open plans start from.
+- Deleting a template keeps every workout. In the same transaction, its routine
+  weekdays and the plans that had no groups get its muscle groups (most exercises
+  first), or its name when no exercise has a group.
+
 ## Body metric input
 
 - Use `bodyMetricInputSchema` in the client and Server Action: comma/dot decimals,
@@ -92,6 +108,13 @@ estão em [AGENTS.md](../AGENTS.md).
   preserving their date/template/plan/repeat context. Its links carry `resume=1`,
   which is the choice to continue; opening a draft of another date any other way asks.
   starting today uses a separate local session scope and never deletes the old draft.
+- A draft outlives its plan and its template: once either is deleted, resuming opens
+  it with its content and without a plan. Saving with a plan that no longer exists
+  (deleted while the form was open) saves the workout unlinked.
+- A plan already completed by another workout: the draft is saved unlinked when both
+  carry a `submission_id`, because two different ids prove it is not a retry. When
+  either has none (saved or sent by an older version) a duplicate is likely, so it is
+  refused, and the message says that changing the date keeps the workout.
 - `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
   0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
   the form and every submitted entry must carry both, or editing would erase them.

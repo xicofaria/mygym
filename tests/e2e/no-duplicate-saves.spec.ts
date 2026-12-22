@@ -214,3 +214,34 @@ test("treino planeado com a resposta perdida: o rascunho retoma-se e o plano fic
   await expect(page).toHaveURL(/\/workouts$/);
   expect(await savedWorkouts(email)).toHaveLength(1);
 });
+
+test("um rascunho de um plano que outro treino concluiu guarda-se sem plano, exceto se puder ser o mesmo treino", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const [plan] = await queryE2e(
+    "INSERT INTO planned_workouts (user_id, date) SELECT id, ? FROM users WHERE email = ? RETURNING id",
+    [Date.parse(`${today()}T00:00:00Z`) / 1000, email],
+  );
+  await fillWorkout(page, `/workouts/new?plan=${plan.id}`);
+  const [other] = await queryE2e(
+    "INSERT INTO workouts (user_id, date) SELECT user_id, date FROM planned_workouts WHERE id = ? RETURNING id",
+    [Number(plan.id)],
+  );
+  await queryE2e("UPDATE planned_workouts SET workout_id = ? WHERE id = ?", [Number(other.id), Number(plan.id)]);
+
+  // Saved by a version without ids: it may be this very workout.
+  await page.goto("/workouts");
+  await page.getByRole("region", { name: "Treino por guardar" }).getByRole("link").click();
+  await saveWorkout(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "muda a data para o guardares" })).toBeVisible();
+  expect(await savedWorkouts(email)).toEqual([]);
+
+  // Two ids are two workouts.
+  await queryE2e("UPDATE workouts SET submission_id = ? WHERE id = ?", [crypto.randomUUID(), Number(other.id)]);
+  await saveWorkout(page).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  expect(await savedWorkouts(email)).toEqual([{ weight: 62.5, reps: 8 }]);
+  expect(
+    await queryE2e("SELECT workout_id FROM planned_workouts WHERE id = ?", [Number(plan.id)]),
+  ).toMatchObject([{ workout_id: other.id }]);
+  await expect(page.getByRole("region", { name: "Treino por guardar" })).toHaveCount(0);
+});
