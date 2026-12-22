@@ -42,12 +42,12 @@ test("a última sessão é sugerida e só fica guardado o que foi feito", async 
   await expect(
     page
       .getByRole("article", { name: EXERCISE, exact: true })
-      .getByText(/^Última sessão: 05\/01 · 60\skg\s×\s8 · 60\skg\s×\s8$/),
+      .getByText(/^Última sessão: 05\/01 · 60\skg\s×\s8, 60\skg\s×\s8$/),
   ).toBeVisible();
 
   await page.goto("/workouts/new");
   await chooseExercise(page);
-  await expect(page.getByText(/^Última: 60\skg\s×\s8 · 60\skg\s×\s8$/)).toBeVisible();
+  await expect(page.getByText(/^Última: 60\skg\s×\s8, 60\skg\s×\s8$/)).toBeVisible();
   // Laid out as last time, warm-up included, and nothing counts as done.
   for (const [set, kg] of [[1, "20"], [2, "60"], [3, "60"]] as const) {
     await expect(weight(page, set)).toHaveValue("");
