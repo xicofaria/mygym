@@ -21,7 +21,7 @@ export function PageHeader({
         )}
       </div>
       {action && (
-        <div className="flex max-w-full flex-wrap gap-2 whitespace-nowrap">
+        <div className="flex max-w-full flex-wrap gap-2 whitespace-nowrap *:min-h-11">
           {action}
         </div>
       )}

@@ -718,7 +718,7 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
   );
   await page.getByRole("button", { name: "Mês", exact: true }).click();
   await expect(page.getByLabel("Resumo do período")).toContainText(
-    "1 com registos",
+    "1 dia com registos",
   );
   expect(
     await page.evaluate(

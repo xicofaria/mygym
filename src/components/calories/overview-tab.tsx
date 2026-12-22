@@ -94,7 +94,7 @@ export function OverviewTab({
           )
         )}
         <p className="mt-2 text-sm text-zinc-500">
-          {fmtKcal(totalKcal)} registadas · {recorded} com registos ·{" "}
+          {fmtKcal(totalKcal)} registadas · {plural(recorded, "dia", "dias")} com registos ·{" "}
           {dates.length - recorded} sem registos
           {completed.length > 0 && completed.length < recorded &&
             ". Os dias por concluir não entram na média."}
