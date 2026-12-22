@@ -214,12 +214,12 @@ test("o exercício escolhido por fotografia fica à vista e com foco", async ({ 
     }),
   );
   await page.goto("/workouts/new");
-  await page.getByRole("button", { name: "Fotografar máquina", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Tirar fotografia", exact: true })).toBeFocused();
   await chooseExercise(page);
   await weight(page, 1).fill("60");
   await reps(page, 1).fill("8");
   for (let set = 0; set < 4; set++) await addSet(page).click();
+  await page.getByRole("button", { name: "Fotografar máquina", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tirar fotografia", exact: true })).toBeFocused();
 
   const base64 = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
