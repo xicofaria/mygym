@@ -60,9 +60,8 @@ export function ProductPhotoSection({
   }, [error]);
   const privacy = (
     <>
-      Ao analisar, envias esta imagem {photoRecipient(provider)}, e o nome,
-      marca e código de barras identificados seguem para o Open Food Facts à
-      procura de correspondências. Evita incluir pessoas. A foto reduzida só
+      Ao analisar, a IA identifica o nome, a marca e o código de barras, que
+      seguem para o Open Food Facts à procura de correspondências. Evita incluir pessoas. A foto reduzida só
       fica no teu catálogo quando guardares o produto.
     </>
   );

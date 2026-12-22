@@ -222,7 +222,7 @@ test("a primeira fotografia espera pelo aviso; as seguintes são analisadas logo
   await firstProduct(page);
   await choosePhoto(page);
   await expect(analyze).toBeVisible();
-  await expect(page.getByText("Ao analisar, envias esta imagem", { exact: false })).toBeVisible();
+  await expect(page.getByText("Ao analisar, a IA identifica", { exact: false })).toBeVisible();
   expect(requests).toBe(0);
   await analyze.click();
   await expect(name).toHaveValue("Rótulo 1");

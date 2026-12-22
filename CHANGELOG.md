@@ -5,6 +5,8 @@ O que muda para quem usa a app. Como publicar uma versão:
 
 ## Por publicar
 
+- O aviso antes de analisar a fotografia de um alimento é mais curto.
+
 ## 1.0.0 — 2026-12-22
 
 Primeira versão numerada.
