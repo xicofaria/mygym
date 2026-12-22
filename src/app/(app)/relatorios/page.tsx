@@ -6,10 +6,10 @@ import { isEmptyWeek, type WeeklyReport } from "@/lib/weekly-report";
 import {
   averageBasis,
   cardioWeekText,
-  effectiveSets,
   fmtProtein,
   recordGainText,
   TOP_RECORDS,
+  VOLUME_NOTE,
   weekLabel,
   weightChangeText,
 } from "@/lib/weekly-report-text";
@@ -128,16 +128,12 @@ function TrainingSection({ training }: { training: WeeklyReport["training"] }) {
         <>
           <div className="grid grid-cols-2 gap-3">
             <StatCard label="Treinos" value={training.workouts} />
-            {training.volume > 0 ? (
+            {training.sets > 0 && (
               <StatCard
-                label="Volume"
-                value={fmtVolume(training.volume)}
-                sub={effectiveSets(training.sets)}
+                label="Séries"
+                value={training.sets}
+                sub="sem aquecimentos"
               />
-            ) : (
-              training.sets > 0 && (
-                <StatCard label="Séries efetivas" value={training.sets} />
-              )
             )}
           </div>
           {training.cardio && (
@@ -146,9 +142,17 @@ function TrainingSection({ training }: { training: WeeklyReport["training"] }) {
               {cardioWeekText(training.cardio)}
             </p>
           )}
+          {training.volume > 0 && (
+            <p className={`${NOTE} mt-3`}>
+              Volume: {fmtVolume(training.volume)} ({VOLUME_NOTE})
+            </p>
+          )}
           <h3 className={`${SECTION_TITLE} mt-4`}>Recordes</h3>
           {training.records.length === 0 ? (
-            <p className={NOTE}>Sem recordes nesta semana.</p>
+            <p className={NOTE}>
+              Sem recordes esta semana. É normal: nem todas as semanas são para
+              bater marcas.
+            </p>
           ) : (
             <div className="card p-0">
               <RecordList records={training.records.slice(0, TOP_RECORDS)} />
@@ -156,12 +160,9 @@ function TrainingSection({ training }: { training: WeeklyReport["training"] }) {
                 <details className="group border-t border-black/5 dark:border-white/10">
                   <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-4 text-sm font-medium text-indigo-600 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 dark:text-indigo-400 dark:focus-visible:outline-indigo-400 [&::-webkit-details-marker]:hidden">
                     <span className="group-open:hidden">
-                      Ver mais{" "}
-                      {plural(
-                        training.records.length - TOP_RECORDS,
-                        "recorde",
-                        "recordes",
-                      )}
+                      {training.records.length === TOP_RECORDS + 1
+                        ? "Ver o outro"
+                        : `Ver os outros ${training.records.length - TOP_RECORDS}`}
                     </span>
                     <span className="hidden group-open:inline">Ver menos</span>
                     <svg

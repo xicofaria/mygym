@@ -1,15 +1,8 @@
 import Link from "next/link";
-import { fmtDuration, fmtVolume } from "@/lib/format";
+import { fmtDuration } from "@/lib/format";
+import { setText } from "@/lib/set-text";
 import type { TrainingWeek } from "@/lib/weekly-report";
-import { weekLabel } from "@/lib/weekly-report-text";
-
-/** Never "0 kg" for a week of cardio or bodyweight work. */
-function mainFigure({ volume, sets, cardio }: TrainingWeek) {
-  if (volume === 0 && sets > 0) return { label: "Séries", value: sets };
-  if (volume === 0 && cardio)
-    return { label: "Cardio", value: fmtDuration(cardio.durationS) };
-  return { label: "Volume", value: fmtVolume(volume) };
-}
+import { recordText, weekLabel } from "@/lib/weekly-report-text";
 
 /** The running week at a glance, and the way into the weekly report. */
 export function WeekCard({
@@ -18,10 +11,13 @@ export function WeekCard({
   week: TrainingWeek & { fromKey: string };
 }) {
   const started = week.workouts > 0;
+  const [best] = week.records;
   const figures = [
     { label: "Treinos", value: week.workouts },
-    mainFigure(week),
-    { label: "Recordes", value: week.records.length },
+    ...(week.sets > 0 ? [{ label: "Séries", value: week.sets }] : []),
+    ...(week.cardio
+      ? [{ label: "Cardio", value: fmtDuration(week.cardio.durationS) }]
+      : []),
   ];
 
   return (
@@ -36,7 +32,7 @@ export function WeekCard({
       </div>
 
       {started ? (
-        <dl className="mt-3 grid grid-cols-[1fr_auto_1fr] gap-6">
+        <dl className="mt-3 flex flex-wrap gap-x-10 gap-y-3">
           {figures.map(({ label, value }) => (
             <div key={label} className="flex flex-col">
               <dt className="stat-label">{label}</dt>
@@ -47,6 +43,16 @@ export function WeekCard({
       ) : (
         <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
           Ainda sem treinos esta semana.
+        </p>
+      )}
+      {best && (
+        <p className="mt-3 text-sm">
+          <span className="font-medium">
+            {best.exercise} {setText(best, best.measure)}
+          </span>{" "}
+          <span className="text-emerald-700 dark:text-emerald-400">
+            · {recordText(best)}
+          </span>
         </p>
       )}
 

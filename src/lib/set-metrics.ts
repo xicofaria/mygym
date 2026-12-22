@@ -4,8 +4,9 @@ import { cardioTotal } from "./set-text";
 import { chooseTopSet, type SetKind } from "./workout";
 
 /**
- * What a set is worth. Every volume, record, estimate and chart goes through
- * here, so that a warm-up cannot count on one screen and not on another.
+ * What a set is worth. Every volume, estimate and chart goes through here, and
+ * records through `records.ts`, so that a warm-up cannot count on one screen
+ * and not on another.
  */
 
 export type LoggedSet = SetValues & { kind: SetKind };
@@ -87,116 +88,4 @@ export function summarizeSets(
   };
 }
 
-/** `strength` is the relative gain, comparable between types: a rep is worth
- * what the 1RM formula gives it. Only for ranking. */
-export type SetRecord = SetValues & { strength: number } &
-  (
-    | { type: "load"; gainKg: number }
-    | { type: "reps"; gainReps: number }
-    | { type: "1rm"; estimateKg: number; gainKg: number }
-    | { type: "time"; gainS: number }
-  );
-
 export const NOT_TIMED = { durationS: null, distanceM: null };
-
-function findLongerHold(
-  past: readonly LoggedSet[],
-  current: readonly LoggedSet[],
-): SetRecord | null {
-  const seconds = (set: LoggedSet) => set.durationS ?? 0;
-  const { weight, durationS } = current.reduce((best, set) =>
-    seconds(set) > seconds(best) ? set : best,
-  );
-  const pastS = Math.max(...past.map(seconds));
-  if (durationS == null || durationS <= pastS) return null;
-  return {
-    type: "time",
-    reps: 0,
-    weight,
-    durationS,
-    distanceM: null,
-    gainS: durationS - pastS,
-    strength: durationS / pastS - 1,
-  };
-}
-
-/**
- * The most concrete way `sets` beat `before`: a heavier load, then more reps at
- * a load already used, then a better 1RM estimate. One per exercise, because a
- * good set usually breaks all three at once. Without a past there is nothing to
- * beat, so a first session is a starting point and not a record.
- *
- * A hold is beaten by a longer one. Cardio has no records: walking for longer,
- * and slower, beats nothing.
- */
-export function findRecord(
-  before: readonly LoggedSet[],
-  sets: readonly LoggedSet[],
-  measure: Measure,
-): SetRecord | null {
-  if (measure === "cardio") return null;
-  const past = comparable(before, measure);
-  const current = comparable(sets, measure);
-  if (past.length === 0 || current.length === 0) return null;
-  if (measure === "time") return findLongerHold(past, current);
-
-  const { weight, reps } = current.reduce(chooseTopSet);
-  const pastTop = past.reduce(chooseTopSet);
-  if (weight > pastTop.weight) {
-    return {
-      type: "load",
-      ...NOT_TIMED,
-      weight,
-      reps,
-      gainKg: round(weight - pastTop.weight, 3),
-      // The first load ever ranks first: Infinity is meant.
-      strength: weight / pastTop.weight - 1,
-    };
-  }
-
-  const moreReps = current.filter((set) => {
-    const sameLoad = past.some((other) => other.weight === set.weight);
-    // Equal reps with more weight already prove this set was within reach.
-    return (
-      sameLoad &&
-      past.every((other) => other.weight < set.weight || other.reps < set.reps)
-    );
-  });
-  if (moreReps.length > 0) {
-    const best = moreReps.reduce(chooseTopSet);
-    const pastReps = Math.max(
-      ...past
-        .filter((other) => other.weight === best.weight)
-        .map((other) => other.reps),
-    );
-    return {
-      type: "reps",
-      ...NOT_TIMED,
-      weight: best.weight,
-      reps: best.reps,
-      gainReps: best.reps - pastReps,
-      strength: (best.reps - pastReps) / (30 + pastReps),
-    };
-  }
-
-  // The body is part of the load and its weight is not in the set.
-  const pastEstimate = measure === "load" ? best1RM(past) : null;
-  if (pastEstimate == null) return null;
-  const strongest = current.reduce((best, set) =>
-    (estimate1RM(set) ?? 0) > (estimate1RM(best) ?? 0) ? set : best,
-  );
-  // Compared as displayed, so a record never reads "+0 kg".
-  const estimateKg = round(estimate1RM(strongest) ?? 0);
-  const gainKg = round(estimateKg - round(pastEstimate));
-  return gainKg > 0
-    ? {
-        type: "1rm",
-        ...NOT_TIMED,
-        weight: strongest.weight,
-        reps: strongest.reps,
-        estimateKg,
-        gainKg,
-        strength: gainKg / pastEstimate,
-      }
-    : null;
-}

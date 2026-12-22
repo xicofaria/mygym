@@ -190,15 +190,22 @@ the client, one per intention to save, unique per account.
   the dashboard and the report; they stay visible, marked, in the history. A session
   with only warm-ups still counts as a workout.
 - 1RM (Epley) exists only for 1–12 repetitions with load > 0; otherwise it is null,
-  never zero. An exercise whose every working set has 0 kg shows repetitions instead of kg.
-- `findRecord` returns at most one record per exercise, the most concrete one: heavier
-  load, then more repetitions at a load already used (and not already done heavier),
-  then a better 1RM estimate. Compare by exercise ID, never by name. Without earlier
-  history the first session is the mark to beat and announces nothing.
-  The report compares the week with what came before it; the workout history compares
-  each workout with every earlier one, so a week can hold more marks there.
-  Records are ranked by relative gain (a repetition counts what Epley gives it); page
-  and email lead with `TOP_RECORDS` and always state the full count.
+  never zero. It appears only on the exercise page, as "Máximo estimado para 1 repetição". An exercise whose every working set has 0 kg shows repetitions instead of kg.
+- `src/lib/records.ts` is the only definition of a record, for the workouts list, the
+  exercise page, the dashboard, the weekly report and its email. `findRecord` needs at
+  least 3 earlier workouts of the exercise with comparable sets and returns at most one:
+  - `load`: more weight than any earlier set, with 3 or more repetitions;
+  - `reps`: more repetitions with the heaviest load already used, never with a lighter
+    one. Bodyweight work also has it without extra load;
+  - `time`: the longest hold, by 5 s or more.
+  An estimated maximum, a warm-up and cardio are never records. Compare by exercise ID,
+  never by name.
+- The dashboard, report and email compare the whole week with what came before its
+  Monday; the workouts list and the exercise page compare each workout with every earlier
+  one. The same exercise can so be marked in two workouts and appear once in the week.
+- New loads rank first, then relative gain. The dashboard names the best record; page and
+  email lead with `TOP_RECORDS`. Never show a count of records as a figure. A workout row
+  is marked only for a new load, and only that of the exercise being filtered.
 - Only sets written as their exercise is measured today are compared (`fitsMeasure`).
   Volume comes only from `load`. `reps` has load and repetition records but no 1RM:
   the body is part of the load and its weight is not in the set. In `time` the longest

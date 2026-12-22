@@ -36,8 +36,8 @@ test("o histórico abre curto, mostra mais a pedido e recua para o mesmo sítio"
   await expect(page.getByText("10 de 12 treinos")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2 * 844);
   await expect(rows.first()).toContainText(/Remada com barra 75\skg\s×\s8/);
-  await expect(rows.first()).toContainText("1 recorde");
-  await expect(rows.nth(5)).not.toContainText("recorde");
+  await expect(rows.first()).toContainText("Carga nova");
+  await expect(rows.nth(5)).not.toContainText("Carga nova");
 
   await rows.nth(1).locator("summary").click();
   await page.getByRole("link", { name: "Mostrar mais treinos" }).click();

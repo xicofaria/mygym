@@ -55,13 +55,19 @@ test("counts workouts, not days, and only working sets of the week", () => {
   assert.deepEqual({ workouts, sets, volume }, { workouts: 3, sets: 2, volume: 1000 });
 });
 
+/** Three workouts before the week, which is when records start to count. */
+const past = (weight: number, reps: number, extra: Partial<TrainingSetRow> = {}) =>
+  ["2026-08-01", "2026-08-08", "2026-08-15"].map((day, index) =>
+    row(index + 1, day, weight, reps, extra),
+  );
+
 test("records compare each exercise with its own past, by id", () => {
   const records = training([
-    row(1, "2026-08-01", 80, 5),
-    row(2, "2026-09-01", 85, 5),
+    ...past(80, 5),
+    row(9, "2026-09-01", 85, 5),
     // A private exercise may share the name of a base one, with heavier sets.
-    row(1, "2026-08-01", 120, 5, { exerciseId: 2 }),
-    row(2, "2026-09-01", 100, 5, { exerciseId: 2 }),
+    ...past(120, 5, { exerciseId: 2 }),
+    row(9, "2026-09-01", 100, 5, { exerciseId: 2 }),
   ]).records;
   assert.deepEqual(
     records.map(({ exerciseId, weight }) => ({ exerciseId, weight })),
@@ -69,28 +75,44 @@ test("records compare each exercise with its own past, by id", () => {
   );
 });
 
-test("the first session of an exercise is a mark that later ones can beat", () => {
-  const first = [row(1, "2026-08-31", 40, 12), row(1, "2026-08-31", 45, 12)];
-  assert.deepEqual(training(first).records, []);
+test("the week is measured against what came before its Monday", () => {
+  const [record, ...rest] = training([
+    ...past(72.5, 8),
+    row(9, "2026-08-31", 75, 8),
+    row(10, "2026-09-03", 77.5, 6),
+  ]).records;
+  assert.deepEqual(rest, []);
+  assert.ok(record.type === "load");
+  assert.deepEqual([record.weight, record.reps, record.gainKg], [77.5, 6, 5]);
+  // Workouts of the week itself are not part of the past.
   assert.deepEqual(
-    training([row(2, "2026-09-03", 45, 13), ...first]).records.map(
-      ({ type, reps }) => ({ type, reps }),
-    ),
-    [{ type: "reps", reps: 13 }],
+    training([
+      ...past(72.5, 8).slice(1),
+      row(9, "2026-08-31", 72.5, 8),
+      row(10, "2026-09-03", 77.5, 6),
+    ]).records,
+    [],
   );
 });
 
-test("records are ranked by relative gain, whatever their type", () => {
+test("new loads lead, then the biggest relative gain", () => {
   const exercise = (exerciseId: number, name: string) => ({ exerciseId, exercise: name });
+  const bodyweight = (exerciseId: number, name: string) =>
+    ({ ...exercise(exerciseId, name), measure: "reps" }) as const;
   const records = training([
-    row(1, "2026-08-01", 200, 10, exercise(1, "Prensa")),
-    row(2, "2026-09-01", 202.5, 10, exercise(1, "Prensa")), // +1.3 %
-    row(1, "2026-08-01", 0, 9, exercise(2, "Elevações")),
-    row(2, "2026-09-01", 0, 11, exercise(2, "Elevações")), // two reps, about 5 %
-    row(1, "2026-08-01", 0, 10, exercise(3, "Fundos")),
-    row(2, "2026-09-01", 5, 6, exercise(3, "Fundos")), // first load ever
+    ...past(200, 10, exercise(1, "Prensa")),
+    row(9, "2026-09-01", 202.5, 10, exercise(1, "Prensa")),
+    ...past(0, 9, bodyweight(2, "Elevações")),
+    row(9, "2026-09-01", 0, 11, bodyweight(2, "Elevações")),
+    ...past(0, 10, bodyweight(3, "Fundos")),
+    row(9, "2026-09-01", 5, 6, bodyweight(3, "Fundos")), // first load ever
+    ...past(60, 10, exercise(4, "Remada")),
+    row(9, "2026-09-01", 60, 11, exercise(4, "Remada")),
   ]).records;
-  assert.deepEqual(records.map((record) => record.exercise), ["Fundos", "Elevações", "Prensa"]);
+  assert.deepEqual(
+    records.map((record) => record.exercise),
+    ["Fundos", "Prensa", "Elevações", "Remada"],
+  );
 });
 
 const cardio = { exerciseId: 9, exercise: "Passadeira", measure: "cardio" } as const;
@@ -119,21 +141,6 @@ test("repetitions typed for cardio count as a workout and are not added up", () 
     { ...week, records: week.records.length },
     { workouts: 1, sets: 0, volume: 0, cardio: null, records: 0 },
   );
-});
-
-test("the first hold with a duration is a mark, whatever was typed before", () => {
-  const plank = { exerciseId: 5, exercise: "Prancha", measure: "time" } as const;
-  const old = row(1, "2026-08-01", 0, 90, plank);
-  const held = (workoutId: number, day: string, durationS: number) =>
-    row(workoutId, day, 0, 0, { ...plank, durationS });
-  assert.deepEqual(training([old, held(2, "2026-09-01", 45)]).records, []);
-  const [record] = training([
-    old,
-    held(2, "2026-09-01", 45),
-    held(3, "2026-09-03", 60),
-  ]).records;
-  assert.equal(record.type, "time");
-  assert.equal(record.durationS, 60);
 });
 
 test("averages use completed days only and say how many", () => {
@@ -219,7 +226,7 @@ test("the email carries the same figures as the page and skips what is missing",
   const { text } = weeklyReportEmail(
     calculateWeeklyReport({
       ...base,
-      sets: [row(1, "2026-08-01", 70, 8), row(2, "2026-09-01", 70, 9)],
+      sets: [...past(70, 8), row(9, "2026-09-01", 70, 9)],
       weighIns: [
         { dateKey: "2026-08-25", kg: 82 },
         { dateKey: "2026-08-27", kg: 82 },
@@ -235,15 +242,27 @@ test("the email carries the same figures as the page and skips what is missing",
     [
       "Olá Ana, o teu resumo da semana passada (31 ago. – 6 set.):",
       "",
-      "- Treinos: 1 (1 série efetiva, 630 kg de volume)",
+      "- Treinos: 1 (1 série)",
+      "- Volume: 630 kg (peso × repetições, sem aquecimentos)",
       "- Peso: média de 81,5 kg, menos 0,5 kg do que na semana anterior (−0,6 %)",
       "",
       "Recordes:",
-      "- Supino plano: 70 kg × 9 (+1 repetição com 70 kg)",
+      "- Supino plano: 70 kg × 9 (mais 1 repetição)",
       "",
       "Relatório completo: https://example.com/relatorios",
     ].join("\n"),
   );
+});
+
+test("the email leads with three records and never says how many there are", () => {
+  const sets = [1, 2, 3, 4].flatMap((exerciseId) => {
+    const extra = { exerciseId, exercise: `Exercício ${exerciseId}` };
+    return [...past(50, 8, extra), row(9, "2026-09-01", 50 + exerciseId, 8, extra)];
+  });
+  const { text } = weeklyReportEmail(calculateWeeklyReport({ ...base, sets }), "Ana", "x");
+  assert.equal(text.match(/carga nova, /g)?.length, 3);
+  assert.ok(!text.includes("Exercício 1"));
+  assert.match(text, /\nOs outros recordes estão no relatório\.\n/);
 });
 
 test("the email of a cardio week says what was done and never 0 kg", () => {

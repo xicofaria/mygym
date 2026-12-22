@@ -11,7 +11,7 @@ os exercícios que crias são só teus.
 - **Treinos:** registar, editar e repetir sessões, usar modelos e ver a última
   prestação de cada exercício. Pesos com decimais (`2,8` ou `2.8`).
 - **Planeamento:** calendário, planos por dia e rotina semanal.
-- **Exercícios:** pesquisa, filtros por grupo muscular, favoritos, histórico, volume e 1RM estimado.
+- **Exercícios:** pesquisa, filtros por grupo muscular, favoritos, histórico, volume e máximo estimado para 1 repetição.
 - **Corpo:** peso com tendência de 7 dias, gordura corporal, IMC e perímetros, com gráficos.
 - **Calorias:** diário, metas, produtos próprios e pesquisa no Open Food Facts.
 - **IA (opcional):** identifica máquinas e alimentos por fotografia. O resultado

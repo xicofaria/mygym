@@ -30,7 +30,13 @@ export function WorkoutCard({ workout }: { workout: WorkoutWithSets }) {
 }
 
 /** Every set of a workout by exercise, and its notes. */
-export function WorkoutSets({ workout }: { workout: WorkoutWithSets }) {
+export function WorkoutSets({
+  workout,
+  newLoads,
+}: {
+  workout: WorkoutWithSets;
+  newLoads?: ReadonlySet<number>;
+}) {
   return (
     <>
       <ul className="flex flex-col gap-2.5">
@@ -41,7 +47,14 @@ export function WorkoutSets({ workout }: { workout: WorkoutWithSets }) {
               className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg py-2 text-sm font-medium text-indigo-600 no-underline transition-colors hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 active:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-indigo-950/30 dark:focus-visible:outline-indigo-400 dark:active:bg-indigo-950/50"
             >
               <span className="min-w-0 break-words">
-                {g.exerciseName}<span className="sr-only"> — ver evolução</span>
+                {g.exerciseName}
+                {newLoads?.has(g.exerciseId) && (
+                  <span className="font-normal text-amber-800 dark:text-amber-300">
+                    {" "}
+                    · carga nova
+                  </span>
+                )}
+                <span className="sr-only"> — ver evolução</span>
               </span>
               <svg
                 aria-hidden="true"
