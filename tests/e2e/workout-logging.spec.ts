@@ -234,7 +234,7 @@ test("o exercício escolhido por fotografia fica à vista e com foco", async ({ 
     buffer: Buffer.from(base64, "base64"),
   });
   await page.getByRole("button", { name: "Analisar fotografia" }).click();
-  await page.getByRole("button", { name: /^Supino com barra/ }).click();
+  await page.getByRole("button", { name: /^Usar Supino com barra/ }).click();
   await expect(page.getByRole("region", { name: "Supino com barra", exact: true })).toBeFocused();
   await expect(
     page.getByLabel("Peso (kg) da série 1 de Supino com barra", { exact: true }),
