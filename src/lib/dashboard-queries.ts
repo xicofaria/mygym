@@ -24,7 +24,8 @@ export async function getDashboard(userId: number): Promise<Dashboard> {
   const now = new Date();
   const weekRange = currentLisbonWeekRange(now);
   const [recent, workoutDates, weekRows, bodyMetricRows] = await Promise.all([
-    getWorkouts(userId, 5),
+    // Two: each one lists every exercise, and five made a four-screen page.
+    getWorkouts(userId, 2),
     db
       .select({ date: workouts.date })
       .from(workouts)

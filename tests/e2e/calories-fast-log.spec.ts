@@ -240,3 +240,30 @@ test("uma resposta da plataforma em texto simples não mostra o erro técnico", 
   await expect(page.getByRole("alert").filter({ hasText: "Tenta mais tarde" })).toBeVisible();
   await expect(page.getByText(/JSON|Unexpected|FUNCTION_/)).toHaveCount(0);
 });
+
+test("a média da Evolução usa só dias concluídos e diz quantos", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const eat = (date: string, grams: number) =>
+    queryE2e(
+      "INSERT INTO food_entries (user_id, date, meal, quantity, snapshot) SELECT id, ?, 'Almoço', ?, ? FROM users WHERE email = ?",
+      [date, grams, JSON.stringify({
+        name: "Arroz", brand: "", unit: "g", source: "manual", sourceUrl: "", imageUrl: "",
+        nutrients: { kcal: 100, protein: 2, carbs: null, fat: null, saturated: null, sugars: null, fiber: null, salt: null },
+      }), email],
+    );
+  await eat("2026-01-05", 2000);
+  await eat("2026-01-06", 500);
+  await page.goto("/calories?date=2026-01-06&period=week");
+  await page.getByRole("button", { name: "Evolução", exact: true }).click();
+  const summary = page.getByLabel("Resumo do período");
+  await expect(summary).toContainText("Conclui o registo de um dia para veres a média.");
+
+  await queryE2e(
+    "INSERT INTO food_days (user_id, date, completed) SELECT id, '2026-01-05', 1 FROM users WHERE email = ?",
+    [email],
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Evolução", exact: true }).click();
+  await expect(summary).toContainText(/Média de 2\s000\skcal por dia em 1 dia concluído/);
+  await expect(summary).toContainText("Os dias por concluir não entram na média.");
+});
