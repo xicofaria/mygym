@@ -419,6 +419,22 @@ test("coming back to a date brings its suggested sets back", () => {
   ]);
 });
 
+test("a general error goes away once the workout changes", () => {
+  const failed = open(set(60, 8), set(60, 8));
+  failed.do({ type: "error", message: "Ainda não há séries feitas." });
+  for (const action of [
+    { type: "confirm" as const, indices: [0] },
+    { type: "useExercise" as const, exerciseId: 2 },
+    moveTo("2026-12-20"),
+    moveTo("0202-12-21"),
+  ])
+    assert.equal(workoutFormReducer(failed.state, action).error, null);
+  // An answer from the network is not something the person did.
+  failed.do(moveTo("2026-12-20"), { type: "error", message: "Sem ligação." });
+  failed.do(before("2026-12-20", set(50, 5)));
+  assert.equal(failed.state.error, "Sem ligação.");
+});
+
 test("a year still being typed changes nothing but the date", () => {
   const form = open(set(60, 8));
   form.do(moveTo("0202-12-21"));

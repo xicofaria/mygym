@@ -56,6 +56,8 @@ export type WorkoutFormState = WorkoutDraftData & {
   needsResumeChoice: boolean;
   /** Cleared by any edit to the sets: an index would point at another row. */
   rowError: RowError | null;
+  /** About the workout as a whole; any change to it may have solved it. */
+  error: string | null;
 };
 
 export type WorkoutFormAction =
@@ -79,6 +81,7 @@ export type WorkoutFormAction =
   | { type: "performance"; date: string; performance: LastPerformance }
   | { type: "addExerciseBlock" }
   | { type: "invalid"; error: RowError }
+  | { type: "error"; message: string | null }
   | { type: "draftSaved"; saved: boolean }
   | { type: "resume" }
   | { type: "saved" }
@@ -152,6 +155,7 @@ export function initialWorkoutFormState({
     draftSaved: false,
     needsResumeChoice: false,
     rowError: null,
+    error: null,
   };
 }
 
@@ -166,7 +170,12 @@ function withRows(
   state: WorkoutFormState,
   rows: readonly WorkoutRow[],
 ): WorkoutFormState {
-  return { ...state, rowError: null, ...identify(rows, state.nextRowId) };
+  return {
+    ...state,
+    rowError: null,
+    error: null,
+    ...identify(rows, state.nextRowId),
+  };
 }
 
 function editRows(
@@ -215,7 +224,12 @@ export function workoutFormReducer(
         : { ...state, draftReady: true };
     case "date": {
       if (action.value === state.date) return state;
-      const next = { ...state, date: action.value, dirty: true };
+      const next = {
+        ...state,
+        date: action.value,
+        dirty: true,
+        error: null,
+      };
       // Typing a year goes through 0002, 0020 and 0202: not dates to look up.
       return isPlausibleDate(action.value)
         ? {
@@ -328,12 +342,16 @@ export function workoutFormReducer(
           }, []),
         ),
         suggestionsDate: state.date,
+        // Nobody did anything: what they were told still stands.
+        error: state.error,
       };
     case "addExerciseBlock":
       // Start a new block without altering any existing set.
       return withRows(state, [...state.rows, emptyRow()]);
     case "invalid":
       return { ...state, rowError: action.error };
+    case "error":
+      return { ...state, error: action.message };
     case "draftSaved":
       return { ...state, draftSaved: action.saved };
     case "resume":

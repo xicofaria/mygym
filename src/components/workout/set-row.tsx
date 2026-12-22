@@ -6,7 +6,7 @@ import { SetDetails } from "./set-details";
 import { isPending, type RowError, type WorkoutRow } from "./set-rows";
 
 const FIELD =
-  "input min-w-0 px-2 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-zinc-500 aria-invalid:border-red-500 dark:placeholder:text-zinc-400";
+  "input min-w-0 px-1 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-zinc-500 aria-invalid:border-red-500 dark:placeholder:text-zinc-400";
 
 export function SetRow({
   index,
@@ -77,7 +77,8 @@ export function SetRow({
 
   return (
     <div className="mt-2">
-      <div className="grid grid-cols-[2.75rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2">
+      {/* Side columns in px: with larger text they would take the fields' room. */}
+      <div className="grid grid-cols-[44px_1fr_1fr_44px_44px] items-center gap-1.5">
         <button
           type="button"
           aria-label={`Aquecimento: ${name}`}

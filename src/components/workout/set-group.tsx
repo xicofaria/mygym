@@ -132,7 +132,7 @@ export function SetGroup({
         </p>
       )}
       <div
-        className="mt-3 grid grid-cols-[2.75rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400"
+        className="mt-3 grid grid-cols-[44px_1fr_1fr_44px_44px] items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400"
         aria-hidden="true"
       >
         <span className="text-center">Série</span>

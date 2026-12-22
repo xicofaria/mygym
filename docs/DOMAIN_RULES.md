@@ -49,21 +49,33 @@ estão em [AGENTS.md](../AGENTS.md).
 - A row holds only what was done (typed, or confirmed with ✓). Suggestions live
   apart in `row.suggestion`, shown in grey as placeholders, and are never sent.
   A row with nothing typed is not a set: it neither blocks saving nor is
-  recorded, and the bar above the save button says how many there are. A
-  half-filled or invalid row is an error on its field, never dropped.
+  recorded, and the bar above the save button says how many there are. A typed
+  row is saved with or without ✓, and the form says so. A half-filled or invalid row is an error on its field, never dropped.
 - Suggestions come from the last session of the exercise strictly before the
   workout date, never from the workout being edited, one row per set with
   warm-ups kept as warm-ups. "Última" lists its working sets only and skips
-  sessions with nothing but warm-ups. Changing the date asks again and replaces
-  suggestions, never typed values. "Repetir último" suggests that workout
-  whatever the date. RIR is never suggested or copied to the next set.
+  sessions with nothing but warm-ups. RIR is never suggested or copied to the
+  next set.
+- Every suggestion has a `source`. `last` follows the date and the exercise;
+  `repeat` (the workout being repeated) follows the exercise only; `own` holds
+  the person's values (un-ticked, changed with ±, or copied from a typed set)
+  and nothing replaces or removes it. Un-ticking ✓ therefore means "not saved,
+  but still mine": the values turn grey and wait.
+- Changing the date drops `last` suggestions at once, so ✓ can never confirm a
+  later session, and asks again. `suggestionsDate` in the draft says which date
+  they belong to: a failed request is repeated later, even after a reload. Once
+  a block has been started, a new date never adds or removes its rows.
+- That request is a GET Route Handler (`/api/workouts/last-performance`), never
+  a Server Action: the client runs actions one at a time and saving would wait.
 - Existing workouts open with their sets done. "+ Série" adds a suggestion with
-  the values of the set above. Sets are numbered 1..n per exercise.
+  the values of the set above, always as a working set. Sets are numbered 1..n per exercise.
 - Nothing in the form submits it: Enter moves to the next field and only the
   save button saves.
   Keep server limits (1–1000 integer reps, 0–2000 kg, max 500 sets).
 - Local drafts are namespaced by authenticated user and form scope. Clear
   only after confirmed persistence; images must never enter local drafts.
+- Choosing exercises alone does not create a draft; doing, typing or changing
+  the date does.
 - Disable all set/date/exercise editing during submission. A new blank exercise
   uses an explicit unselected placeholder, never the first catalogue entry.
 - Returning from workout/body forms explicitly keeps the local draft; discarding
@@ -80,7 +92,8 @@ estão em [AGENTS.md](../AGENTS.md).
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
   saves or mutates workout sets. Use elapsed wall time, not interval counts.
   Confirming a set starts it unless the person turned that off, and only when
-  the workout date is today. Vibration only where the browser supports it.
+  the workout date is today, or yesterday until 6:00 for a session that crossed
+  midnight. Vibration only where the browser supports it.
 - A private exercise with the name of a common one is shown as "Nome (meu)" in
   pick lists (`labelOwnDuplicates`); stored names never change.
 - Catalogue search includes aliases, equipment and translated muscle groups.

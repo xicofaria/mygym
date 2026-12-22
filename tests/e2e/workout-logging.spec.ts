@@ -182,6 +182,23 @@ test("o foco fica no sítio ao remover uma série e ao escolher o descanso", asy
   await expect(rest(page)).toBeFocused();
 });
 
+test("a primeira série fica acima da barra fixa e o erro geral sai depois do ✓", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "50");
+  await page.goto("/workouts/new?date=2026-01-12");
+  await save(page).click();
+  const error = page.getByText(/^Ainda não há séries feitas/);
+  await expect(error).toBeVisible();
+  await chooseExercise(page);
+  await done(page, 1).click();
+  await expect(error).toHaveCount(0);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const field = (await weight(page, 1).boundingBox())!;
+  const button = (await save(page).boundingBox())!;
+  expect(field.y + field.height).toBeLessThan(button.y - 40);
+});
+
 test("Enter passa ao campo seguinte e nunca guarda; o erro leva ao campo", async ({ page }) => {
   await registerFreshAccount(page);
   await page.goto("/workouts/new");
