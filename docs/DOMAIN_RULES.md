@@ -89,6 +89,9 @@ estão em [AGENTS.md](../AGENTS.md).
 - `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
   0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
   the form and every submitted entry must carry both, or editing would erase them.
+- Editing a template keeps its ID and replaces its ordered list in one transaction,
+  after checking owner and `visibleExercises`. Logged workouts hold their own sets
+  and never change; plans keep their row and start from the list as it is on the day.
 - Group only consecutive sets of the same exercise; never reorder supersets.
   A group selector updates that block and keeps its typed sets.
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
