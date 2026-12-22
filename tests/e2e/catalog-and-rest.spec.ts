@@ -84,8 +84,11 @@ test("grouped sets preserve values and rest timer survives navigation on mobile"
   await page.getByRole("button", { name: /^Feita: série 2/ }).click();
   await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2,8");
   await page.getByRole("button", { name: "+ Exercício" }).click();
-  const second = page.getByRole("region", { name: "Exercício por escolher" });
-  await expect(second.getByLabel("Peso (kg) da série 1")).toHaveValue("");
+  // No sets before there is an exercise, and a way back.
+  await expect(page.getByLabel("Pesquisar catálogo: 2")).toBeFocused();
+  await expect(page.getByLabel(/^Peso \(kg\)/)).toHaveCount(2);
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "+ Exercício" })).toBeFocused();
 
   const rest = page.getByRole("button", { name: /^Descanso \d/ });
   await rest.click();

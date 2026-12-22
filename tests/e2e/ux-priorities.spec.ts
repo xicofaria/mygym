@@ -66,12 +66,13 @@ test("adiar onboarding é privado e não exige peso; meta vazia tem acesso diret
 test("treino exige exercício e conserva rascunho durante envio e falha", async ({ page }) => {
   await register(page);
   await page.goto("/workouts/new");
+  await expect(page.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
+  await expect(page.getByLabel("Peso (kg) da série 1")).toHaveCount(0);
+  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Ainda não há séries feitas" })).toBeVisible();
+  await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("8");
   await page.getByLabel("Peso (kg) da série 1").fill("40");
-  await expect(page.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Escolhe o exercício" })).toBeVisible();
-  await chooseExercise(page);
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/workouts/new", async route => {
@@ -129,8 +130,6 @@ test("catálogo separa a última sessão do máximo e novo bloco não escolhe ex
   await page.getByRole("button", { name: "+ Exercício", exact: true }).click();
   await expect(page.getByLabel("Exercício 2", { exact: true })).toHaveValue("0");
   await expect(page.getByLabel("Exercício 1", { exact: true })).not.toHaveValue("0");
-  await page.getByRole("button", { name: "Mais opções: série 1", exact: true }).click();
-  await page.getByRole("button", { name: "Remover série 1", exact: true }).click();
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.goto("/exercises");
