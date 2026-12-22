@@ -114,7 +114,12 @@ jobs:
         run: npm ci
 
       - name: Install the browser
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        env:
+          BROWSER: ${{ matrix.browser }}
+        # Takes about 30 s, but a stalled download once held a release for 8 minutes.
+        run: |
+          install() { timeout --kill-after=10 "$1" npx playwright install --with-deps "$BROWSER"; }
+          install 120 || install 180
 
       - name: Run browser tests
         env:
