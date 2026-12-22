@@ -86,7 +86,9 @@ estão em [AGENTS.md](../AGENTS.md).
 - A private exercise with the name of a common one is shown as "Nome (meu)" in
   pick lists (`labelOwnDuplicates`); stored names never change.
 - Catalogue search includes aliases, equipment and translated muscle groups.
-  It ignores accents and hyphens.
+  It ignores accents, hyphens, plurals and connectives ("de", "da"). Everyday muscle
+  words ("costas", "quadríceps", "posterior da coxa") live in `MUSCLE_SYNONYMS`, by group
+  or movement: as aliases they would repeat across entries and feed AI matching.
 
 ## Training metrics and weekly report
 

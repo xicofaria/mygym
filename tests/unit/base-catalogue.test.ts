@@ -86,6 +86,69 @@ test("the catalogue is found by English name, by Portuguese name and without acc
   });
 });
 
+test("everyday muscle words find their exercises and nothing else", async () => {
+  await withDatabase(async (client) => {
+    await apply(client, 0);
+    const catalogue = await baseCatalogue(client);
+    const find = (search: string) =>
+      catalogue.filter((entry) => matchesExercise(entry, search));
+    const names = (search: string) => find(search).map((entry) => entry.name);
+
+    for (const [searches, groups] of [
+      [["costas", "Costa"], ["Dorsal", "Lombar"]],
+      [["peitoral", "peitorais"], ["Peito"]],
+      [["deltóide", "deltoides"], ["Ombros"]],
+      [["abdominal", "abdominais"], ["Abdominais"]],
+      [["nádegas", "gluteo"], ["Glúteos"]],
+      [["panturrilha", "gémeo"], ["Gémeos"]],
+    ]) {
+      const expected = catalogue
+        .filter((entry) => groups.includes(entry.muscleGroup!))
+        .map((entry) => entry.name);
+      for (const search of searches)
+        assert.deepEqual(names(search), expected, search);
+    }
+
+    const quads = names("quadríceps");
+    for (const expected of ["Agachamento com barra", "Prensa de pernas", "Extensão de pernas", "Afundos"])
+      assert.ok(quads.includes(expected), expected);
+    assert.ok(!quads.some((name) => /Curl|Adutores|Prensa de peito/.test(name)));
+    assert.deepEqual(names("quadriceps"), quads);
+
+    const hamstrings = [
+      "Peso morto romeno",
+      "Peso morto",
+      "Curl femoral deitado",
+      "Curl femoral sentado",
+    ];
+    for (const search of ["isquiotibiais", "isquiotibial", "posterior da coxa"])
+      assert.deepEqual(names(search), hamstrings, search);
+
+    const thighs = names("coxa");
+    for (const { name } of catalogue.filter((e) => e.muscleGroup === "Pernas"))
+      assert.ok(thighs.includes(name), name);
+    assert.ok(!thighs.includes("Elevação de pernas suspenso"));
+
+    const arms = names("braços");
+    for (const { name } of catalogue.filter((e) =>
+      ["Bíceps", "Tríceps", "Antebraço"].includes(e.muscleGroup!),
+    ))
+      assert.ok(arms.includes(name), name);
+
+    for (const [search, expected] of [
+      ["abdutora", "Abdutores na máquina"],
+      ["cadeira abdutora", "Abdutores na máquina"],
+      ["adutora", "Adutores na máquina"],
+      ["maquina adutora", "Adutores na máquina"],
+      ["barra fixa", "Elevações na barra"],
+    ])
+      assert.deepEqual(names(search), [expected], search);
+    // A word half typed keeps the results of the whole one.
+    assert.ok(names("elevaçõ").includes("Elevações na barra"));
+    assert.deepEqual(names("elevações assistidas"), []);
+  });
+});
+
 test("an AI proposal for a catalogued machine maps to it, in either language", async () => {
   await withDatabase(async (client) => {
     await apply(client, 0);

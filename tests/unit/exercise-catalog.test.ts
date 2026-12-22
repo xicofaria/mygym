@@ -18,6 +18,8 @@ test("search combines aliases, equipment and legacy muscle groups, ignoring acce
   assert.equal(matchesExercise(bench, "agachamento"), false);
   assert.ok(matchesExercise({ id: 2, name: "Curl de bíceps" }, "biceps"));
   assert.ok(matchesExercise({ id: 3, name: "Pull up" }, "pull-up"));
+  assert.ok(matchesExercise({ id: 4, name: "Remo", muscleGroup: "back" }, "costas"));
+  assert.ok(matchesExercise({ id: 5, name: "A minha leg extension" }, "quadríceps"));
 });
 test("exercise input limits aliases and equipment", () => {
   assert.equal(

@@ -52,17 +52,80 @@ export function labelOwnDuplicates<T extends SearchableExercise>(
   );
 }
 
+/**
+ * Everyday words the catalogue does not use, by muscle group or, where a group
+ * is too broad, by movement. Movements are matched against normalized names and
+ * aliases, so private and legacy exercises are found too.
+ */
+const MUSCLE_SYNONYMS: readonly {
+  words: string;
+  group?: string;
+  movement?: RegExp;
+}[] = [
+  { group: "Peito", words: "peitoral" },
+  { group: "Dorsal", words: "costas" },
+  { group: "Lombar", words: "costas" },
+  { group: "Ombros", words: "deltoides" },
+  { group: "Bíceps", words: "braços" },
+  { group: "Tríceps", words: "braços" },
+  { group: "Antebraço", words: "braços" },
+  { group: "Pernas", words: "coxas" },
+  { group: "Glúteos", words: "nádegas" },
+  { group: "Gémeos", words: "panturrilhas barriga da perna" },
+  { group: "Abdominais", words: "barriga abs core" },
+  {
+    movement:
+      /agachamento|squat|prensa de pernas|leg press|extensao de (pernas|quadri)|leg extension|afundos|lunge/,
+    words: "quadríceps quadricípites",
+  },
+  {
+    movement:
+      /peso morto|deadlift|\brdl\b|femoral|flexao de pernas|leg curl|hamstring/,
+    words: "isquiotibiais posterior da coxa",
+  },
+  { movement: /\badut|adductor/, words: "interior da coxa" },
+].map(({ group, movement, words }) => ({
+  group: group && normalizeSearch(group),
+  movement,
+  words: normalizeSearch(words),
+}));
+
+/** "posterior da coxa" is about the nouns; "da" alone rules out good results. */
+const CONNECTIVES = new Set(
+  "a o as os e de da do das dos em na no nas nos com para".split(" "),
+);
+
+/** Good enough to make "abdominal" and "abdominais" the same search. */
+function singular(word: string) {
+  if (word.length <= 3 || word.endsWith("ss")) return word;
+  return word
+    .replace(/ais$/, "al")
+    .replace(/oes$/, "ao")
+    .replace(/res$/, "r")
+    .replace(/s$/, "");
+}
+
 export function matchesExercise(exercise: SearchableExercise, search: string) {
-  const haystack = normalizeSearch(
-    [
-      exercise.name,
-      exercise.aliases,
-      exercise.equipment,
-      exercise.muscleGroup,
-      formatMuscleGroup(exercise.muscleGroup ?? ""),
-    ].join(" "),
+  // Every picker of a workout filters on each render, mostly without a search.
+  if (!search.trim()) return true;
+  const group = normalizeSearch(formatMuscleGroup(exercise.muscleGroup ?? ""));
+  const names = normalizeSearch(`${exercise.name} ${exercise.aliases ?? ""}`);
+  const text = [
+    names,
+    normalizeSearch(`${exercise.equipment ?? ""} ${exercise.muscleGroup ?? ""}`),
+    group,
+    ...MUSCLE_SYNONYMS.filter(
+      (entry) =>
+        entry.group === group || entry.movement?.test(names),
+    ).map((entry) => entry.words),
+  ].join(" ");
+  // The original stays next to the singular: a word still being typed
+  // ("elevaco…") must not lose its results half way.
+  const haystack = `${text} ${text.split(/[\s,]+/).map(singular).join(" ")}`;
+
+  const terms = normalizeSearch(search).split(/\s+/);
+  const meaningful = terms.filter((term) => !CONNECTIVES.has(term));
+  return (meaningful.length > 0 ? meaningful : terms).every(
+    (term) => haystack.includes(term) || haystack.includes(singular(term)),
   );
-  return normalizeSearch(search)
-    .split(/\s+/)
-    .every((term) => haystack.includes(term));
 }
