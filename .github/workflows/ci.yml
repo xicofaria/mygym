@@ -78,6 +78,10 @@ jobs:
   e2e-part:
     name: Browser tests (${{ matrix.name }})
     runs-on: ubuntu-latest
+    # Brings the browsers and their system libraries. Installing those with apt
+    # took over 8 minutes when the Ubuntu mirror was slow. Keep the version equal
+    # to @playwright/test.
+    container: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
     timeout-minutes: 15
     strategy:
       # One failure must not hide the others.
@@ -113,13 +117,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Install the browser
-        env:
-          BROWSER: ${{ matrix.browser }}
-        # Takes about 30 s, but a stalled download once held a release for 8 minutes.
-        run: |
-          install() { timeout --kill-after=10 "$1" npx playwright install --with-deps "$BROWSER"; }
-          install 120 || install 180
+      # Does nothing while the image and package.json have the same version.
+      - name: Install the browser if the image has another version
+        run: npx playwright install ${{ matrix.browser }}
 
       - name: Run browser tests
         env:
