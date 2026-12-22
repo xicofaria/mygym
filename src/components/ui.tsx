@@ -11,15 +11,20 @@ export function PageHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-3">
-      <div>
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+      {/* The title wraps beside a short action; it gives the actions their own
+          line only when it would be left with less than 10rem. */}
+      <div className="min-w-0 flex-[1_1_10rem]">
         <h1 className="text-xl font-bold tracking-tight">{title}</h1>
         {subtitle && (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">{subtitle}</p>
         )}
       </div>
-      {/* The title wraps instead: a button broken in two lines is harder to read. */}
-      <div className="shrink-0">{action}</div>
+      {action && (
+        <div className="flex max-w-full flex-wrap gap-2 whitespace-nowrap">
+          {action}
+        </div>
+      )}
     </div>
   );
 }
