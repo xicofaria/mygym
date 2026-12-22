@@ -64,14 +64,14 @@ test("selecionar um dia não empurra o calendário e os botões cabem com o text
     await page.goto("/workouts");
     const before = (await calendar.boundingBox())!.y;
     await page.goto(day);
-    await expect(page.getByRole("link", { name: "Ver todos", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Todos", exact: true })).toBeVisible();
     expect((await calendar.boundingBox())!.y).toBeLessThanOrEqual(before);
 
     for (const path of ["/workouts", day]) {
       await page.goto(path);
       await page.addStyleTag({ content: "html { font-size: 200% }" });
       for (const name of path === day
-        ? ["Ver todos", "+ Registar"]
+        ? ["Todos", "+ Registar"]
         : ["Rotina", "+ Registar"]) {
         const box = (await page.getByRole("link", { name, exact: true }).boundingBox())!;
         expect(box.x, name).toBeGreaterThanOrEqual(0);
@@ -95,6 +95,6 @@ test("o Início mostra os dois últimos treinos e o caminho para todos", async (
     /09\/01\/2026/,
     /07\/01\/2026/,
   ]);
-  await page.getByRole("link", { name: "Ver todos", exact: true }).click();
+  await page.getByRole("link", { name: "Todos", exact: true }).click();
   await expect(page.locator("[data-workout-id]")).toHaveCount(3);
 });

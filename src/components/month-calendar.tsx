@@ -28,7 +28,7 @@ function dayClasses(day: MonthCalendarDay, isSelected: boolean): string {
     "relative flex aspect-square items-center justify-center rounded-lg text-sm",
   ];
   if (!day.inMonth && !isSelected) {
-    classes.push("text-zinc-500 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10");
+    classes.push("text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10");
     if (day.workoutCount > 0) classes.push("bg-indigo-500/15");
     else if (day.plannedCount > 0) classes.push("border border-dashed border-indigo-500/40");
   } else if (isSelected) {

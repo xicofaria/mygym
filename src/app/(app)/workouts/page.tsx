@@ -153,11 +153,11 @@ export default async function WorkoutsPage({
         }
         action={
           <>
-            {/* A selected day swaps actions instead of adding one: more lines
-                here would move the calendar under the finger that tapped it. */}
+            {/* A selected day swaps "Rotina" for a label as short: one more
+                line here would move the calendar under the finger that tapped it. */}
             {selectedDate ? (
               <Link href="/workouts" className="btn-ghost px-3">
-                Ver todos
+                Todos
               </Link>
             ) : (
               <Link href="/workouts/routine" className="btn-ghost px-3">
@@ -207,8 +207,8 @@ export default async function WorkoutsPage({
                   : `A seguir · ${fmtShortWeekday(upcoming[0].date)}, ${fmtShortDate(upcoming[0].date)}`}
               </h2>
               {upcoming.map((plan) => (
-                <div key={plan.id} className="flex items-center gap-3">
-                  <p className="min-w-0 flex-1 font-semibold text-pretty">
+                <div key={plan.id} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <p className="min-w-0 flex-[1_1_8rem] font-semibold text-pretty">
                     {planTitle(plan)}
                   </p>
                   {pendingToday.length > 0 ? (
