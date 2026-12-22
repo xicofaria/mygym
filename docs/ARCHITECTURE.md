@@ -178,6 +178,14 @@ volta. As linhas têm `id` estável: o estado local de um bloco nunca usa o índ
 em `src/lib/rest-timer.ts`) vive na barra fixa e tem os seus próprios ticks. A chave do rascunho e a limpeza
 dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação, trata falhas locais e, com `doneText`, confirma num toast.
 
+**Gravar uma só vez.** Se a resposta se perder depois de o servidor gravar, repetir não
+duplica: treinos e consumos levam um `submissionId` (`src/lib/submission-id.ts`), único
+por conta na base. O do treino vive no rascunho local; o da comida em memória
+(`calories/use-submission-ids.ts`). `createWorkout` devolve `differsFrom` quando o treino já
+gravado é diferente, e o formulário pergunta antes de o substituir com `updateWorkout`.
+`/workouts/new?plan=…&resume=1` abre mesmo com o plano concluído, porque pode ter sido
+esse rascunho a concluí-lo. Regras em [Saving once](DOMAIN_RULES.md#saving-once).
+
 **Folhas.** `BottomSheet` (`src/components/bottom-sheet.tsx`) é um `<dialog>` nativo:
 prende o foco, trata Escape e bloqueia o scroll do fundo. `useSheetHistory` dá-lhe uma
 entrada no histórico para o gesto de voltar a fechar; esperar por `leave()` antes de

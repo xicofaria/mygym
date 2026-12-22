@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { chooseExercise } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { loseResponse, resend } from "./lost-response";
 
@@ -111,4 +112,105 @@ test("formulário de consumo com a resposta perdida: repetir com outra quantidad
   await save.click();
   await expect(logged(page)).toBeVisible();
   expect(await eatenToday(email)).toMatchObject([{ quantity: 120 }]);
+});
+
+const EXERCISE = "Remada com barra";
+const field = (page: Page, label: string, set = 1) =>
+  page.getByLabel(`${label} da série ${set} de ${EXERCISE}`, { exact: true });
+const saveWorkout = (page: Page) =>
+  page.getByRole("button", { name: "Guardar treino", exact: true });
+const savedWorkouts = (email: string) =>
+  queryE2e(
+    "SELECT s.weight, s.reps FROM workouts w JOIN sets s ON s.workout_id = w.id WHERE w.user_id = (SELECT id FROM users WHERE email = ?) ORDER BY s.id",
+    [email],
+  );
+async function fillWorkout(page: Page, url = "/workouts/new") {
+  await page.goto(url);
+  await chooseExercise(page);
+  await field(page, "Peso (kg)").fill("62,5");
+  await field(page, "Repetições").fill("8");
+}
+async function saveWithoutAnswer(page: Page) {
+  const request = await loseResponse(page, () => saveWorkout(page).click());
+  await expect(page.getByRole("alert").filter({ hasText: "Sem ligação ao servidor." })).toBeVisible();
+  return request;
+}
+
+test("treino com a resposta perdida: repetir depois de recarregar, e noutro separador, guarda um só", async ({ page, context }) => {
+  const email = await registerFreshAccount(page);
+  await fillWorkout(page);
+  const other = await context.newPage();
+  await other.goto("/workouts/new");
+  await expect(field(other, "Peso (kg)")).toHaveValue("62,5");
+
+  const request = await saveWithoutAnswer(page);
+  expect(await savedWorkouts(email)).toEqual([{ weight: 62.5, reps: 8 }]);
+  await page.reload();
+  await expect(field(page, "Peso (kg)")).toHaveValue("62,5");
+  await saveWorkout(page).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  await saveWorkout(other).click();
+  await expect(other).toHaveURL(/\/workouts$/);
+  expect(await savedWorkouts(email)).toHaveLength(1);
+
+  // An identical second workout is legitimate; so is an old tab without an id.
+  await fillWorkout(page);
+  await saveWorkout(page).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  expect(await savedWorkouts(email)).toHaveLength(2);
+  const body = request.postData()!;
+  const id = /,"submissionId":"[0-9a-f]{32}"/;
+  expect(body).toMatch(id);
+  await resend(page, request, body.replace(id, ""));
+  expect(await savedWorkouts(email)).toHaveLength(3);
+  // The same new id three times at once.
+  const fresh = body.replace(id, `,"submissionId":"${"b".repeat(32)}"`);
+  for (const response of await Promise.all([1, 2, 3].map(() => resend(page, request, fresh))))
+    expect(response.ok()).toBe(true);
+  expect(await savedWorkouts(email)).toHaveLength(4);
+});
+
+test("treino editado depois da resposta perdida: pergunta antes de substituir e não perde nada", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await fillWorkout(page);
+  await saveWithoutAnswer(page);
+  await field(page, "Repetições").fill("10");
+
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await saveWorkout(page).click();
+  await expect(page.getByText("O treino guardado não mudou. Este rascunho mantém-se.")).toBeVisible();
+  expect(await savedWorkouts(email)).toEqual([{ weight: 62.5, reps: 8 }]);
+  await page.reload();
+  await expect(field(page, "Repetições")).toHaveValue("10");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await saveWorkout(page).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  expect(await savedWorkouts(email)).toEqual([{ weight: 62.5, reps: 10 }]);
+});
+
+test("treino planeado com a resposta perdida: o rascunho retoma-se e o plano fica ligado a um só treino; apagar e repetir volta a guardar", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const [plan] = await queryE2e(
+    "INSERT INTO planned_workouts (user_id, date) SELECT id, ? FROM users WHERE email = ? RETURNING id",
+    [Date.parse(`${today()}T00:00:00Z`) / 1000, email],
+  );
+  await fillWorkout(page, `/workouts/new?plan=${plan.id}`);
+  await saveWithoutAnswer(page);
+  await page.goto("/workouts");
+  await page.getByRole("region", { name: "Treino por guardar" }).getByRole("link").click();
+  await expect(field(page, "Peso (kg)")).toHaveValue("62,5");
+  await saveWorkout(page).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  expect(await savedWorkouts(email)).toHaveLength(1);
+  expect(
+    await queryE2e("SELECT id FROM planned_workouts WHERE id = ? AND workout_id IS NOT NULL", [Number(plan.id)]),
+  ).toHaveLength(1);
+
+  await fillWorkout(page);
+  await saveWithoutAnswer(page);
+  await queryE2e("DELETE FROM workouts WHERE user_id = (SELECT id FROM users WHERE email = ?)", [email]);
+  await saveWorkout(page).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  expect(await savedWorkouts(email)).toHaveLength(1);
 });

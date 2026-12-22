@@ -18,6 +18,8 @@ type WorkoutDraft = {
     kind?: SetKind;
     rir?: number | null;
   }[];
+  /** Missing in drafts from before 0013; checked where it is used. */
+  submissionId?: unknown;
 };
 
 export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
