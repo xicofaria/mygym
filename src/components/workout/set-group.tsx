@@ -4,14 +4,15 @@ import { useState, type Dispatch, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { ExercisePicker } from "@/components/exercise-picker";
 import type { SearchableExercise } from "@/lib/exercise-catalog";
+import { fmtShortDate } from "@/lib/format";
 import type { LastPerformance } from "@/lib/last-performance";
+import { exerciseHints } from "./exercise-hints";
 import type { WorkoutFormAction } from "./form-state";
 import { SetRow } from "./set-row";
 import {
   isPending,
-  NO_EXERCISE,
-  setName,
   type RowError,
+  type SetLabel,
   type WorkoutRow,
 } from "./set-rows";
 import { SetStepper } from "./set-stepper";
@@ -23,7 +24,7 @@ export function SetGroup({
   exerciseName,
   indices,
   rows,
-  numbers,
+  labels,
   error,
   exercises,
   favoriteIds,
@@ -31,7 +32,7 @@ export function SetGroup({
   lastPerformance,
   onConfirm,
   onAddSet,
-  onPhoto,
+  onEmpty,
   dispatch,
 }: {
   /** 1 for the first exercise of the session. */
@@ -40,8 +41,8 @@ export function SetGroup({
   exerciseName?: string;
   indices: number[];
   rows: (WorkoutRow & { id: number })[];
-  /** Displayed number of every row, by row index. */
-  numbers: number[];
+  /** By row index. */
+  labels: SetLabel[];
   error: RowError | null;
   exercises: SearchableExercise[];
   favoriteIds: number[];
@@ -50,8 +51,8 @@ export function SetGroup({
   /** Validates the sets before marking them as done. */
   onConfirm: (indices: number[]) => void;
   onAddSet: (after: number) => void;
-  /** Takes the person to the photo card, below the sets. */
-  onPhoto: () => void;
+  /** The last set of the workout is gone. */
+  onEmpty: () => void;
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
   // Row IDs, not indexes: removing a set would hand them to its neighbour.
@@ -64,6 +65,7 @@ export function SetGroup({
     pending[0] ??
     indices.at(-1)!;
   const last = lastPerformance?.[exerciseId];
+  const hints = exerciseHints(exercises.find((ex) => ex.id === exerciseId));
   const exerciseError =
     error?.field === "exercise" && indices.includes(error.index) ? error : null;
   const exerciseErrorId = `exercise-error-${position}`;
@@ -94,18 +96,23 @@ export function SetGroup({
     flushSync(() => dispatch({ type: "removeRow", index }));
     const next =
       indices.length > 1 && index === indices.at(-1) ? index - 1 : index;
-    document
-      .getElementById(`options-${Math.min(next, rows.length - 2)}`)
-      ?.focus();
+    if (rows.length === 1) onEmpty();
+    else
+      document
+        .getElementById(`options-${Math.min(next, rows.length - 2)}`)
+        ?.focus();
   }
 
   return (
     <section
       aria-label={exerciseName ?? "Exercício por escolher"}
       tabIndex={-1}
-      className="border-t border-black/10 pt-4 dark:border-white/10"
+      className="card p-3"
       onKeyDown={nextField}
     >
+      <p aria-hidden="true" className="label">
+        Exercício {position}
+      </p>
       <ExercisePicker
         exercises={exercises}
         value={exerciseId}
@@ -122,15 +129,6 @@ export function SetGroup({
           })
         }
       />
-      {exerciseId === NO_EXERCISE && (
-        <button
-          type="button"
-          className="mt-1 min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
-          onClick={onPhoto}
-        >
-          Fotografar máquina
-        </button>
-      )}
       {exerciseError && (
         <p
           id={exerciseErrorId}
@@ -142,7 +140,7 @@ export function SetGroup({
       )}
       {last && (
         <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
-          Última: {last.summary}
+          Última vez ({fmtShortDate(last.date)}): {last.summary}
         </p>
       )}
       <div
@@ -150,8 +148,8 @@ export function SetGroup({
         aria-hidden="true"
       >
         <span className="text-center">Série</span>
-        <span className="text-center">Peso (kg)</span>
-        <span className="text-center">Repetições</span>
+        <span className="text-center">{hints.weightLabel}</span>
+        <span className="text-center">{hints.repsLabel}</span>
         <span className="text-center">Feita</span>
         <span />
       </div>
@@ -159,11 +157,10 @@ export function SetGroup({
         <SetRow
           key={rows[index].id}
           index={index}
-          number={numbers[index]}
-          name={setName(numbers[index], exerciseName)}
+          label={labels[index]}
+          hints={hints}
           row={rows[index]}
           last={index === indices.at(-1)}
-          removable={rows.length > 1}
           error={
             error?.index === index && error.field !== "exercise" ? error : null
           }
@@ -182,38 +179,38 @@ export function SetGroup({
       ))}
       <SetStepper
         row={rows[current]}
-        name={setName(numbers[current], exerciseName)}
-        number={numbers[current]}
+        label={labels[current]}
+        weightStep={hints.weightStep}
         onAdjust={(field, delta) =>
           dispatch({ type: "adjust", index: current, field, delta })
         }
       />
-      <div className="mt-2 flex gap-2">
+      {pending.length > 1 && pending.every((index) => rows[index].suggestion) && (
         <button
           type="button"
-          className="btn-ghost min-h-11 flex-1"
-          aria-label={exerciseName ? `+ Série de ${exerciseName}` : undefined}
+          className="btn-ghost mt-2 min-h-11 w-full"
+          aria-label={`Marcar todas como feitas: ${exerciseName}`}
           onClick={() => {
             setTouchedId(null);
-            onAddSet(indices.at(-1)!);
+            onConfirm(pending);
           }}
         >
-          + Série
+          Marcar todas como feitas
         </button>
-        {pending.length > 1 && pending.every((index) => rows[index].suggestion) && (
-          <button
-            type="button"
-            className="btn-ghost min-h-11 flex-1"
-            aria-label={`✓ Todas as séries de ${exerciseName}`}
-            onClick={() => {
-              setTouchedId(null);
-              onConfirm(pending);
-            }}
-          >
-            ✓ Todas
-          </button>
-        )}
-      </div>
+      )}
+      <button
+        type="button"
+        className="mt-1 min-h-11 w-full rounded-xl text-sm font-semibold text-indigo-600 hover:bg-black/5 dark:text-indigo-400 dark:hover:bg-white/10"
+        aria-label={
+          exerciseName ? `+ Adicionar série de ${exerciseName}` : undefined
+        }
+        onClick={() => {
+          setTouchedId(null);
+          onAddSet(indices.at(-1)!);
+        }}
+      >
+        + Adicionar série
+      </button>
     </section>
   );
 }

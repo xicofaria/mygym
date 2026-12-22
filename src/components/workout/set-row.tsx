@@ -3,18 +3,28 @@
 import type { ComponentProps, Dispatch } from "react";
 import type { WorkoutFormAction } from "./form-state";
 import { SetDetails } from "./set-details";
-import { isPending, type RowError, type WorkoutRow } from "./set-rows";
+import type { ExerciseHints } from "./exercise-hints";
+import {
+  isPending,
+  type RowError,
+  type SetLabel,
+  type WorkoutRow,
+} from "./set-rows";
+
+function effortText(rir: number): string {
+  if (rir === 0) return "até ao limite";
+  return rir === 1 ? "sobra 1" : `sobram ${rir}`;
+}
 
 const FIELD =
   "input min-w-0 px-1 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-zinc-500 aria-invalid:border-red-500 dark:placeholder:text-zinc-400";
 
 export function SetRow({
   index,
-  number,
-  name,
+  label,
+  hints,
   row,
   last,
-  removable,
   current,
   expanded,
   error,
@@ -25,13 +35,11 @@ export function SetRow({
   dispatch,
 }: {
   index: number;
-  number: number;
-  /** "série 2 de Supino" */
-  name: string;
+  label: SetLabel;
+  hints: ExerciseHints;
   row: WorkoutRow;
   /** Last of its exercise: the keyboard closes instead of going on. */
   last: boolean;
-  removable: boolean;
   /** Last one used: the ± buttons below act on it. */
   current: boolean;
   expanded: boolean;
@@ -42,17 +50,19 @@ export function SetRow({
   onRemove: () => void;
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
+  const { name, of } = label;
   const done = Boolean(row.done) && !isPending(row);
   const warmup = row.kind === "warmup";
+  const effort = warmup || row.rir == null ? null : effortText(row.rir);
   const detailsId = `set-details-${index}`;
   const errorId = `set-error-${index}`;
 
-  function field(name: "weight" | "reps", label: string) {
+  function field(name: "weight" | "reps", text: string) {
     const invalid = error?.field === name;
     return {
       id: `${name}-${index}`,
       "data-set-field": name,
-      "aria-label": label,
+      "aria-label": `${text} ${of}`,
       "aria-invalid": invalid || undefined,
       "aria-describedby": invalid ? errorId : undefined,
       className: FIELD,
@@ -79,33 +89,23 @@ export function SetRow({
     <div className="mt-2">
       {/* Side columns in px: with larger text they would take the fields' room. */}
       <div className="grid grid-cols-[44px_1fr_1fr_44px_44px] items-center gap-1.5">
-        <button
-          type="button"
-          aria-label={`Aquecimento: ${name}`}
-          aria-pressed={warmup}
-          onClick={() =>
-            dispatch({
-              type: "updateRow",
-              index,
-              patch: { kind: warmup ? "working" : "warmup" },
-            })
-          }
-          className={`flex h-11 items-center justify-center gap-1 rounded-xl text-sm tabular-nums ${
+        <span
+          aria-hidden="true"
+          className={`flex h-11 items-center justify-center rounded-xl font-semibold tabular-nums ${
             warmup
-              ? "bg-amber-200 text-amber-950 dark:bg-amber-300"
-              : "bg-black/5 text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
+              ? "bg-amber-200 text-[11px] text-amber-950 dark:bg-amber-300"
+              : "bg-black/5 text-sm text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
           } ${current ? "ring-2 ring-indigo-500" : ""}`}
         >
-          <span className="font-semibold">{number}</span>
-          <span className={warmup ? "font-bold" : "text-xs opacity-70"}>A</span>
-        </button>
+          {label.text}
+        </span>
         <input
-          {...field("weight", `Peso (kg) da ${name}`)}
+          {...field("weight", hints.weightLabel)}
           inputMode="decimal"
           maxLength={16}
         />
         <input
-          {...field("reps", `Repetições da ${name}`)}
+          {...field("reps", hints.repsLabel)}
           inputMode="numeric"
           maxLength={4}
         />
@@ -141,20 +141,18 @@ export function SetRow({
         <button
           id={`options-${index}`}
           type="button"
-          aria-label={`Mais opções: ${name}`}
+          aria-label={`Mais opções: ${name}${effort ? `, ${effort}` : ""}`}
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={onToggleDetails}
           className="h-11 rounded-xl text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
         >
-          {row.rir == null ? (
-            <span className="text-xl leading-none">⋯</span>
-          ) : (
-            <span className="block text-xs leading-tight">
-              RIR
-              <br />
-              <span className="text-sm font-semibold">{row.rir}</span>
+          {effort ? (
+            <span className="block text-[11px] leading-tight font-medium">
+              {effort}
             </span>
+          ) : (
+            <span className="text-xl leading-none">⋯</span>
           )}
         </button>
       </div>
@@ -172,8 +170,7 @@ export function SetRow({
           id={detailsId}
           row={row}
           name={name}
-          removable={removable}
-          onRir={(rir) => dispatch({ type: "updateRow", index, patch: { rir } })}
+          onChange={(patch) => dispatch({ type: "updateRow", index, patch })}
           onRemove={onRemove}
         />
       )}
