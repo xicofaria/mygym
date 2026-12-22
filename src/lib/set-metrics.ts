@@ -14,6 +14,14 @@ export function countsForProgress(set: { kind: SetKind }): boolean {
   return set.kind !== "warmup";
 }
 
+/**
+ * Until sets can hold a duration, cardio minutes are typed as repetitions: a
+ * walk is neither an effective set nor, when longer, a record.
+ */
+export function isCardio(exercise: { muscleGroup: string | null }): boolean {
+  return exercise.muscleGroup?.trim().toLowerCase() === "cardio";
+}
+
 /** Past this the Epley formula drifts: 30 × 50 kg would be a "100 kg" 1RM. */
 export const MAX_REPS_FOR_1RM = 12;
 

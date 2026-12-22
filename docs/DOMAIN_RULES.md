@@ -104,7 +104,9 @@ estão em [AGENTS.md](../AGENTS.md).
   history the first session is the mark to beat and announces nothing.
   Records are ranked by relative gain (a repetition counts what Epley gives it); page
   and email lead with `TOP_RECORDS` and always state the full count.
-  Cardio is left out: its minutes are typed as repetitions.
+- Cardio (`isCardio`) gives no records and does not count as an effective set in the
+  report page or email, because its minutes are typed as repetitions. It still counts
+  as a workout.
 - Calorie and protein averages use only completed days with intake and always state how
   many. A day with any food of unknown protein leaves the protein average, except foods
   with 0 kcal (water, coffee), whose missing protein counts as 0. A day with an unreadable
