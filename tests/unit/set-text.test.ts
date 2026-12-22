@@ -34,13 +34,13 @@ test("a set reads by its own numbers, never as zero kilos or zero repetitions", 
 });
 
 test("the sets of an exercise share one line and cardio adds up", () => {
-  assert.equal(plain(setsText([reps(8, 70), reps(7, 70)], "load")), "70 kg × 8 · 70 kg × 7");
-  assert.equal(setsText([reps(8), reps(8), reps(6)], "reps"), "8 · 8 · 6 repetições");
-  assert.equal(plain(setsText([reps(8, 10), reps(6)], "reps")), "+10 kg × 8 · 6 repetições");
+  assert.equal(plain(setsText([reps(8, 70), reps(7, 70)], "load")), "70 kg × 8, 70 kg × 7");
+  assert.equal(setsText([reps(8), reps(8), reps(6)], "reps"), "8, 8, 6 repetições");
+  assert.equal(plain(setsText([reps(8, 10), reps(6)], "reps")), "8 repetições · +10 kg, 6 repetições");
   assert.equal(plain(setsText([timed(600, 1500), timed(300)], "cardio")), "15 min · 1,5 km");
   assert.equal(
     plain(setsText([reps(20), timed(300)], "cardio")),
-    "20 (registo antigo) · 5 min",
+    "20 (registo antigo), 5 min",
   );
 });
 

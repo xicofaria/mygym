@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { createExercise } from "@/app/(app)/exercises/actions";
 import { EQUIPMENT } from "@/lib/exercise-catalog";
 import { suggestMeasure, type Measure } from "@/lib/exercise-measure";
-import { MUSCLE_GROUP_SUGGESTIONS } from "@/lib/muscle-groups";
+import { knownMuscleGroup } from "@/lib/muscle-groups";
 import type { ExerciseSuggestion } from "@/lib/recognition-contract";
 import { useAction } from "@/lib/use-action";
+import { MeasureField, MuscleGroupField } from "./exercise-fields";
 
 /** Reviews an AI-suggested exercise before it joins the private catalogue. */
 export function SuggestedExerciseForm({
@@ -28,18 +29,20 @@ export function SuggestedExerciseForm({
     aliases: suggestion.aliases,
     equipment: suggestion.equipment,
   });
+  // Follows the other fields until the person chooses.
+  const [chosen, setChosen] = useState<Measure | null>(null);
+  const measure = chosen ?? suggestMeasure(form);
   const { pending, error, run } = useAction();
 
   function create() {
     if (pending || disabled) return;
     const name = form.name;
-    const measure = suggestMeasure(form);
     let id: number | undefined;
     run(
       async () => {
         const res = await createExercise({
           name: form.name,
-          muscleGroup: form.muscleGroup,
+          muscleGroup: knownMuscleGroup(form.muscleGroup),
           aliases: form.aliases,
           equipment: form.equipment,
           measure,
@@ -75,21 +78,11 @@ export function SuggestedExerciseForm({
           onChange={(e) => setForm({ ...form, name: e.target.value })}
         />
       </label>
-      <label className="label">
-        Grupo muscular
-        <input
-          className="input"
-          maxLength={40}
-          list="suggestion-muscle-groups"
-          value={form.muscleGroup}
-          onChange={(e) => setForm({ ...form, muscleGroup: e.target.value })}
-        />
-        <datalist id="suggestion-muscle-groups">
-          {MUSCLE_GROUP_SUGGESTIONS.map((group) => (
-            <option key={group} value={group} />
-          ))}
-        </datalist>
-      </label>
+      <MeasureField value={measure} onChange={setChosen} />
+      <MuscleGroupField
+        value={form.muscleGroup}
+        onChange={(muscleGroup) => setForm({ ...form, muscleGroup })}
+      />
       <label className="label">
         Equipamento
         <select
