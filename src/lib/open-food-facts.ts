@@ -18,15 +18,16 @@ export function parseOpenFoodProduct(
   const parsed = z
     .object({
       code: z.string().regex(/^\d{8,14}$/),
-      product_name: z.string().optional(),
-      product_name_pt: z.string().optional(),
-      brands: z.string().optional(),
+      // Absent fields come as null as often as they are left out.
+      product_name: z.string().nullish(),
+      product_name_pt: z.string().nullish(),
+      brands: z.string().nullish(),
       nutriments: z.record(z.string(), z.unknown()),
-      image_front_small_url: z.string().optional(),
-      product_quantity_unit: z.string().optional(),
-      product_quantity: z.number().optional(),
-      serving_quantity_unit: z.string().optional(),
-      nutrition_data_per: z.string().optional(),
+      image_front_small_url: z.string().nullish(),
+      product_quantity_unit: z.string().nullish(),
+      product_quantity: z.number().nullish(),
+      serving_quantity_unit: z.string().nullish(),
+      nutrition_data_per: z.string().nullish(),
     })
     .safeParse(value);
   if (!parsed.success) return null;
@@ -36,12 +37,11 @@ export function parseOpenFoodProduct(
     typeof p.nutriments[key] === "number" && Number.isFinite(p.nutriments[key])
       ? round(p.nutriments[key] as number, digits)
       : null;
-  const kcal =
-    number("energy-kcal_100g", 0) ??
-    (number("energy-kj_100g") !== null
-      ? round(number("energy-kj_100g")! / 4.184, 0)
-      : null);
-  if (kcal === null) return null;
+  const kj = number("energy-kj_100g");
+  const energy = number("energy-kcal_100g") ?? (kj === null ? null : kj / 4.184);
+  if (energy === null) return null;
+  // Exactly 0 kcal means that missing macros are zero, so 0.4 must not become 0.
+  const kcal = round(energy, energy < 0.5 ? 2 : 0);
   // "100g" is what Open Food Facts stores by default, drinks included, so only
   // the other fields can tell that a product is measured by volume.
   const unit =
