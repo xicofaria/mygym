@@ -311,13 +311,12 @@ function restoreDraft(
     suggestionsDate: known ? draft.date : null,
     choosing: rows.length === 0,
     // IDs start over: a stored draft is not trusted to have unique ones.
+    // Opens as it was left: a weight is only carried on by a change.
     ...identify(
-      carryWeights(
-        rows.map((row) => ({
-          ...(known ? row : dropLastSession(row)),
-          id: undefined,
-        })),
-      ),
+      rows.map((row) => ({
+        ...(known ? row : dropLastSession(row)),
+        id: undefined,
+      })),
       state.nextRowId,
     ),
   };

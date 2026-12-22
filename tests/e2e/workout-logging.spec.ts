@@ -73,7 +73,7 @@ test("a última sessão é sugerida e só fica guardado o que foi feito", async 
   await page.reload();
   await expect(weight(page, 2)).toHaveValue("62,5");
   await expect(weight(page, 3)).toHaveValue("");
-  await expect(weight(page, 3)).toHaveAttribute("placeholder", "60");
+  await expect(weight(page, 3)).toHaveAttribute("placeholder", "62,5");
   await expect(page.getByText("1 série por fazer não fica guardada")).toBeVisible();
 
   await save(page).click();
@@ -257,7 +257,7 @@ test("um rascunho de hoje sem sugestões recebe-as ao abrir", async ({ page }) =
   });
   await page.reload();
   await expect(weight(page, 2)).toHaveValue("52");
-  await expect(weight(page, 3)).toHaveAttribute("placeholder", "50");
+  await expect(weight(page, 3)).toHaveAttribute("placeholder", "52");
 });
 
 test("ao editar, desmarcar uma série guardada avisa que vai ser removida", async ({ page }) => {

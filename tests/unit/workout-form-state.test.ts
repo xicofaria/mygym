@@ -694,7 +694,7 @@ test("an added set follows a correction and gets its weight back when it is clea
   assert.equal(suggested(form)[1], "65");
 });
 
-test("a new weight reaches a draft from before and survives a reload", () => {
+test("a draft from before opens unchanged and takes the next new weight", () => {
   const load = (rows: WorkoutRow[]) => {
     const form = open();
     const draft = { date: "2026-12-21", notes: "", rows, suggestionsDate: "2026-12-21" };
@@ -708,8 +708,11 @@ test("a new weight reaches a draft from before and survives a reload", () => {
     // Typed and un-ticked, or stepped: nobody can tell, so it stays.
     { exerciseId: 1, weight: "", reps: "", suggestion: { ...suggestion, source: "own" } },
   ]);
-  assert.deepEqual(suggested(form), ["65", "90", "65"]);
+  assert.deepEqual(suggested(form), ["65", "65", "65"]);
+  form.do(typeWeight(0, "95"));
+  assert.deepEqual(suggested(form), ["65", "95", "65"]);
   const again = load(form.state.rows);
+  assert.deepEqual(suggested(again), ["65", "95", "65"]);
   again.do(typeWeight(0, ""));
   assert.deepEqual(suggested(again), ["65", "65", "65"]);
 });
