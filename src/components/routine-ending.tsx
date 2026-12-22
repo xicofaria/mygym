@@ -22,13 +22,13 @@ export function RoutineEnding({
   if (!state || !lastDate) return null;
   return (
     <section className="card flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-      <p className="min-w-0 flex-[1_1_12rem] text-sm font-medium">
+      <p className="min-w-0 flex-[1_1_8rem] text-sm font-medium">
         O teu plano {state === "ended" ? "acabou" : "acaba"} a{" "}
         {fmtLongDay(lastDate)}.
       </p>
       <button
         type="button"
-        className="btn-ghost shrink-0"
+        className="btn-ghost shrink-0 px-3"
         disabled={pending}
         onClick={() => plan(4)}
       >

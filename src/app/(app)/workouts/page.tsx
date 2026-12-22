@@ -3,6 +3,7 @@ import {
   getLoggedExercises,
   getPendingPlans,
   getPlannedWorkouts,
+  getRoutineEnd,
   getWorkoutDatesInRange,
   getWorkoutMarks,
   getWorkoutMonthCounts,
@@ -17,6 +18,7 @@ import { MonthCalendar } from "@/components/month-calendar";
 import { MoreLink } from "@/components/more-link";
 import { ResumeWorkout } from "@/components/resume-workout";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { RoutineEnding } from "@/components/routine-ending";
 import { WorkoutRow } from "@/components/workout-row";
 import {
   fmtDate,
@@ -35,6 +37,7 @@ import {
   readMonthKey,
   shiftMonth,
 } from "@/lib/month-calendar";
+import { routinePlansEnding } from "@/lib/routine";
 import { groupByMonth } from "@/lib/workout-summary";
 import {
   planHref,
@@ -94,6 +97,7 @@ export default async function WorkoutsPage({
     dayPlans,
     pendingPlans,
     templates,
+    routineEnd,
   ] = await Promise.all([
     getWorkouts(me.id, day ? undefined : show, filter),
     getWorkoutMonthCounts(me.id, filter),
@@ -107,6 +111,7 @@ export default async function WorkoutsPage({
     day ? getPlannedWorkouts(me.id, day, addUtcDays(day, 1)) : [],
     getPendingPlans(me.id, UPCOMING_DAYS),
     day ? getWorkoutTemplates(me.id) : [],
+    getRoutineEnd(me.id),
   ]);
   const marks = await getWorkoutMarks(me.id, workouts);
 
@@ -228,6 +233,13 @@ export default async function WorkoutsPage({
                 </div>
               ))}
             </section>
+          )}
+
+          {!selectedDate && !chosenMonth && !exerciseId && (
+            <RoutineEnding
+              state={routinePlansEnding(routineEnd)}
+              lastDate={routineEnd}
+            />
           )}
 
           {!selectedDate && (exerciseId || total > FIRST_WORKOUTS) && (

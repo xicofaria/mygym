@@ -160,7 +160,7 @@ export function RoutineEditor({
                     <p className="text-sm text-zinc-500 dark:text-zinc-400">
                       <Link
                         href="/workouts/templates/new"
-                        className="inline-flex min-h-11 items-center font-semibold text-indigo-600 dark:text-indigo-400"
+                        className="py-3 font-semibold text-indigo-600 dark:text-indigo-400"
                       >
                         Cria um modelo
                       </Link>{" "}

@@ -73,6 +73,13 @@ export function WorkoutRow({
             <Link href={`/workouts/${workout.id}/edit`} className={WORKOUT_ACTION}>
               Editar
             </Link>
+            <Link
+              href={`/workouts/templates/new?workout=${workout.id}`}
+              aria-label="Criar modelo com este treino"
+              className={WORKOUT_ACTION}
+            >
+              Criar modelo
+            </Link>
             <span className="ml-auto">
               <DeleteButton
                 action={deleteWorkout}
