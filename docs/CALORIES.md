@@ -77,8 +77,11 @@ O consentimento fica neste dispositivo (`localStorage`, `src/lib/photo-consent.t
 por conta e por fornecedor: mudar de fornecedor, de conta ou de telemóvel volta a
 perguntar. O destinatário continua sempre escrito junto dos botões, com o aviso
 completo em **Saber mais** e **Perguntar antes de enviar** para voltar atrás. Não
-há envio automático ao editar um produto nem depois de a pessoa preencher campos,
-porque a resposta os substituiria.
+há envio automático ao editar um produto nem depois de a pessoa preencher campos.
+O consentimento lê-se no momento do envio: retirá-lo enquanto a fotografia é
+preparada impede-o. O pedido leva o fornecedor mostrado no ecrã e o servidor recusa
+(409) se já for outro. Se a resposta chegar depois de se ter escrito algo, os campos
+ficam como estão e aparece **Usar valores da IA**.
 
 Escolher uma fotografia nova descarta a análise anterior — correspondências,
 proveniência e a caixa de revisão — para que nunca se guarde a tabela de uma
@@ -234,7 +237,7 @@ integral: o código de barras é a identificação mais específica implementada
 Dados Open Food Facts: ODbL; fotografias: CC BY-SA, com links de origem na UI.
 O adaptador descarta produtos sem kcal válidas, conserva nutrientes em falta,
 converte kJ em kcal quando necessário, arredonda (kcal sem decimais, restantes a
-duas), usa ml quando a tabela, a embalagem ou a porção o indicam, e admite que os resultados possam estar
+duas; menos de 0,5 kcal mantém as décimas, porque 0 kcal significa macros a zero), usa ml quando a tabela, a embalagem ou a porção o indicam, e admite que os resultados possam estar
 desatualizados. Consulta apenas hosts fixos, com User-Agent identificável e timeout.
 Limite local: 4 consultas por minuto/conta. Não há chamadas externas a cada tecla.
 
@@ -314,6 +317,11 @@ pessoa mantém-se enquanto a sugestão não mudar.
   registo o tinha reaberto.
 - **Os teus produtos:** escolher abre a quantidade. Escape, o gesto de voltar e o X
   fecham a folha e, se já se escreveu algo, pedem confirmação.
+
+Uma app deixada aberta de um dia para o outro passa para o dia novo ao voltar a ela ou
+ao abrir a folha. Se havia um consumo a meio, fica no dia em que começou; a folha e o
+aviso indicam a data sempre que não é a de hoje. Editar nunca muda o dia do consumo.
+Um registo que não se consegue ler fica fora dos totais e o ecrã diz quantos são.
 
 As setas junto da data mudam de dia; não se avança para além de hoje. Se a ligação
 cair depois de o servidor gravar, repetir o toque pode duplicar o registo: não há

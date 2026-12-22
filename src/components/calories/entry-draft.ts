@@ -63,6 +63,14 @@ export function draftReducer(
       return { ...initial, meal: action.meal };
     // Keeps the meal, and an edit in progress: the food was swapped, not the entry.
     case "choose": {
+      // The same food keeps the entry's own snapshot, whose portions may differ
+      // from the catalogue's: go back to how it was recorded.
+      if (state.editing && state.editing.productId === action.productId)
+        return {
+          ...draftReducer(state, { type: "edit", entry: state.editing }),
+          meal: state.meal,
+          touched: state.touched,
+        };
       // A label read per serving is eaten in servings, even from a big pack.
       const mode =
         servingQuantity(action.details) !== null

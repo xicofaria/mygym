@@ -227,7 +227,13 @@ estão em [AGENTS.md](../AGENTS.md).
 - The first food photo needs an explicit tap after reading who receives it. That
   consent is stored per device, account and provider, and only then are new photos
   analysed at once. Keep the recipient visible and the way back available. Never
-  auto-analyse over typed or saved values. Consent never skips the review.
+  auto-analyse over typed or saved values. Consent never skips the review. Read the
+  consent when sending, not when the photo is chosen; the request names the provider
+  shown and the server refuses any other. An answer never replaces values typed while
+  waiting without an explicit tap.
+- Reading the diary never throws because of one row: use `readableRows` and say how
+  many entries were left out of a total.
+- The day shown as today follows the Lisbon clock while the app stays open.
 - `label-ai` requires a label reference and no estimated nutrient, whichever mode
   was requested; anything else is `estimate-ai`.
 - Food photo input is one OS file picker (camera/gallery choices vary by device).
@@ -243,7 +249,8 @@ estão em [AGENTS.md](../AGENTS.md).
 - One-tap logging repeats an owned entry chosen by id: the server rebuilds it, never
   trusting nutrition or quantities from the client. It uses the current catalogue
   product while active (same unit), or the entry's own snapshot once archived, and
-  keeps the count and unit weight. The original entry and the catalogue never change.
+  keeps the count and unit weight. If the count no longer fits the limits with the
+  current serving, the entry is repeated from its own snapshot. The original entry and the catalogue never change.
 - Frequent foods are private, ranked over the latest 200 entries and independent of
   the day on screen. Undo deletes one entry by id and owner, and completes the day
   again only when that logging reopened it. Double taps are ignored while writing.

@@ -65,6 +65,7 @@ test("um alimento frequente regista-se num toque a partir do painel e anula-se",
   await page.getByRole("button", { name: "Anular", exact: true }).click();
   const undoRequest = await undo;
   await expect(toast(page, "Registo anulado.")).toBeVisible();
+  await expect(add(page)).toBeFocused();
   await expect(article(page, "Arroz rápido")).toHaveCount(0);
   expect(await entriesOf(email, today())).toHaveLength(0);
   const [kept] = await entriesOf(email, daysAgo(1));
@@ -247,6 +248,115 @@ test("a primeira fotografia espera pelo aviso; as seguintes são analisadas logo
   await choosePhoto(page);
   await expect(analyze).toBeVisible();
   expect(requests).toBe(2);
+});
+
+/** An account on this device that already sent one photo. */
+async function consentToPhotos(page: Page, email: string) {
+  const [user] = await queryE2e("SELECT id FROM users WHERE email = ?", [email]);
+  await page.evaluate((id) => localStorage.setItem(`gym-tracker:food-photo-consent:user-${id}`, "openai"), Number(user.id));
+}
+
+test("retirar o consentimento enquanto a fotografia é preparada impede o envio", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      setTimeout(() => original.apply(this, args), 700);
+    };
+  });
+  await consentToPhotos(page, await registerFreshAccount(page));
+  let requests = 0;
+  await page.route("**/api/calories/recognize", (route) => { requests++; return route.abort(); });
+  await page.goto("/calories");
+  await firstProduct(page);
+  await page.getByText("Saber mais", { exact: true }).click();
+  await choosePhoto(page);
+  await page.getByRole("button", { name: "Perguntar antes de enviar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Analisar alimento", exact: true })).toBeEnabled();
+  expect(requests).toBe(0);
+});
+
+test("a resposta da IA não substitui o que se escreveu entretanto sem um toque", async ({ page }) => {
+  await consentToPhotos(page, await registerFreshAccount(page));
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/api/calories/recognize", async (route) => {
+    expect(route.request().headers()["x-ai-provider"]).toBe("openai");
+    await held;
+    await route.fulfill({ json: {
+      product: { name: "Nome da IA", brand: "", unit: "g", nutrients: nutrients(321), details: noDetails },
+      explanation: "Estimativa.", candidates: [],
+    } });
+  });
+  await page.goto("/calories");
+  await firstProduct(page);
+  await choosePhoto(page);
+  await expect(page.getByLabel("Análise IA em curso")).toBeVisible();
+  const name = page.getByLabel("Nome do alimento", { exact: true });
+  const kcal = page.getByLabel("Energia (kcal) por 100", { exact: true });
+  await name.fill("Nome meu");
+  await kcal.fill("100");
+  answer();
+  const use = page.getByRole("button", { name: "Usar valores da IA", exact: true });
+  await expect(use).toBeVisible();
+  await expect(name).toHaveValue("Nome meu");
+  await expect(kcal).toHaveValue("100");
+  await use.click();
+  await expect(name).toHaveValue("Nome da IA");
+  await expect(kcal).toHaveValue("321");
+  await expect(use).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+});
+
+test("uma app aberta desde a véspera passa para o novo dia e não esconde a data do registo", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Papas da véspera", [1]);
+  await page.goto("/calories");
+  // Only the browser moves on: the server still answers with its own today,
+  // which is what a page rendered the day before looks like.
+  await page.clock.setFixedTime(new Date(`${daysAgo(-1)}T09:00:00Z`));
+  const moved = page.waitForRequest((request) => request.url().includes(`date=${daysAgo(-1)}`));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await moved;
+  await expect(add(page)).toBeEnabled();
+  const reopened = page.waitForRequest((request) => request.url().includes(`date=${daysAgo(-1)}`) && request.url().includes("add=1"));
+  await add(page).click();
+  await reopened;
+  const [year, month, day] = today().split("-");
+  await expect(sheet(page).getByRole("heading", { name: `Adicionar a ${day}/${month}/${year}`, exact: true })).toBeVisible();
+  await frequent(page, "Papas da véspera").click();
+  await expect(toast(page, `de ${day}/${month}/${year}: Papas da véspera.`)).toBeVisible();
+});
+
+test("enquanto outro dia carrega não se altera o que está no ecrã, e editar mantém o dia do consumo", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Ovo de hoje", [0]);
+  await page.goto("/calories");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/calories?date=${daysAgo(1)}*`, async (route) => { await held; await route.continue(); });
+  await page.getByRole("button", { name: "Dia anterior", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Concluir registo do dia", exact: true })).toBeDisabled();
+  await expect(article(page, "Ovo de hoje").getByRole("button", { name: "Editar consumo", exact: true })).toBeDisabled();
+  release();
+  await expect(article(page, "Ovo de hoje")).toHaveCount(0);
+  await page.getByRole("button", { name: "Dia seguinte", exact: true }).click();
+
+  // The product editor outlives the sheet, so the day can change under the edit.
+  await article(page, "Ovo de hoje").getByRole("button", { name: "Editar consumo", exact: true }).click();
+  await page.getByRole("button", { name: "Escolher outro alimento", exact: true }).click();
+  await sheet(page).getByRole("button", { name: "Criar ou fotografar", exact: true }).click();
+  await page.getByLabel("Nome do alimento", { exact: true }).fill("Tosta");
+  await page.getByLabel("Energia (kcal) por 100", { exact: true }).fill("200");
+  await page.getByRole("button", { name: "Diário", exact: true }).click();
+  await page.getByRole("button", { name: "Dia anterior", exact: true }).click();
+  await expect(article(page, "Ovo de hoje")).toHaveCount(0);
+  await page.getByRole("button", { name: "Produtos", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar produto", exact: true }).click();
+  await page.getByLabel("Quantidade consumida").fill("50");
+  await page.getByRole("button", { name: "Guardar consumo", exact: true }).click();
+  await expect(toast(page, "Consumo atualizado.")).toBeVisible();
+  expect(await entriesOf(email, today())).toHaveLength(1);
+  expect(await entriesOf(email, daysAgo(1))).toHaveLength(0);
 });
 
 test("uma resposta da plataforma em texto simples não mostra o erro técnico", async ({ page }) => {
