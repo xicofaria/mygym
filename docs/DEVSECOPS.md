@@ -44,7 +44,9 @@ only, with no account and no secrets.
 - Gitleaks over complete Git history;
 - `npm audit` for high or critical production dependency vulnerabilities.
 
-All third-party actions are pinned to immutable commit SHAs. Dependabot checks
+All third-party actions are pinned to immutable commit SHAs. The Playwright image
+of the browser tests is pinned to a digest: update it by hand with `@playwright/test`,
+because Dependabot does not. Dependabot checks
 both npm and GitHub Actions dependencies weekly.
 
 ## Database schema delivery
