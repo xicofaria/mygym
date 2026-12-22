@@ -1,6 +1,7 @@
 import { chooseExercise } from "./exercise-selection";
 import { createClient } from "@libsql/client";
 import { expect, test, type Page } from "@playwright/test";
+import { openWorkout } from "./workouts-page";
 
 const reps = (page: Page) => page.getByLabel("Repetições da série 1");
 const weight = (page: Page) => page.getByLabel("Peso (kg) da série 1");
@@ -51,7 +52,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
       ),
     )
     .toBe(false);
-  let workout = page.locator(".card").filter({ hasText: fixtureNotes });
+  let workout = await openWorkout(page, fixtureNotes);
   await expect(workout.getByText("20 kg × 10")).toBeVisible();
 
   await page.goto("/dashboard");
@@ -64,7 +65,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await expect(page).toHaveURL(
     new RegExp(`/workouts\\?date=${workoutDate}$`),
   );
-  workout = page.locator(".card").filter({ hasText: fixtureNotes });
+  workout = await openWorkout(page, fixtureNotes);
   await expect(workout).toBeVisible();
 
   // Editing deletes and reinserts the sets: what was not touched must come back.
@@ -79,7 +80,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await workout.getByRole("link", { name: "Editar" }).click();
   await fillSet(page, "12");
   await page.getByRole("button", { name: "Guardar alterações" }).click();
-  workout = page.locator(".card").filter({ hasText: fixtureNotes });
+  workout = await openWorkout(page, fixtureNotes);
   await expect(workout.getByText("20 kg × 12")).toBeVisible();
   const stored = await database.execute({
     sql: `SELECT reps, kind, rir FROM sets WHERE ${setsOfFixture}`,
@@ -90,7 +91,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
     [12, "warmup", 3],
   ]);
 
-  await page.getByRole("link", { name: "Repetir último" }).click();
+  await workout.getByRole("link", { name: /^Repetir/ }).click();
   // Suggested, not done: repeating must not record a session by itself.
   await expect(reps(page)).toHaveValue("");
   await expect(reps(page)).toHaveAttribute("placeholder", "12");
@@ -104,7 +105,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   ).toBeVisible();
 
   await page.goto("/workouts");
-  workout = page.locator(".card").filter({ hasText: fixtureNotes });
+  workout = await openWorkout(page, fixtureNotes);
   page.once("dialog", (dialog) => dialog.accept());
   await workout.getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText(fixtureNotes)).toHaveCount(0);
@@ -159,6 +160,7 @@ test("planear um treino e registá-lo a partir do calendário mensal", async ({
   await expect(planRow.getByText("Planeado", { exact: true })).toBeVisible();
 
   // Multiple plans on one day remain independent.
+  await page.getByText("Planear outro treino", { exact: true }).click();
   await page.getByPlaceholder("Notas (opcional)").fill(secondPlanNotes);
   await page.getByRole("button", { name: "Planear treino" }).click();
   const secondPlanRow = page
@@ -193,9 +195,7 @@ test("planear um treino e registá-lo a partir do calendário mensal", async ({
   ).toBeVisible();
 
   // Moving the completed session later must unlink it from the dated plan.
-  const completedWorkout = page
-    .locator(".card")
-    .filter({ hasText: workoutNotes });
+  const completedWorkout = await openWorkout(page, workoutNotes);
   await completedWorkout.getByRole("link", { name: "Editar" }).click();
   await page.getByLabel("Data").fill(editedDate);
   await page.getByRole("button", { name: "Guardar alterações" }).click();
@@ -224,15 +224,13 @@ test("planear um treino e registá-lo a partir do calendário mensal", async ({
   await expect(page.getByText(secondPlanNotes, { exact: true })).toHaveCount(0);
 
   await page.goto(`/workouts?date=${editedDate}`);
-  const doneWorkout = page.locator(".card").filter({ hasText: workoutNotes });
+  const doneWorkout = await openWorkout(page, workoutNotes);
   page.once("dialog", (dialog) => dialog.accept());
   await doneWorkout.getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText(workoutNotes)).toHaveCount(0);
 
   await page.goto(`/workouts?date=${movedDate}`);
-  const movedWorkout = page
-    .locator(".card")
-    .filter({ hasText: movedWorkoutNotes });
+  const movedWorkout = await openWorkout(page, movedWorkoutNotes);
   page.once("dialog", (dialog) => dialog.accept());
   await movedWorkout.getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText(movedWorkoutNotes)).toHaveCount(0);

@@ -1,6 +1,7 @@
 import { chooseExercise } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { expect, test, type Page } from "@playwright/test";
+import { openWorkout } from "./workouts-page";
 
 const DAY = 86_400;
 
@@ -97,7 +98,7 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await insertWorkout(email, today() - 7 * DAY, "Remada com barra", [{ reps: 8, weight: 60 }]);
 
   await page.goto("/workouts");
-  const history = page.locator(".card").filter({ hasText: "Prensa de pernas" });
+  const history = await openWorkout(page, "Prensa de pernas");
   await expect(history.getByText("Aquecimento:")).toBeVisible();
   await history.getByRole("link", { name: /^Repetir/ }).click();
   await expect(page).toHaveURL(new RegExp(`repeat=${older}$`));
@@ -165,7 +166,9 @@ test("a ligação do email abre a semana de que fala, com todos os recordes", as
   await expect(page.getByText(/^Semana passada \(/)).toBeVisible();
 
   await page.goto("/workouts");
-  await expect(page.getByText("10 repetições", { exact: true })).toBeVisible();
+  // Repetitions of an exercise that is timed today are old records.
+  const plank = await openWorkout(page, "10 (registo antigo)");
+  await expect(plank.getByText("10 (registo antigo)", { exact: true })).toBeVisible();
   await expect(page.getByText(/^0\skg/)).toHaveCount(0);
 });
 

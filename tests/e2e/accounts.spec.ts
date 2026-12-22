@@ -178,7 +178,7 @@ test("eliminar conta apaga dados e impede novo login", async ({ page }) => {
   await page.getByLabel("Peso (kg) da série 1").fill("50");
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  await expect(page.locator(".card").first()).toContainText("10");
+  await expect(page.locator("[data-workout-id]")).toContainText("10");
 
   await page.goto("/conta");
   await page.getByRole("button", { name: "Quero eliminar a minha conta" }).click();

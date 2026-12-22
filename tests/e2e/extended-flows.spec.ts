@@ -1,5 +1,6 @@
 import { chooseExercise } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
+import { openWorkout, workoutRow } from "./workouts-page";
 
 const OWNER = {
   email: "e2e@example.com",
@@ -30,7 +31,7 @@ async function createWorkout(page: Page, notes: string) {
   await page.getByPlaceholder("Como correu?").fill(notes);
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  return page.locator(".card").filter({ hasText: notes });
+  return openWorkout(page, notes);
 }
 
 async function confirmDeletion(
@@ -197,7 +198,7 @@ test("treinos ficam isolados e só o proprietário os pode editar ou eliminar", 
   // proprietário nunca aparecem noutra conta.
   await page.goto(`/workouts?user=${Number(editPath!.match(/\d+/)![0])}`);
   await expect(page.getByText("O teu registo de treinos")).toBeVisible();
-  await expect(page.getByText(notes)).toBeVisible();
+  await expect(workoutRow(page, notes)).toBeVisible();
   await expect(
     page.getByText("Registo de treinos de E2E Partner"),
   ).toHaveCount(0);
@@ -218,7 +219,7 @@ test("treinos ficam isolados e só o proprietário os pode editar ou eliminar", 
   await page.context().clearCookies();
   await login(page, OWNER);
   await page.goto("/workouts");
-  const ownedWorkout = page.locator(".card").filter({ hasText: notes });
+  const ownedWorkout = await openWorkout(page, notes);
   await expect(ownedWorkout).toBeVisible();
   await confirmDeletion(
     page,
