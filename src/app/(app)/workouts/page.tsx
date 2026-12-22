@@ -209,6 +209,7 @@ export default async function WorkoutsPage({
                   action={deletePlannedWorkout}
                   id={plan.id}
                   confirmText="Remover este plano?"
+                  doneText="Plano removido."
                 />
               </div>
             );
