@@ -39,8 +39,8 @@ export function WorkoutRow({
             </span>
           </span>
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2">
-              <span className="truncate font-semibold">
+            <span className="flex flex-wrap items-center gap-x-2">
+              <span className="max-w-full truncate font-semibold">
                 {templateName ?? workoutTitle(workout.groups)}
               </span>
               {records > 0 && (
