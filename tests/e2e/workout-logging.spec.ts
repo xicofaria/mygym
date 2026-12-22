@@ -24,7 +24,7 @@ async function logSession(page: Page, date: string, kg: string) {
   await reps(page, 1).fill("10");
   await page.getByRole("button", { name: /^Aquecimento: série 1/ }).click();
   await addSet(page).click();
-  await page.getByRole("button", { name: /^Aquecimento: série 2/ }).click();
+  // A set added after a warm-up is already a working one.
   await weight(page, 2).fill(kg);
   await reps(page, 2).fill("8");
   await addSet(page).click();
@@ -104,6 +104,99 @@ test("a última sessão é a anterior à data do treino, mesmo ao editar ou muda
   await older.getByRole("link", { name: "Editar" }).click();
   await expect(weight(page, 2)).toHaveValue("50");
   await expect(page.getByText(/^Última:/)).toHaveCount(0);
+});
+
+const LOOKUP = "**/api/workouts/last-performance?*";
+
+test("sem rede, a nova data fica sem sugestões até haver resposta, mesmo recarregando", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "50");
+  await logSession(page, "2026-01-12", "60");
+  await page.goto("/workouts/new?date=2026-01-14");
+  await chooseExercise(page);
+  await expect(weight(page, 2)).toHaveAttribute("placeholder", "60");
+  await weight(page, 3).fill("61");
+
+  await page.route(LOOKUP, (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed");
+  await page.getByLabel("Data", { exact: true }).fill("2026-01-10");
+  await failed;
+  await expect(weight(page, 2)).toHaveAttribute("placeholder", "—");
+  await done(page, 2).click();
+  await expect(done(page, 2)).toHaveAttribute("aria-pressed", "false");
+
+  await page.reload();
+  await page.getByRole("button", { name: "Continuar este treino" }).click();
+  await expect(weight(page, 3)).toHaveValue("61");
+  await expect(weight(page, 2)).toHaveAttribute("placeholder", "—");
+  await page.unroute(LOOKUP);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(weight(page, 2)).toHaveAttribute("placeholder", "50");
+  await expect(weight(page, 3)).toHaveValue("61");
+});
+
+test("guardar não espera pela última sessão", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/workouts/new?date=2026-01-14");
+  await chooseExercise(page);
+  await weight(page, 1).fill("60");
+  await reps(page, 1).fill("8");
+  // Never answered: a queue behind it would never save.
+  await page.route(LOOKUP, () => {});
+  const asked = page.waitForRequest(LOOKUP);
+  await page.getByLabel("Data", { exact: true }).fill("2026-01-10");
+  await asked;
+  await save(page).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+});
+
+test("a última sessão só é dada a quem tem sessão, dos seus treinos", async ({ page, request }) => {
+  const path = "/api/workouts/last-performance";
+  expect((await request.get(`${path}?before=2026-01-10`)).status()).toBe(401);
+  await registerFreshAccount(page);
+  const own = await page.request.get(`${path}?before=2026-12-10`);
+  expect(await own.json()).toEqual({ performance: {} });
+  expect(own.headers()["cache-control"]).toContain("no-store");
+  for (const query of ["", "?before=2026-13-40", "?before=2026-01-10&exclude=-1"])
+    expect((await page.request.get(path + query)).status()).toBe(400);
+});
+
+test("o foco fica no sítio ao remover uma série e ao escolher o descanso", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "50");
+  await page.goto("/workouts/new?date=2026-01-12");
+  await chooseExercise(page);
+  await weight(page, 3).fill("55");
+  const options = (set: number) =>
+    page.getByRole("button", { name: `Mais opções: série ${set} de ${EXERCISE}`, exact: true });
+  await options(1).click();
+  await page.getByRole("button", { name: `Remover série 1 de ${EXERCISE}`, exact: true }).click();
+  await expect(options(1)).toBeFocused();
+  await expect(options(1)).toHaveAttribute("aria-expanded", "false");
+  // The ± buttons stay with the set that was being typed.
+  await page.getByRole("button", { name: "+2,5 kg", exact: true }).click();
+  await expect(weight(page, 2)).toHaveValue("57,5");
+
+  await rest(page).click();
+  await page.getByRole("button", { name: "Descansar 60 segundos" }).click();
+  await expect(rest(page)).toBeFocused();
+});
+
+test("a primeira série fica acima da barra fixa e o erro geral sai depois do ✓", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "50");
+  await page.goto("/workouts/new?date=2026-01-12");
+  await save(page).click();
+  const error = page.getByText(/^Ainda não há séries feitas/);
+  await expect(error).toBeVisible();
+  await chooseExercise(page);
+  await done(page, 1).click();
+  await expect(error).toHaveCount(0);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const field = (await weight(page, 1).boundingBox())!;
+  const button = (await save(page).boundingBox())!;
+  expect(field.y + field.height).toBeLessThan(button.y - 40);
 });
 
 test("Enter passa ao campo seguinte e nunca guarda; o erro leva ao campo", async ({ page }) => {

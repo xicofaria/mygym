@@ -172,7 +172,9 @@ como exercício persistido. Campos, séries e estado do rascunho vivem num únic
 as regras de uma série (sugestão, ✓, ajuste, validação) estão em `workout/set-rows.ts`.
 Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-row.tsx`.
 `latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão; ao mudar
-a data, `useLastPerformance` volta a pedi-la. O temporizador (`rest-timer.tsx`, regras
+a data, `useLastPerformance` volta a pedi-la a `GET /api/workouts/last-performance`,
+com espera curta entre mudanças, cancelamento e nova tentativa quando a rede ou a pessoa
+volta. As linhas têm `id` estável: o estado local de um bloco nunca usa o índice. O temporizador (`rest-timer.tsx`, regras
 em `src/lib/rest-timer.ts`) vive na barra fixa e tem os seus próprios ticks. A chave do rascunho e a limpeza
 dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação, trata falhas locais e, com `doneText`, confirma num toast.
 

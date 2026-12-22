@@ -8,11 +8,12 @@ const NAMESPACED_WORKOUT_DRAFT = /^gym-tracker:workout-draft:user-\d+:/;
 type WorkoutDraft = {
   date: string;
   notes: string;
+  suggestionsDate?: string | null;
   rows: {
     exerciseId: number;
     reps: string;
     weight: string;
-    suggestion?: { reps: string; weight: string };
+    suggestion?: { reps: string; weight: string; source: "last" | "repeat" | "own" };
     done?: boolean;
     kind?: SetKind;
     rir?: number | null;

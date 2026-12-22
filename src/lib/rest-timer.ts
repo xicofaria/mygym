@@ -1,9 +1,22 @@
+import { lisbonDateKey } from "./format";
+
 export const REST_PRESETS = [60, 90, 120, 180, 300] as const;
 
 const MIN_SECONDS = 15;
 const MAX_SECONDS = 900;
 /** After this long, a finished rest is no longer about the set being done. */
-const FINISHED_VISIBLE_MS = 5 * 60_000;
+export const FINISHED_VISIBLE_MS = 5 * 60_000;
+
+/** A session begun in the evening is still going on in the small hours. */
+const LATE_SESSION_MS = 6 * 60 * 60_000;
+
+/** Whether a workout of `date` can be under way: otherwise nobody is resting. */
+export function isTrainingDay(date: string, now: number): boolean {
+  return (
+    date === lisbonDateKey(new Date(now)) ||
+    date === lisbonDateKey(new Date(now - LATE_SESSION_MS))
+  );
+}
 
 export type RestTimer = {
   /**

@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useRef,
   useState,
   type Ref,
 } from "react";
@@ -12,6 +13,7 @@ import { readLocalDraft, writeLocalDraft } from "@/lib/local-draft";
 import {
   DEFAULT_REST,
   extendRest,
+  FINISHED_VISIBLE_MS,
   fmtRest,
   isRestTimer,
   pauseRest,
@@ -47,6 +49,12 @@ export function RestTimer({
   const [now, setNow] = useState(0);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
+  const pillRef = useRef<HTMLButtonElement>(null);
+  /** The button that closed it goes away with the panel: focus must not. */
+  function close() {
+    setOpen(false);
+    pillRef.current?.focus({ preventScroll: true });
+  }
 
   useEffect(() => {
     const saved = readLocalDraft(localStorage, key, isRestTimer);
@@ -65,12 +73,17 @@ export function RestTimer({
   const { deadline } = timer;
   useEffect(() => {
     if (deadline === null) return;
-    let ended = Date.now() >= deadline;
+    let ended = false;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       const instant = Date.now();
       setNow(instant);
       if (ended || instant < deadline) return;
       ended = true;
+      // Nothing moves any more: only the end of "finished" is left to show.
+      clearInterval(interval);
+      const visible = deadline + FINISHED_VISIBLE_MS - instant;
+      if (visible > 0) expiry = setTimeout(tick, visible);
       if (instant - deadline < VIBRATION_WINDOW_MS && "vibrate" in navigator)
         navigator.vibrate([200, 100, 200]);
     };
@@ -79,6 +92,7 @@ export function RestTimer({
     document.addEventListener("visibilitychange", tick);
     return () => {
       clearInterval(interval);
+      clearTimeout(expiry);
       document.removeEventListener("visibilitychange", tick);
     };
   }, [deadline]);
@@ -115,7 +129,7 @@ export function RestTimer({
     <section
       aria-label="Temporizador de descanso"
       onKeyDown={(event) => {
-        if (event.key === "Escape") setOpen(false);
+        if (event.key === "Escape" && open) close();
       }}
     >
       {open && (
@@ -128,7 +142,7 @@ export function RestTimer({
             <button
               type="button"
               className="-m-2 min-h-11 px-3 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
-              onClick={() => setOpen(false)}
+              onClick={close}
             >
               Fechar
             </button>
@@ -143,7 +157,7 @@ export function RestTimer({
                 aria-pressed={timer.duration === duration}
                 onClick={() => {
                   change(startRest({ ...timer, duration }, Date.now()));
-                  setOpen(false);
+                  close();
                 }}
               >
                 {fmtRest(duration)}
@@ -200,6 +214,7 @@ export function RestTimer({
           −15
         </button>
         <button
+          ref={pillRef}
           type="button"
           className="w-14 text-lg font-semibold tabular-nums"
           aria-label={`Descanso ${fmtRest(seconds)}`}
