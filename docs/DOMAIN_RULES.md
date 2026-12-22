@@ -11,11 +11,13 @@ estão em [AGENTS.md](../AGENTS.md).
 - Legacy exercises have no recorded creator and remain common/read-only; preserve
   their IDs, metadata, decimal sets and plan/template links. Seed missing defaults
   once in the migration without overwriting existing metadata.
-- The base catalogue is defined only by migrations (0011: 67 movements), never by
+- The base catalogue is defined only by migrations (0011: 66 movements), never by
   the seed script or runtime metadata. Names are the ones used in Portuguese gyms;
   English names and variants are aliases, and no name or alias repeats across
   entries. `muscle_group` and the optional `secondary_muscle_group` use
   `MUSCLE_GROUP_SUGGESTIONS`. Rename base entries in place: IDs carry the history.
+- Assisted machines (pull-ups, dips) stay out of the base catalogue until exercises
+  have a measurement type: their kg are help, so records and 1RM would read backwards.
 - A base exercise can gain a name an account already uses privately. Never merge
   or rename the private one: `selectableExercises` leaves the base entry out of
   that account's pickers, catalogue and AI list unless it already has sets,
@@ -97,7 +99,9 @@ estão em [AGENTS.md](../AGENTS.md).
 - A private exercise with the name of a common one is shown as "Nome (meu)" in
   pick lists (`labelOwnDuplicates`); stored names never change.
 - Catalogue search includes aliases, equipment and translated muscle groups.
-  It ignores accents and hyphens.
+  It ignores accents, hyphens, plurals and connectives ("de", "da"). Everyday muscle
+  words ("costas", "quadríceps", "posterior da coxa") live in `MUSCLE_SYNONYMS`, by group
+  or movement: as aliases they would repeat across entries and feed AI matching.
 
 ## Training metrics and weekly report
 
@@ -113,7 +117,9 @@ estão em [AGENTS.md](../AGENTS.md).
   history the first session is the mark to beat and announces nothing.
   Records are ranked by relative gain (a repetition counts what Epley gives it); page
   and email lead with `TOP_RECORDS` and always state the full count.
-  Cardio is left out: its minutes are typed as repetitions.
+- Cardio (`isCardio`) gives no records and does not count as an effective set in the
+  report page or email, because its minutes are typed as repetitions. It still counts
+  as a workout.
 - Calorie and protein averages use only completed days with intake and always state how
   many. A day with any food of unknown protein leaves the protein average, except foods
   with 0 kcal (water, coffee), whose missing protein counts as 0. A day with an unreadable

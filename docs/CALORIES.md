@@ -17,7 +17,7 @@ A nova tab **Calorias** tem três áreas:
   criação/edição/arquivo, pesquisa local e consulta externa por código de barras
   ou amostras de produtos associados ao Continente, Lidl, Pingo Doce, Mercadona e Aldi em Portugal.
 - **Evolução:** dia, semana (segunda–domingo) e mês civil; kcal registadas,
-  média dos dias com registos, dias concluídos, dias dentro da meta e dias em falta.
+  média dos dias concluídos (com o número de dias), dias dentro da meta e dias em falta.
 
 Nutrientes: kcal, proteína, hidratos de carbono, lípidos, saturados, açúcares,
 fibra e sal. Campos desconhecidos mantêm-se desconhecidos; totais parciais são
@@ -44,7 +44,8 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
 - Só dias explicitamente concluídos e dentro do intervalo contam como cumpridos.
   Um dia sem refeições não é um sucesso; ingerir abaixo da margem também não.
 - Alterar/eliminar um consumo reabre o respetivo dia. Dias futuros não entram
-  nas estatísticas. A média informa que pode incluir registos parciais.
+  nas estatísticas. A média usa só dias concluídos com energia
+  registada, como o relatório semanal, e diz quantos são.
 - Valores guardados por 100 g **ou** 100 ml. Consumo = valor × quantidade / 100.
   Não se faz conversão implícita entre g e ml. Aceita vírgula ou ponto decimal.
 - Cada consumo contém uma cópia dos valores do produto. Alterar o catálogo

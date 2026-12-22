@@ -14,6 +14,7 @@ import {
 import {
   countsForProgress,
   findRecord,
+  isCardio,
   type LoggedSet,
   type SetRecord,
 } from "./set-metrics";
@@ -35,7 +36,7 @@ export type TrainingSetRow = LoggedSet & {
 
 export type TrainingWeek = {
   workouts: number;
-  /** Working sets only, like the volume. */
+  /** Working sets, without cardio. */
   sets: number;
   volume: number;
   /** Biggest relative gain first. */
@@ -54,12 +55,8 @@ export function summarizeTrainingWeek(
   const counted = week.filter(countsForProgress);
 
   const records: TrainingWeek["records"] = [];
-  // Until sets can hold a duration, cardio minutes are typed as repetitions:
-  // a longer walk must not lead the list as "+10 repetições".
-  const comparable = counted.filter(
-    (row) => row.muscleGroup?.toLowerCase() !== "cardio",
-  );
-  for (const exerciseId of new Set(comparable.map((row) => row.exerciseId))) {
+  const effective = counted.filter((row) => !isCardio(row));
+  for (const exerciseId of new Set(effective.map((row) => row.exerciseId))) {
     let current = counted.filter((row) => row.exerciseId === exerciseId);
     let before = rows.filter(
       (row) =>
@@ -88,7 +85,7 @@ export function summarizeTrainingWeek(
   return {
     // Two sessions on one date are two workouts, even if only warm-ups.
     workouts: new Set(week.map((row) => row.workoutId)).size,
-    sets: counted.length,
+    sets: effective.length,
     volume: round(
       counted.reduce((sum, row) => sum + row.reps * row.weight, 0),
     ),

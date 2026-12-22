@@ -105,29 +105,34 @@ export default async function WorkoutsPage({
             ? `${ownerLabel} em ${fmtDate(dateFromKey(selectedDate))}`
             : "O teu registo de treinos"
         }
-        action={(
-            <div className="flex flex-wrap justify-end gap-2">
-              {selectedDate && (
-                <Link href="/workouts" className="btn-ghost">
-                  Ver todos
-                </Link>
-              )}
-              <Link href="/workouts/routine" className="btn-ghost">
-                Rotina
+        action={
+          <>
+            {/* A selected day swaps actions instead of adding one: more lines
+                here would move the calendar under the finger that tapped it. */}
+            {selectedDate ? (
+              <Link href="/workouts" className="btn-ghost px-3">
+                Ver todos
               </Link>
-              {workouts.length > 0 && (
-                <Link
-                  href="/workouts/new?repeat=last"
-                  className="btn-ghost"
-                >
-                  Repetir último
+            ) : (
+              <>
+                <Link href="/workouts/routine" className="btn-ghost px-3">
+                  Rotina
                 </Link>
-              )}
-              <Link href={registerHref} className="btn-primary">
-                + Registar
-              </Link>
-            </div>
-          )}
+                {workouts.length > 0 && (
+                  <Link
+                    href="/workouts/new?repeat=last"
+                    className="btn-ghost px-3"
+                  >
+                    Repetir último
+                  </Link>
+                )}
+              </>
+            )}
+            <Link href={registerHref} className="btn-primary px-3">
+              + Registar
+            </Link>
+          </>
+        }
       />
 
       <ResumeWorkout userId={me.id} />

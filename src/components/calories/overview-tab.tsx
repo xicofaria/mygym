@@ -40,7 +40,10 @@ export function OverviewTab({
     };
   });
   const within = summary.filter((d) => d.result === "Dentro da meta").length;
-  const closed = summary.filter((d) => d.closed && d.hasEntries).length;
+  // Same base as the weekly report: a day still being filled in, or with only
+  // water in it, would pull the average down.
+  const completed = summary.filter((d) => d.closed && d.kcal > 0);
+  const completedKcal = completed.reduce((sum, d) => sum + d.kcal, 0);
   const recorded = summary.filter((d) => d.hasEntries).length;
   const totalKcal = summary.reduce((sum, d) => sum + d.kcal, 0);
   return (
@@ -76,14 +79,25 @@ export function OverviewTab({
             {within === 1 ? "dia" : "dias"} dentro da meta
           </span>
         </p>
-        <p className="text-sm">
-          {plural(closed, "dia concluído", "dias concluídos")} · {recorded} com registos ·{" "}
-          {dates.length - recorded} sem registos
-        </p>
+        {completed.length > 0 ? (
+          <p>
+            Média de{" "}
+            <strong className="font-semibold">
+              {fmtKcal(completedKcal / completed.length)}
+            </strong>{" "}
+            por dia em{" "}
+            {plural(completed.length, "dia concluído", "dias concluídos")}
+          </p>
+        ) : (
+          recorded > 0 && (
+            <p>Conclui o registo de um dia para veres a média.</p>
+          )
+        )}
         <p className="mt-2 text-sm text-zinc-500">
-          {fmtKcal(totalKcal)} registadas · média de{" "}
-          {fmtKcal(recorded ? totalKcal / recorded : 0)} por dia com registos
-          (pode ser parcial)
+          {fmtKcal(totalKcal)} registadas · {plural(recorded, "dia", "dias")} com registos ·{" "}
+          {dates.length - recorded} sem registos
+          {completed.length > 0 && completed.length < recorded &&
+            ". Os dias por concluir não entram na média."}
         </p>
         <progress
           aria-label="Dias dentro da meta"

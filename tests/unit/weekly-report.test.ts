@@ -91,13 +91,16 @@ test("records are ranked by relative gain, whatever their type", () => {
   assert.deepEqual(records.map((record) => record.exercise), ["Fundos", "Elevações", "Prensa"]);
 });
 
-test("cardio minutes logged as repetitions are never a record", () => {
+test("cardio minutes are neither a record nor an effective set, but still a workout", () => {
   const cardio = { exerciseId: 9, muscleGroup: "Cardio" };
   const week = training([
     row(1, "2026-08-01", 0, 20, cardio),
     row(2, "2026-09-01", 0, 35, cardio),
+    row(3, "2026-09-02", 0, 10, cardio),
+    row(3, "2026-09-02", 50, 10),
   ]);
   assert.equal(week.sets, 1);
+  assert.equal(week.workouts, 2);
   assert.deepEqual(week.records, []);
 });
 
