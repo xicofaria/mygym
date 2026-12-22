@@ -182,8 +182,10 @@ fora da ligação, com os aquecimentos numa linha própria; o cartão inteiro n�
 um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
 como exercício persistido. Campos, séries e estado do rascunho vivem num único
 `useReducer` puro (`src/components/workout/form-state.ts`, com testes unitários);
-as regras de uma série (sugestão, ✓, ajuste, validação) estão em `workout/set-rows.ts`.
-Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-row.tsx`.
+as regras de uma série (sugestão, ✓, ajuste) estão em `workout/set-rows.ts` e os campos,
+unidades e limites de cada tipo de registo em `workout/set-fields.ts`.
+Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-row.tsx`;
+`workout/exercise-choice.tsx` escolhe o exercício seguinte antes de existirem séries.
 `latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão; ao mudar
 a data, `useLastPerformance` volta a pedi-la a `GET /api/workouts/last-performance`,
 com espera curta entre mudanças, cancelamento e nova tentativa quando a rede ou a pessoa

@@ -259,5 +259,6 @@ test("um exercício próprio diz como se regista e pode mudar com histórico", a
   expect([stored.measure, stored.muscle_group, stored.reps, stored.duration_s]).toEqual([
     "reps", "Resistência", 0, 1500,
   ]);
-  await expect(page.getByText(/^25\smin$/)).toBeVisible();
+  // In the history: until the page refreshes, a card still shows the same total.
+  await expect(page.locator("section").getByText(/^25\smin$/)).toBeVisible();
 });

@@ -20,9 +20,12 @@ const blank = () =>
     performance: {},
   });
 
-test("workout form starts with one placeholder set and is not dirty", () => {
+test("an empty workout has no sets, only the choice of an exercise", () => {
   const state = blank();
-  assert.deepEqual(state.rows, [{ id: 1, exerciseId: 0, reps: "", weight: "" }]);
+  assert.deepEqual(state.rows, []);
+  assert.equal(state.choosing, true);
+  // There is nothing to go back to yet.
+  assert.equal(workoutFormReducer(state, { type: "choosing", open: false }).choosing, true);
   assert.equal(state.dirty, false);
   assert.equal(state.draftReady, false);
 });
@@ -54,7 +57,7 @@ test("a restored draft replaces fields and marks the form dirty and saved", () =
   assert.equal(empty.dirty, false);
 });
 
-test("choosing an exercise fills the first untouched set before appending", () => {
+test("another exercise adds its sets only once it is chosen", () => {
   let state = workoutFormReducer(blank(), { type: "useExercise", exerciseId: 4 });
   assert.equal(state.rows[0].exerciseId, 4);
   // Nothing done yet: no draft to come back to.
@@ -64,7 +67,10 @@ test("choosing an exercise fills the first untouched set before appending", () =
     index: 0,
     patch: { reps: "8" },
   });
+  state = workoutFormReducer(state, { type: "choosing", open: true });
+  assert.equal(state.rows.length, 1);
   state = workoutFormReducer(state, { type: "useExercise", exerciseId: 5 });
+  assert.equal(state.choosing, false);
   assert.deepEqual(
     state.rows.map((row) => row.exerciseId),
     [4, 5],
@@ -72,9 +78,27 @@ test("choosing an exercise fills the first untouched set before appending", () =
   assert.equal(state.dirty, true);
 });
 
-test("the last set cannot be removed", () => {
-  const state = workoutFormReducer(blank(), { type: "removeRow", index: 0 });
-  assert.equal(state.rows.length, 1);
+test("removing the last set goes back to choosing an exercise", () => {
+  const state = [
+    { type: "useExercise" as const, exerciseId: 4 },
+    { type: "removeRow" as const, index: 0 },
+  ].reduce(workoutFormReducer, blank());
+  assert.deepEqual(state.rows, []);
+  assert.equal(state.choosing, true);
+});
+
+test("an older draft loses its blank sets without an exercise, never typed ones", () => {
+  const restore = (rows: WorkoutRow[]) =>
+    workoutFormReducer(blank(), {
+      type: "loaded",
+      draft: { date: "2026-12-21", notes: "", rows },
+      needsResumeChoice: false,
+    });
+  const blankRow = { exerciseId: 0, weight: "", reps: "" };
+  assert.equal(restore([blankRow]).choosing, true);
+  const state = restore([{ ...blankRow, weight: "60" }, blankRow]);
+  assert.deepEqual(shown(state.rows), [["60×", undefined]]);
+  assert.equal(state.choosing, false);
 });
 
 const set = (weight: number, reps: number, kind: "working" | "warmup" = "working") => ({
@@ -169,12 +193,15 @@ test("± changes a suggestion without confirming it and a done set in place", ()
 });
 
 test("another set is suggested after its source, which counts as done", () => {
-  let state = workoutFormReducer(blank(), {
-    type: "updateRow",
-    index: 0,
-    patch: { exerciseId: 1, weight: "2,8", reps: "12", rir: 1 },
-  });
-  state = workoutFormReducer(state, { type: "addExerciseBlock" });
+  let state = [
+    { type: "useExercise" as const, exerciseId: 1 },
+    {
+      type: "updateRow" as const,
+      index: 0,
+      patch: { weight: "2,8", reps: "12", rir: 1 },
+    },
+    { type: "useExercise" as const, exerciseId: 2 },
+  ].reduce(workoutFormReducer, blank());
   state = workoutFormReducer(state, { type: "addSet", after: 0 });
   assert.deepEqual(shown(state.rows), [
     ["2,8×12", undefined],

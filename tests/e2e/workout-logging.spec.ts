@@ -6,14 +6,13 @@ import { openWorkout } from "./workouts-page";
 test.use({ viewport: { width: 390, height: 844 } });
 
 const EXERCISE = "Remada com barra";
-const weight = (page: Page, set: number) =>
-  page.getByLabel(`Peso (kg) da série ${set} de ${EXERCISE}`, { exact: true });
-const reps = (page: Page, set: number) =>
-  page.getByLabel(`Repetições da série ${set} de ${EXERCISE}`, { exact: true });
-const done = (page: Page, set: number) =>
-  page.getByRole("button", { name: `Feita: série ${set} de ${EXERCISE}`, exact: true });
+// By position on screen: a warm-up has a name of its own and takes no number.
+const weight = (page: Page, row: number) => page.locator(`#weight-${row - 1}`);
+const reps = (page: Page, row: number) => page.locator(`#reps-${row - 1}`);
+const done = (page: Page, row: number) => page.locator(`#done-${row - 1}`);
+const options = (page: Page, row: number) => page.locator(`#options-${row - 1}`);
 const addSet = (page: Page) =>
-  page.getByRole("button", { name: `+ Série de ${EXERCISE}`, exact: true });
+  page.getByRole("button", { name: `+ Adicionar série de ${EXERCISE}`, exact: true });
 const rest = (page: Page) => page.getByRole("button", { name: /^Descanso \d/ });
 const save = (page: Page) => page.getByRole("button", { name: "Guardar treino", exact: true });
 
@@ -23,7 +22,12 @@ async function logSession(page: Page, date: string, kg: string) {
   await chooseExercise(page);
   await weight(page, 1).fill("20");
   await reps(page, 1).fill("10");
-  await page.getByRole("button", { name: /^Aquecimento: série 1/ }).click();
+  // From the second session on it is suggested as a warm-up already.
+  if ((await page.getByText("Aquec.", { exact: true }).count()) === 0) {
+    await options(page, 1).click();
+    await page.getByRole("button", { name: "Marcar como série de aquecimento" }).click();
+    await options(page, 1).click();
+  }
   await addSet(page).click();
   // A set added after a warm-up is already a working one.
   await weight(page, 2).fill(kg);
@@ -48,20 +52,18 @@ test("a última sessão é sugerida e só fica guardado o que foi feito", async 
 
   await page.goto("/workouts/new");
   await chooseExercise(page);
-  await expect(page.getByText(/^Última: 60\skg\s×\s8, 60\skg\s×\s8$/)).toBeVisible();
+  await expect(page.getByText(/^Última vez \(\d\d\/\d\d\): 60\skg\s×\s8, 60\skg\s×\s8$/)).toBeVisible();
   // Laid out as last time, warm-up included, and nothing counts as done.
   for (const [set, kg] of [[1, "20"], [2, "60"], [3, "60"]] as const) {
     await expect(weight(page, set)).toHaveValue("");
     await expect(weight(page, set)).toHaveAttribute("placeholder", kg);
     await expect(done(page, set)).toHaveAttribute("aria-pressed", "false");
   }
-  await expect(
-    page.getByRole("button", { name: /^Aquecimento: série 1/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Aquec.", { exact: true })).toHaveCount(1);
 
   await done(page, 1).click();
   await done(page, 2).click();
-  const adjust = page.getByRole("group", { name: `Ajustar série 2 de ${EXERCISE}` });
+  const adjust = page.getByRole("group", { name: `Ajustar série 1 de ${EXERCISE}` });
   await adjust.getByRole("button", { name: "+2,5 kg" }).click();
   await adjust.getByRole("button", { name: "−1 rep." }).click();
   await expect(weight(page, 2)).toHaveValue("62,5");
@@ -87,7 +89,7 @@ test("a última sessão é a anterior à data do treino, mesmo ao editar ou muda
   // The next one starts from the suggestions of the first.
   await page.goto("/workouts/new?date=2026-01-12");
   await chooseExercise(page);
-  await page.getByRole("button", { name: `✓ Todas as séries de ${EXERCISE}` }).click();
+  await page.getByRole("button", { name: `Marcar todas como feitas: ${EXERCISE}` }).click();
   await weight(page, 2).fill("60");
   await weight(page, 3).fill("60");
   await save(page).click();
@@ -95,16 +97,16 @@ test("a última sessão é a anterior à data do treino, mesmo ao editar ou muda
 
   await page.goto("/workouts/new?date=2026-01-10");
   await chooseExercise(page);
-  await expect(page.getByText(/^Última: 50\skg/)).toBeVisible();
+  await expect(page.getByText(/^Última vez \(05\/01\): 50\skg/)).toBeVisible();
   await page.getByLabel("Data", { exact: true }).fill("2026-01-14");
-  await expect(page.getByText(/^Última: 60\skg/)).toBeVisible();
+  await expect(page.getByText(/^Última vez \(12\/01\): 60\skg/)).toBeVisible();
   await expect(weight(page, 2)).toHaveAttribute("placeholder", "60");
 
   await page.goto("/workouts");
   const older = await openWorkout(page, /50\skg\s×\s8/);
   await older.getByRole("link", { name: "Editar" }).click();
   await expect(weight(page, 2)).toHaveValue("50");
-  await expect(page.getByText(/^Última:/)).toHaveCount(0);
+  await expect(page.getByText(/^Última vez/)).toHaveCount(0);
 });
 
 const LOOKUP = "**/api/workouts/last-performance?*";
@@ -168,12 +170,10 @@ test("o foco fica no sítio ao remover uma série e ao escolher o descanso", asy
   await page.goto("/workouts/new?date=2026-01-12");
   await chooseExercise(page);
   await weight(page, 3).fill("55");
-  const options = (set: number) =>
-    page.getByRole("button", { name: `Mais opções: série ${set} de ${EXERCISE}`, exact: true });
-  await options(1).click();
-  await page.getByRole("button", { name: `Remover série 1 de ${EXERCISE}`, exact: true }).click();
-  await expect(options(1)).toBeFocused();
-  await expect(options(1)).toHaveAttribute("aria-expanded", "false");
+  await options(page, 1).click();
+  await page.getByRole("button", { name: `Remover aquecimento 1 de ${EXERCISE}`, exact: true }).click();
+  await expect(options(page, 1)).toBeFocused();
+  await expect(options(page, 1)).toHaveAttribute("aria-expanded", "false");
   // The ± buttons stay with the set that was being typed.
   await page.getByRole("button", { name: "+2,5 kg", exact: true }).click();
   await expect(weight(page, 2)).toHaveValue("57,5");
@@ -215,13 +215,12 @@ test("o exercício escolhido por fotografia fica à vista e com foco", async ({ 
     }),
   );
   await page.goto("/workouts/new");
-  await page.getByRole("button", { name: "Fotografar máquina", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Tirar fotografia", exact: true })).toBeFocused();
   await chooseExercise(page);
-  await expect(page.getByRole("button", { name: "Fotografar máquina", exact: true })).toHaveCount(0);
   await weight(page, 1).fill("60");
   await reps(page, 1).fill("8");
   for (let set = 0; set < 4; set++) await addSet(page).click();
+  await page.getByRole("button", { name: "Fotografar máquina", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tirar fotografia", exact: true })).toBeFocused();
 
   const base64 = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -301,27 +300,30 @@ test("Enter passa ao campo seguinte e nunca guarda; o erro leva ao campo", async
   await expect(reps(page, 1)).not.toHaveAttribute("aria-invalid", "true");
 });
 
-test("aquecimento e RIR ficam guardados por série e podem ser corrigidos", async ({ page }) => {
+test("aquecimento e esforço ficam guardados por série e podem ser corrigidos", async ({ page }) => {
   await registerFreshAccount(page);
   await logSession(page, "2026-01-05", "60");
   await page.getByRole("link", { name: "Editar" }).click();
-  await expect(
-    page.getByRole("button", { name: /^Aquecimento: série 1/ }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: /^Mais opções: série 2/ }).click();
-  const rir = page.getByRole("button", { name: `RIR 2 na série 2 de ${EXERCISE}`, exact: true });
-  await rir.click();
-  await expect(rir).toHaveAttribute("aria-pressed", "true");
+  // The warm-up takes no number: "série 1" is the first one that counts.
+  await expect(weight(page, 1)).toHaveAccessibleName(`Peso (kg) do aquecimento 1 de ${EXERCISE}`);
+  await expect(weight(page, 2)).toHaveAccessibleName(`Peso (kg) da série 1 de ${EXERCISE}`);
+  await expect(page.getByText("Aquec.", { exact: true })).toHaveCount(1);
+  await options(page, 1).click();
+  await expect(page.getByText(/^Quantas repetições ainda/)).toHaveCount(0);
+  await options(page, 2).click();
+  const effort = page.getByRole("button", { name: "2", exact: true });
+  await effort.click();
+  await expect(effort).toHaveAttribute("aria-pressed", "true");
+  await expect(options(page, 2)).toHaveText("sobram 2");
   await page.getByRole("button", { name: "Guardar alterações", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
 
   await page.getByRole("link", { name: "Editar" }).click();
-  await page.getByRole("button", { name: /^Mais opções: série 2/ }).click();
-  await expect(rir).toHaveAttribute("aria-pressed", "true");
+  await expect(options(page, 2)).toHaveText("sobram 2");
   await page.getByRole("link", { name: "Treinos", exact: true }).click();
   await page.getByRole("link", { name: /^Repetir treino de/ }).click();
-  await page.getByRole("button", { name: /^Mais opções: série 2/ }).click();
-  await expect(rir).toHaveAttribute("aria-pressed", "false");
+  await expect(weight(page, 2)).toHaveAttribute("placeholder", "60");
+  await expect(options(page, 2)).toHaveText("⋯");
 });
 
 test("o descanso arranca com a série, conta com o ecrã desligado e avisa no fim", async ({ page }) => {

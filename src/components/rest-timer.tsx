@@ -216,14 +216,15 @@ export function RestTimer({
         <button
           ref={pillRef}
           type="button"
-          className="w-14 text-lg font-semibold tabular-nums"
+          className="w-16 leading-tight tabular-nums"
           aria-label={`Descanso ${fmtRest(seconds)}`}
           aria-expanded={open}
           aria-controls={panelId}
           disabled={!ready}
           onClick={() => setOpen(!open)}
         >
-          {fmtRest(seconds)}
+          <span className="block text-[11px] font-medium">Descanso</span>
+          <span className="block font-semibold">{fmtRest(seconds)}</span>
         </button>
         <button
           type="button"

@@ -1,5 +1,6 @@
 import { removeLocalDraft } from "./local-draft";
 import { isDateKey } from "./workout-calendar";
+import { MEASURES, type Measure, type SetValues } from "./exercise-measure";
 import type { SetKind } from "./workout";
 
 const WORKOUT_DRAFT_PREFIX = "gym-tracker:workout-draft:";
@@ -17,6 +18,9 @@ type WorkoutDraft = {
     distance?: string;
     suggestion?: { reps: string; weight: string; duration?: string; distance?: string; source: "last" | "repeat" | "own" };
     done?: boolean;
+    /** Absent in drafts from before exercises had one. */
+    measure?: Measure;
+    old?: SetValues & { kept: boolean };
     kind?: SetKind;
     rir?: number | null;
   }[];
@@ -27,6 +31,17 @@ type WorkoutDraft = {
 const isOptionalText = (value: unknown) =>
   value === undefined || typeof value === "string";
 
+const isOldSet = (old: unknown) => {
+  if (typeof old !== "object" || old === null) return false;
+  const { reps, weight, durationS, distanceM } = old as Partial<SetValues>;
+  return (
+    typeof reps === "number" &&
+    typeof weight === "number" &&
+    (durationS === null || typeof durationS === "number") &&
+    (distanceM === null || typeof distanceM === "number")
+  );
+};
+
 export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   if (typeof value !== "object" || value === null) return false;
   const draft = value as Partial<WorkoutDraft>;
@@ -34,11 +49,13 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   // rejecting it here would delete the very data the person needs to correct.
   return typeof draft.date === "string" &&
     typeof draft.notes === "string" &&
-    Array.isArray(draft.rows) && draft.rows.length > 0 &&
+    Array.isArray(draft.rows) &&
     draft.rows.every(row => row !== null && typeof row === "object" &&
       Number.isSafeInteger(row.exerciseId) && row.exerciseId >= 0 &&
       typeof row.reps === "string" && typeof row.weight === "string" &&
       isOptionalText(row.duration) && isOptionalText(row.distance) &&
+      (row.measure === undefined || MEASURES.includes(row.measure)) &&
+      (row.old === undefined || isOldSet(row.old)) &&
       (row.suggestion === undefined || (row.suggestion !== null &&
         typeof row.suggestion === "object" &&
         typeof row.suggestion.reps === "string" &&

@@ -46,7 +46,7 @@ estão em [AGENTS.md](../AGENTS.md).
   `parseWeight` in `src/lib/decimal.ts`; do not round or restrict to 0.5 steps.
   Show them with `fmtKg` (up to 3 decimals); only aggregates such as volume drop decimals.
 - Keep decimal input as text with `inputMode="decimal"` so comma entry works
-  consistently. Empty weight is invalid; explicitly entered 0 is valid.
+  consistently. In a `load` exercise empty weight is invalid and an entered 0 is valid.
 - A row holds only what was done (typed, or confirmed with ✓). Suggestions live
   apart in `row.suggestion`, shown in grey as placeholders, and are never sent.
   A row with nothing typed is not a set: it neither blocks saving nor is
@@ -54,9 +54,9 @@ estão em [AGENTS.md](../AGENTS.md).
   row is saved with or without ✓, and the form says so. A half-filled or invalid row is an error on its field, never dropped.
 - Suggestions come from the last session of the exercise strictly before the
   workout date, never from the workout being edited, one row per set with
-  warm-ups kept as warm-ups. "Última" lists its working sets only and skips
-  sessions with nothing but warm-ups. RIR is never suggested or copied to the
-  next set.
+  warm-ups kept as warm-ups. "Última vez" lists its working sets only and skips
+  sessions with nothing but warm-ups. Effort (`rir`) is never suggested or copied
+  to the next set.
 - Every suggestion has a `source`. `last` follows the date and the exercise;
   `repeat` (the workout being repeated) and `adjusted` (a suggestion changed
   with ±) follow the exercise only; `own` holds values typed, already saved or
@@ -69,18 +69,24 @@ estão em [AGENTS.md](../AGENTS.md).
   a block has been started, a new date never adds or removes its rows.
 - That request is a GET Route Handler (`/api/workouts/last-performance`), never
   a Server Action: the client runs actions one at a time and saving would wait.
-- Existing workouts open with their sets done. "+ Série" adds a suggestion with
-  the values of the set above, always as a working set. Sets are numbered 1..n per exercise.
+- Existing workouts open with their sets done. "+ Adicionar série" adds a suggestion
+  with the values of the set above, always as a working set. On screen working sets
+  are numbered 1..n per exercise and warm-ups show "Aquec." without a number.
+- The interface never says "RIR": it asks "Quantas repetições ainda conseguias
+  fazer?" in the options of a working set and shows "sobram 2" on the row.
+  Marking a set as warm-up clears it.
 - Nothing in the form submits it: Enter moves to the next field and only the
   save button saves.
-  Keep server limits (1–1000 integer reps, 0–2000 kg, max 500 sets).
+  Keep server limits (by measure, see "Exercise measures"; max 500 sets).
 - Local drafts are namespaced by authenticated user and form scope. Clear
   only after confirmed persistence; images must never enter local drafts.
 - Choosing exercises alone does not create a draft; doing, typing or changing
   the date does.
-- Disable all set/date/exercise editing during submission. A new blank exercise
-  uses an explicit unselected placeholder, never the first catalogue entry.
-- Returning from workout/body forms explicitly keeps the local draft; discarding
+- Disable all set/date/exercise editing during submission. Sets exist
+  only for a chosen exercise: "+ Adicionar outro exercício" opens the choice, with
+  nothing selected, and an empty workout shows only that choice. Older drafts lose
+  their blank sets without an exercise, never typed ones.
+- Leaving the workout or body form keeps the local draft; discarding
   modified input requires confirmation. Do not claim preservation when storage fails.
 - Recovery (Início and Treinos) lists only the session user's local keys,
   preserving their date/template/plan/repeat context. Its links carry `resume=1`,
@@ -89,6 +95,20 @@ estão em [AGENTS.md](../AGENTS.md).
 - `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
   0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
   the form and every submitted entry must carry both, or editing would erase them.
+- Each row carries the `measure` of its exercise, which decides its fields
+  (`workout/set-fields.ts`): `reps` asks for repetitions first and an optional extra
+  load, `time` for seconds, `cardio` for minutes and an optional distance. An empty
+  optional field in a done set means none, whatever was suggested in grey.
+- Cardio has no sets: one entry is one block, even twice in a row on one machine, with
+  no number, warm-up, effort, "+ Adicionar série" or automatic rest. A block takes one
+  entry of the last session. Warm-up and effort are not offered for `time` either.
+- A stored set in a form its exercise no longer has goes to `row.old`, beside the
+  empty fields and in words, and never into a field or a suggestion. When editing it is
+  sent back exactly as it was until the new form is typed; in a draft of a new workout
+  it is an error on the duration field. Drafts are fitted to today's measures on load
+  (`fitDraftRow`), so minutes are never read as seconds.
+- Changing a block to an exercise logged in another form discards what was typed, after
+  a confirmation; between `load` and `reps` it moves along.
 - Editing a template keeps its ID and replaces its ordered list in one transaction,
   after checking owner and `visibleExercises`. Logged workouts hold their own sets
   and never change; plans keep their row and start from the list as it is on the day.

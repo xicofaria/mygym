@@ -149,7 +149,7 @@ test("rascunhos locais pertencem apenas à conta autenticada", async ({
     page.getByRole("button", { name: "+ Adicionar medição" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Recuperámos o rascunho guardado neste dispositivo."),
+    page.getByText("Rascunho recuperado."),
   ).toHaveCount(0);
   expect(
     await page.evaluate((key) => localStorage.getItem(key), ownerBodyKey),
@@ -158,7 +158,7 @@ test("rascunhos locais pertencem apenas à conta autenticada", async ({
   await page.goto("/workouts/new");
   await expect(page.getByPlaceholder("Como correu?")).toHaveValue("");
   await expect(
-    page.getByText("Recuperámos o rascunho guardado neste dispositivo."),
+    page.getByText("Rascunho recuperado."),
   ).toHaveCount(0);
   expect(
     await page.evaluate((key) => localStorage.getItem(key), ownerWorkoutKey),
@@ -168,7 +168,7 @@ test("rascunhos locais pertencem apenas à conta autenticada", async ({
   await login(page, OWNER);
   await page.goto("/workouts/new");
   await expect(
-    page.getByText("Recuperámos o rascunho guardado neste dispositivo."),
+    page.getByText("Rascunho recuperado."),
   ).toBeVisible();
   await expect(page.getByPlaceholder("Como correu?")).toHaveValue(
     workoutNotes,
@@ -176,7 +176,7 @@ test("rascunhos locais pertencem apenas à conta autenticada", async ({
 
   await page.goto("/body");
   await expect(
-    page.getByText("Recuperámos o rascunho guardado neste dispositivo."),
+    page.getByText("Rascunho recuperado."),
   ).toBeVisible();
   await expect(bodyForm.getByLabel("Notas (opcional)")).toHaveValue(bodyNotes);
 

@@ -170,6 +170,14 @@ export function fmtLongDate(d: CalendarDate): string {
   return `${WEEKDAYS[date.getUTCDay()]}, ${date.getUTCDate()} de ${MONTHS[date.getUTCMonth()]} de ${date.getUTCFullYear()}`;
 }
 
+/** "ter 15 dez", with the year only when it is another one. */
+export function fmtWeekday(d: CalendarDate): string {
+  const date = new Date(d);
+  const day = `${WEEKDAYS[date.getUTCDay()].slice(0, 3)} ${date.getUTCDate()} ${fmtShortMonth(date)}`;
+  const year = String(date.getUTCFullYear());
+  return year === lisbonDateKey().slice(0, 4) ? day : `${day} ${year}`;
+}
+
 /** "Dezembro de 2026" */
 export function fmtMonth(d: CalendarDate): string {
   const date = new Date(d);
