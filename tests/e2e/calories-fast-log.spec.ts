@@ -83,6 +83,26 @@ test("um alimento frequente regista-se num toque a partir do painel e anula-se",
   expect(await entriesOf(email, daysAgo(1))).toHaveLength(1);
 });
 
+test("um registo danificado ou uma porção que deixou de caber não derrubam o diário nem o painel", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const serving = (quantity: number) => ({ ...noDetails, nutritionReference: { kind: "serving", quantity, unit: "g", origin: "label" } });
+  await habit(email, "Drageia de vitamina", [0, 1], serving(1));
+  await habit(email, "Registo partido", [0]);
+  const owned = "user_id = (SELECT id FROM users WHERE email = ?)";
+  await queryE2e(`UPDATE food_entries SET snapshot = '{' WHERE snapshot LIKE '%Registo partido%' AND ${owned}`, [email]);
+  await queryE2e(`UPDATE food_entries SET quantity = 60, snapshot = json_set(snapshot, '$.portion', json('{"mode":"serving","amount":60}')) WHERE snapshot LIKE '%Drageia%' AND ${owned}`, [email]);
+  await queryE2e(`UPDATE food_products SET details = ? WHERE name = 'Drageia de vitamina' AND ${owned}`, [JSON.stringify(serving(200)), email]);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Hoje", exact: true })).toContainText("1 registo danificado fora dos totais.");
+  await page.goto("/calories");
+  await expect(page.getByText("1 registo danificado fora dos totais.", { exact: true })).toBeVisible();
+  await expect(article(page, "Drageia de vitamina")).toHaveCount(1);
+  await add(page).click();
+  await frequent(page, "Drageia de vitamina").click();
+  await expect(article(page, "Drageia de vitamina")).toHaveCount(2);
+  await expect(article(page, "Drageia de vitamina").first()).toContainText("60 porções");
+});
+
 test("num dia passado a folha diz a data, sugere a primeira refeição vazia e a meta desse dia mantém-se", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await habit(email, "Sopa antiga", [3]);

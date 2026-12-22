@@ -8,6 +8,7 @@ import {
   type DailyGoal,
 } from "@/lib/nutrition";
 import { GoalBar } from "./goal-bar";
+import { UnreadableEntries } from "./unreadable-entries";
 import { fmtDate, fmtKcal, fmtNumber, fmtUnit } from "@/lib/format";
 
 type Totals = ReturnType<typeof nutritionTotal>["totals"];
@@ -20,6 +21,7 @@ export function DaySummary({
   goal,
   laterGoalFrom,
   entryCount,
+  unreadable,
   complete,
   pending,
   goalDetailsRef,
@@ -34,6 +36,8 @@ export function DaySummary({
   /** Start of the first goal set after this day, when none was in force yet. */
   laterGoalFrom: string | null;
   entryCount: number;
+  /** Entries of the day whose stored values cannot be read. */
+  unreadable: number;
   complete: boolean;
   pending: boolean;
   goalDetailsRef: RefObject<HTMLDetailsElement | null>;
@@ -132,6 +136,7 @@ export function DaySummary({
           {partial.map((key) => nutrientLabels[key].toLowerCase()).join(", ")}.
         </p>
       )}
+      <UnreadableEntries count={unreadable} />
       <div className="mt-4 flex flex-col items-start gap-2">
         <p role="status" className="text-sm">
           {complete ? "Dia concluído" : "Registo do dia em aberto"}

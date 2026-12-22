@@ -419,6 +419,7 @@ export function CaloriesTracker({
             goal={goal}
             laterGoalFrom={goal ? null : (data.goals[0]?.effectiveFrom ?? null)}
             entryCount={entries.length}
+            unreadable={data.unreadableDates.filter((d) => d === date).length}
             complete={complete}
             pending={pending}
             goalDetailsRef={goalDetailsRef}
