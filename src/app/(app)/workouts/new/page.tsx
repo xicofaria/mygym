@@ -80,10 +80,11 @@ export default async function NewWorkoutPage({
       }),
     ]);
 
-  if (
-    plannedWorkoutId != null &&
-    (!linkedPlan || linkedPlan.workoutId != null)
-  ) {
+  // A draft being resumed may be what completed the plan, if the answer was
+  // lost. The form is the only place to settle it; the server still refuses a
+  // plan completed by another workout.
+  const alreadyCompleted = linkedPlan?.workoutId != null && resume !== "1";
+  if (plannedWorkoutId != null && (!linkedPlan || alreadyCompleted)) {
     const completed = linkedPlan?.workoutId != null;
     return (
       <div className="flex flex-col gap-4">

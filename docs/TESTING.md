@@ -29,6 +29,10 @@
 - Migration 0012 only adds indexes on `sets` and `workouts`. Indexes are part of the
   compared schema, so the position stays unambiguous. Test the import without a
   ledger from 0011.
+- Migration 0013 adds the nullable `submission_id` to `workouts` and `food_entries`,
+  unique per account. Test the upgrade from 0012 with several rows per account. The
+  E2E of lost answers (`tests/e2e/lost-response.ts`) let the server commit and only
+  then abort: aborting before `route.fetch()` would not prove anything.
 - Next/eslint-config-next 16.5.3, postcss 8.5.35, esbuild >=0.28.2 and sharp
   0.35.6 resolve the audited dependency findings; the sharp override tracks the
   libheif/librsvg advisories reached through Next's optional image optimizer and

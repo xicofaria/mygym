@@ -50,7 +50,7 @@ export function readableRows<Row extends { id: number }, T>(
 }
 
 export function storedEntry(
-  row: Omit<typeof foodEntries.$inferSelect, "userId">,
+  row: Omit<typeof foodEntries.$inferSelect, "userId" | "submissionId">,
 ): FoodEntry {
   return {
     id: row.id,

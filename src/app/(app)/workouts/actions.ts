@@ -1,13 +1,15 @@
 "use server";
 
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { exercises, plannedWorkouts, sets, workouts } from "@/db/schema";
 import { visibleExercises } from "@/lib/exercise-access";
 import { requireUser } from "@/lib/auth";
 import { deleteOwnedRecord } from "@/lib/owned-resource";
+import { isSubmissionId } from "@/lib/submission-id";
 import { TransactionRollback } from "@/lib/transaction";
 import { buildWorkoutSetRows, MAX_SETS_PER_WORKOUT } from "@/lib/workout";
 import { dateFromKey, isDateKey } from "@/lib/workout-calendar";
@@ -29,12 +31,20 @@ const newWorkoutSchema = z.object({
 
 type NewWorkoutInput = z.input<typeof newWorkoutSchema>;
 
+// Optional: tabs and drafts from before submission ids must keep saving.
+const createWorkoutSchema = newWorkoutSchema.extend({
+  submissionId: z.string().refine(isSubmissionId).optional(),
+});
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 async function validateExercises(
+  executor: Pick<Transaction, "select">,
   userId: number,
   entries: NewWorkoutInput["entries"],
 ) {
   const requestedIds = [...new Set(entries.map((entry) => entry.exerciseId))];
-  const available = await db
+  const available = await executor
     .select({ id: exercises.id })
     .from(exercises)
     .where(and(inArray(exercises.id, requestedIds), visibleExercises(userId)))
@@ -49,21 +59,75 @@ function revalidateWorkoutPages() {
   revalidatePath("/exercises");
 }
 
-export async function createWorkout(input: NewWorkoutInput) {
+/** The workout this submission already wrote, and whether it still says the same. */
+async function findSubmitted(
+  tx: Transaction,
+  userId: number,
+  { submissionId, date, notes, entries }: z.output<typeof createWorkoutSchema>,
+) {
+  if (!submissionId) return null;
+  const saved = await tx
+    .select({ id: workouts.id, date: workouts.date, notes: workouts.notes })
+    .from(workouts)
+    .where(
+      and(
+        eq(workouts.userId, userId),
+        eq(workouts.submissionId, submissionId),
+      ),
+    )
+    .get();
+  if (!saved) return null;
+  const savedSets = await tx
+    .select({
+      workoutId: sets.workoutId,
+      exerciseId: sets.exerciseId,
+      setNumber: sets.setNumber,
+      reps: sets.reps,
+      weight: sets.weight,
+      kind: sets.kind,
+      rir: sets.rir,
+    })
+    .from(sets)
+    .where(eq(sets.workoutId, saved.id))
+    .orderBy(asc(sets.id))
+    .all();
+  return {
+    id: saved.id,
+    unchanged:
+      saved.date.getTime() === dateFromKey(date).getTime() &&
+      saved.notes === (notes || null) &&
+      isDeepStrictEqual(savedSets, buildWorkoutSetRows(saved.id, entries)),
+  };
+}
+
+/**
+ * Repeating a submission that was saved succeeds without writing. If its
+ * content differs, nothing is written either and `differsFrom` names the saved
+ * workout: only the person knows whether the edit or the saved one is right.
+ */
+export async function createWorkout(
+  input: z.input<typeof createWorkoutSchema>,
+) {
   const user = await requireUser();
-  const parsed = newWorkoutSchema.safeParse(input);
+  const parsed = createWorkoutSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Adiciona pelo menos uma série com repetições e peso." };
   }
-  const { date, notes, entries, plannedWorkoutId } = parsed.data;
-
-  if (!(await validateExercises(user.id, entries))) {
-    return { error: "Um dos exercícios selecionados já não está disponível." };
-  }
+  const { date, notes, entries, plannedWorkoutId, submissionId } = parsed.data;
 
   const workoutDate = dateFromKey(date);
+  let differsFrom: number | null;
   try {
-    await db.transaction(async (tx) => {
+    differsFrom = await db.transaction(async (tx) => {
+      // First of all: the checks below would refuse the plan it completed.
+      const submitted = await findSubmitted(tx, user.id, parsed.data);
+      if (submitted) return submitted.unchanged ? null : submitted.id;
+
+      if (!(await validateExercises(tx, user.id, entries))) {
+        throw new TransactionRollback(
+          "Um dos exercícios selecionados já não está disponível.",
+        );
+      }
       if (plannedWorkoutId != null) {
         const plan = await tx
           .select({
@@ -93,7 +157,12 @@ export async function createWorkout(input: NewWorkoutInput) {
 
       const workout = await tx
         .insert(workouts)
-        .values({ userId: user.id, date: workoutDate, notes: notes || null })
+        .values({
+          userId: user.id,
+          date: workoutDate,
+          notes: notes || null,
+          submissionId,
+        })
         .returning({ id: workouts.id })
         .get();
 
@@ -119,12 +188,14 @@ export async function createWorkout(input: NewWorkoutInput) {
           throw new TransactionRollback("Esse plano já não pode ser concluído.");
         }
       }
+      return null;
     });
   } catch (error) {
     if (error instanceof TransactionRollback) return { error: error.message };
     throw error;
   }
 
+  if (differsFrom != null) return { differsFrom };
   revalidateWorkoutPages();
   return { success: true as const };
 }
@@ -147,7 +218,7 @@ export async function updateWorkout(id: number, input: NewWorkoutInput) {
   }
 
   const { date, notes, entries } = parsed.data;
-  if (!(await validateExercises(user.id, entries))) {
+  if (!(await validateExercises(db, user.id, entries))) {
     return { error: "Um dos exercícios selecionados já não está disponível." };
   }
 
