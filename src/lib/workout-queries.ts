@@ -145,7 +145,7 @@ type TemplateWithExercises = {
   exercises: { id: number; name: string }[];
 };
 
-/** Reusable named routines belonging to a user (e.g. "Treino de Pernas"). */
+/** Named exercise lists belonging to a user (e.g. "Treino de Pernas"). */
 export async function getWorkoutTemplates(
   userId: number,
 ): Promise<TemplateWithExercises[]> {
