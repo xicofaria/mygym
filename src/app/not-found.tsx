@@ -2,8 +2,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 export const metadata = {
-  // The root template does not apply to a page of the root segment itself.
-  title: "Página não encontrada — Gym Tracker",
+  // Absolute, because the root template also reaches this page and would
+  // repeat the suffix.
+  title: { absolute: "Página não encontrada — Gym Tracker" },
 };
 
 /**

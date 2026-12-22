@@ -1,7 +1,7 @@
 "use client";
 
-import { AuthField, AuthFormError, useFieldErrors } from "@/components/auth-form";
-import { emailRule } from "@/lib/auth-input";
+import { FormField, FormError, useFieldErrors } from "@/components/form-field";
+import { emailRule } from "@/lib/field-rules";
 import { useFormAction } from "@/lib/use-action";
 import { requestReset, type RecoverState } from "./actions";
 
@@ -23,7 +23,7 @@ export function RecoverForm({ unavailable }: { unavailable: boolean }) {
 
   return (
     <form {...fields.formProps(handleSubmit)} className="card flex flex-col gap-4">
-      <AuthField
+      <FormField
         name="email"
         label="Email"
         type="email"
@@ -34,7 +34,7 @@ export function RecoverForm({ unavailable }: { unavailable: boolean }) {
         error={fields.errors.email}
       />
 
-      <AuthFormError message={state.error} />
+      <FormError message={state.error} />
 
       <button type="submit" className="btn-primary min-h-11" disabled={unavailable || pending}>
         {unavailable

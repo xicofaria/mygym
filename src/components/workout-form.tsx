@@ -36,7 +36,8 @@ import {
   removeLegacyWorkoutDrafts,
   workoutDraftKey,
 } from "@/lib/workout-draft";
-import { isDateKey } from "@/lib/workout-calendar";
+import { isTrainingDay } from "@/lib/rest-timer";
+import { isPlausibleDate } from "@/lib/workout-calendar";
 import {
   initialWorkoutFormState,
   workoutFormReducer,
@@ -112,12 +113,14 @@ export function WorkoutForm({
     date,
     notes,
     rows,
+    suggestionsDate,
     dirty,
     draftReady,
     restoredDraft,
     draftSaved,
     needsResumeChoice,
     rowError,
+    error,
   } = state;
   const exerciseNames = useMemo(
     () => new Map(allExercises.map((ex) => [ex.id, ex.name])),
@@ -130,14 +133,15 @@ export function WorkoutForm({
   );
   useEffect(() => {
     if (lastPerformance)
-      dispatch({ type: "performance", performance: lastPerformance });
-  }, [lastPerformance]);
-  const [error, setError] = useState<string | null>(null);
+      dispatch({ type: "performance", date, performance: lastPerformance });
+  }, [date, lastPerformance]);
   const [pending, start] = useTransition();
   const submittingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const restRef = useRef<RestTimerHandle>(null);
   const draftKey = workoutDraftKey(userId, workoutId, draftScope);
+  const setError = (message: string | null) =>
+    dispatch({ type: "error", message });
   const setDraftSaved = (saved: boolean) =>
     dispatch({ type: "draftSaved", saved });
 
@@ -164,9 +168,9 @@ export function WorkoutForm({
 
   useEffect(() => {
     if (!draftReady || !dirty || needsResumeChoice || submittingRef.current) return;
-    const saved = writeLocalDraft(localStorage, draftKey, { date, notes, rows });
+    const saved = writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate });
     queueMicrotask(() => dispatch({ type: "draftSaved", saved }));
-  }, [date, dirty, draftKey, draftReady, needsResumeChoice, notes, rows]);
+  }, [date, dirty, draftKey, draftReady, needsResumeChoice, notes, rows, suggestionsDate]);
 
   // A new object on every attempt, so saving again goes back to the field.
   useEffect(() => {
@@ -181,8 +185,12 @@ export function WorkoutForm({
   function save() {
     if (submittingRef.current || needsResumeChoice) return;
     setError(null);
-    if (!isDateKey(date)) {
-      setError("Indica a data do treino.");
+    if (!isPlausibleDate(date)) {
+      setError(
+        date
+          ? "Confirma o ano na data do treino."
+          : "Indica a data do treino.",
+      );
       return;
     }
     const read = readRows(rows, exerciseNames);
@@ -198,7 +206,7 @@ export function WorkoutForm({
       return;
     }
 
-    const draft = { date, notes, rows };
+    const draft = { date, notes, rows, suggestionsDate };
     submittingRef.current = true;
     setDraftSaved(writeLocalDraft(localStorage, draftKey, draft));
 
@@ -294,7 +302,7 @@ export function WorkoutForm({
 
   // Typing up a session from another day is not training: nobody is resting.
   function startRest() {
-    if (date === toDateInputValue()) restRef.current?.setDone();
+    if (isTrainingDay(date, Date.now())) restRef.current?.setDone();
   }
 
   function addSet(after: number) {
@@ -310,7 +318,8 @@ export function WorkoutForm({
       ref={formRef}
       onSubmit={(event) => event.preventDefault()}
       aria-busy={pending}
-      className="flex flex-col gap-4"
+      // Focused controls stop clear of the app header and of the fixed bars.
+      className="flex flex-col gap-4 [&_:is(a,button,input,select)]:scroll-mt-20 [&_:is(a,button,input,select)]:scroll-mb-48"
     >
       {needsResumeChoice && <section aria-label="Retomar rascunho" className="card flex flex-col gap-3">
         <h2 className="font-semibold">Tens um treino de {fmtDate(date)} por guardar</h2>
@@ -319,53 +328,21 @@ export function WorkoutForm({
         <button type="button" className="btn-ghost" onClick={() => router.push(`/workouts/new?session=${crypto.randomUUID()}`)}>Começar um treino hoje</button>
       </section>}
       <fieldset disabled={pending || needsResumeChoice || !draftReady} className="contents">
-      <div className="card grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="workout-date">
-            Data
-          </label>
-          <input
-            id="workout-date"
-            type="date"
-            className="input"
-            value={date}
-            onChange={(e) => dispatch({ type: "date", value: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="workout-notes">
-            Notas (opcional)
-          </label>
-          <input
-            id="workout-notes"
-            className="input"
-            value={notes}
-            onChange={(e) => dispatch({ type: "notes", value: e.target.value })}
-            placeholder="Como correu?"
-            enterKeyHint="done"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-            }}
-          />
-        </div>
+      {/* One line, with photo and notes after the sets: on a phone the first
+          set has to be on screen, above the fixed bars. */}
+      <div className="flex items-center gap-3">
+        <label className="label mb-0" htmlFor="workout-date">
+          Data
+        </label>
+        <input
+          id="workout-date"
+          type="date"
+          className="input min-w-0 flex-1"
+          value={date}
+          onChange={(e) => dispatch({ type: "date", value: e.target.value })}
+          required
+        />
       </div>
-
-      <MachinePhotoPicker
-        provider={aiProvider}
-        exercises={allExercises}
-        disabled={pending}
-        onSelect={addExerciseRow}
-        onChooseFromList={chooseFromList}
-        onCreated={(exercise) => {
-          setExtraExercises((current) =>
-            current.some((ex) => ex.id === exercise.id)
-              ? current
-              : [...current, { ...exercise, userId }],
-          );
-          addExerciseRow(exercise.id);
-        }}
-      />
 
       <div className="flex items-baseline justify-between">
         <h2 className="font-semibold">Exercícios e séries</h2>
@@ -375,13 +352,10 @@ export function WorkoutForm({
             : plural(rows.length, "série", "séries")}
         </span>
       </div>
-      <p className="-mt-2 text-xs text-zinc-600 dark:text-zinc-400">
-        ✓ marca a série como feita. A marca aquecimento. Os valores a cinzento
-        são sugestões: não ficam guardados.
-      </p>
       <div className="flex flex-col gap-5">
         {groupRows(rows).map((group, position) => (
           <SetGroup
+            // Not the first row's ID: removing that set would remount the block.
             key={position}
             position={position + 1}
             exerciseId={group.exerciseId}
@@ -401,6 +375,11 @@ export function WorkoutForm({
         ))}
       </div>
 
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">
+        ✓ marca a série como feita. A marca aquecimento. O que escreves fica
+        guardado, mesmo sem ✓; os valores a cinzento são sugestões e não ficam.
+      </p>
+
       <button
         type="button"
         className="btn-ghost min-h-11"
@@ -408,6 +387,39 @@ export function WorkoutForm({
       >
         + Exercício
       </button>
+
+      <MachinePhotoPicker
+        provider={aiProvider}
+        exercises={allExercises}
+        disabled={pending}
+        onSelect={addExerciseRow}
+        onChooseFromList={chooseFromList}
+        onCreated={(exercise) => {
+          setExtraExercises((current) =>
+            current.some((ex) => ex.id === exercise.id)
+              ? current
+              : [...current, { ...exercise, userId }],
+          );
+          addExerciseRow(exercise.id);
+        }}
+      />
+
+      <div>
+        <label className="label" htmlFor="workout-notes">
+          Notas (opcional)
+        </label>
+        <input
+          id="workout-notes"
+          className="input"
+          value={notes}
+          onChange={(e) => dispatch({ type: "notes", value: e.target.value })}
+          placeholder="Como correu?"
+          enterKeyHint="done"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+        />
+      </div>
 
       {restoredDraft && !error && (
         <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
@@ -453,14 +465,14 @@ export function WorkoutForm({
         </button>
         </div>
       </div>
-      <button type="button" className="btn-ghost" onClick={() => {
-        if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, rows })) {
+      <button type="button" className="btn-ghost min-h-11" onClick={() => {
+        if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate })) {
           setError(DRAFT_NOT_KEPT_ON_LEAVE);
           return;
         }
         router.push("/workouts");
       }}>Voltar — manter rascunho</button>
-      <button type="button" className="btn-ghost" onClick={() => {
+      <button type="button" className="btn-ghost min-h-11" onClick={() => {
         if (dirty && !window.confirm("Descartar as alterações deste treino? O rascunho será removido deste dispositivo.")) return;
         removeLocalDraft(localStorage, draftKey);
         dispatch({ type: "discarded" });

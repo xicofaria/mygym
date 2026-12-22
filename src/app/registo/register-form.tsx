@@ -1,7 +1,7 @@
 "use client";
 
-import { AuthField, AuthFormError, useFieldErrors } from "@/components/auth-form";
-import { emailRule, nameRule, newPasswordRule } from "@/lib/auth-input";
+import { FormField, FormError, useFieldErrors } from "@/components/form-field";
+import { emailRule, nameRule, newPasswordRule } from "@/lib/field-rules";
 import { useFormAction } from "@/lib/use-action";
 import { register, type RegisterState } from "./actions";
 
@@ -19,7 +19,7 @@ export function RegisterForm() {
 
   return (
     <form {...fields.formProps(handleSubmit)} className="card flex flex-col gap-4">
-      <AuthField
+      <FormField
         name="name"
         label="Nome"
         autoComplete="name"
@@ -27,7 +27,7 @@ export function RegisterForm() {
         placeholder="O teu nome"
         error={fields.errors.name}
       />
-      <AuthField
+      <FormField
         name="email"
         label="Email"
         type="email"
@@ -36,7 +36,7 @@ export function RegisterForm() {
         placeholder="tu@exemplo.com"
         error={fields.errors.email}
       />
-      <AuthField
+      <FormField
         name="password"
         label="Palavra-passe"
         type="password"
@@ -46,7 +46,7 @@ export function RegisterForm() {
         error={fields.errors.password}
       />
 
-      <AuthFormError message={state.error} />
+      <FormError message={state.error} />
 
       <button type="submit" className="btn-primary min-h-11" disabled={pending}>
         {pending ? "A criar conta…" : "Criar conta"}

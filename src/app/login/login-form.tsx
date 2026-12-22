@@ -1,7 +1,7 @@
 "use client";
 
-import { AuthField, AuthFormError, useFieldErrors } from "@/components/auth-form";
-import { currentPasswordRule, emailRule } from "@/lib/auth-input";
+import { FormField, FormError, useFieldErrors } from "@/components/form-field";
+import { currentPasswordRule, emailRule } from "@/lib/field-rules";
 import { useFormAction } from "@/lib/use-action";
 import { login, type LoginState } from "./actions";
 
@@ -19,7 +19,7 @@ export function LoginForm() {
 
   return (
     <form {...fields.formProps(handleSubmit)} className="card flex flex-col gap-4">
-      <AuthField
+      <FormField
         name="email"
         label="Email"
         type="email"
@@ -28,7 +28,7 @@ export function LoginForm() {
         placeholder="tu@exemplo.com"
         error={fields.errors.email}
       />
-      <AuthField
+      <FormField
         name="password"
         label="Palavra-passe"
         type="password"
@@ -37,7 +37,7 @@ export function LoginForm() {
         error={fields.errors.password}
       />
 
-      <AuthFormError message={state.error} />
+      <FormError message={state.error} />
 
       <button type="submit" className="btn-primary min-h-11" disabled={pending}>
         {pending ? "A iniciar sessão…" : "Iniciar sessão"}

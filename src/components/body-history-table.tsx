@@ -78,7 +78,7 @@ export function BodyHistoryTable({
                           )}
                         </>
                       ) : (
-                        <span className="text-zinc-300 dark:text-zinc-700">
+                        <span className="text-zinc-500 dark:text-zinc-400">
                           —
                         </span>
                       )}
@@ -91,6 +91,7 @@ export function BodyHistoryTable({
                       action={deleteAction}
                       id={row.id}
                       confirmText="Eliminar esta medição?"
+                      doneText="Medição eliminada."
                     />
                   </td>
                 )}

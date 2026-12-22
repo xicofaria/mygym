@@ -4,6 +4,7 @@ import {
   DEFAULT_REST,
   extendRest,
   isRestTimer,
+  isTrainingDay,
   pauseRest,
   resetRest,
   restView,
@@ -45,4 +46,13 @@ test("stored timers from another version are not trusted", () => {
   assert.ok(isRestTimer(startRest(DEFAULT_REST, T0)));
   assert.ok(!isRestTimer({ deadline: null, remaining: 90 }));
   assert.ok(!isRestTimer({ ...DEFAULT_REST, deadline: Number.NaN }));
+});
+
+test("a workout begun before midnight still rests after it, old ones do not", () => {
+  const at = (instant: string) => Date.parse(instant);
+  assert.equal(isTrainingDay("2026-12-21", at("2026-12-21T23:50:00Z")), true);
+  assert.equal(isTrainingDay("2026-12-21", at("2026-12-22T00:10:00Z")), true);
+  assert.equal(isTrainingDay("2026-12-22", at("2026-12-22T00:10:00Z")), true);
+  assert.equal(isTrainingDay("2026-12-21", at("2026-12-22T08:00:00Z")), false);
+  assert.equal(isTrainingDay("2026-12-23", at("2026-12-22T20:00:00Z")), false);
 });

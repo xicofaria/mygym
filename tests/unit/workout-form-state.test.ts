@@ -9,6 +9,7 @@ import {
   isPending,
   type WorkoutRow,
 } from "../../src/components/workout/set-rows";
+import type { LastPerformance } from "../../src/lib/last-performance";
 import { workoutDraftHref, workoutDraftKey } from "../../src/lib/workout-draft";
 
 const blank = () =>
@@ -20,7 +21,7 @@ const blank = () =>
 
 test("workout form starts with one placeholder set and is not dirty", () => {
   const state = blank();
-  assert.deepEqual(state.rows, [{ exerciseId: 0, reps: "", weight: "" }]);
+  assert.deepEqual(state.rows, [{ id: 1, exerciseId: 0, reps: "", weight: "" }]);
   assert.equal(state.dirty, false);
   assert.equal(state.draftReady, false);
 });
@@ -37,7 +38,7 @@ test("a restored draft replaces fields and marks the form dirty and saved", () =
     needsResumeChoice: true,
   });
   assert.equal(state.date, "2026-12-20");
-  assert.deepEqual(state.rows, draft.rows);
+  assert.deepEqual(shown(state.rows), [["60×5", undefined]]);
   assert.equal(state.dirty, true);
   assert.equal(state.draftSaved, true);
   assert.equal(state.restoredDraft, true);
@@ -54,7 +55,9 @@ test("a restored draft replaces fields and marks the form dirty and saved", () =
 
 test("choosing an exercise fills the first untouched set before appending", () => {
   let state = workoutFormReducer(blank(), { type: "useExercise", exerciseId: 4 });
-  assert.deepEqual(state.rows, [{ exerciseId: 4, reps: "", weight: "" }]);
+  assert.equal(state.rows[0].exerciseId, 4);
+  // Nothing done yet: no draft to come back to.
+  assert.equal(state.dirty, false);
   state = workoutFormReducer(state, {
     type: "updateRow",
     index: 0,
@@ -238,10 +241,14 @@ test("a new date replaces the suggestions but never what was typed", () => {
     });
   const older = {
     type: "performance" as const,
+    date: "2026-12-10",
     performance: { 1: session(set(50, 8), set(50, 7)) },
   };
   // Same date: the suggestions on screen (or in a restored draft) stand.
-  assert.deepEqual(shown(workoutFormReducer(open("template"), older).rows)[0], ["×", "60×8"]);
+  assert.deepEqual(
+    shown(workoutFormReducer(open("template"), { ...older, date: "2026-12-21" }).rows)[0],
+    ["×", "60×8"],
+  );
 
   const moved = (state: ReturnType<typeof open>) =>
     workoutFormReducer(state, { type: "date", value: "2026-12-10" });
@@ -259,6 +266,222 @@ test("a new date replaces the suggestions but never what was typed", () => {
     shown(workoutFormReducer(moved(open("repeat")), older).rows)[0],
     ["×", "60×8"],
   );
+});
+
+/** A template of exercise 1 on 21 December, driven action by action. */
+function open(...sets: ReturnType<typeof set>[]) {
+  let state = initialWorkoutFormState({
+    start: { type: "template", exerciseIds: [1] },
+    date: "2026-12-21",
+    performance: { 1: session(...sets) },
+  });
+  return {
+    get state() {
+      return state;
+    },
+    get shown() {
+      return shown(state.rows);
+    },
+    do(...actions: Parameters<typeof workoutFormReducer>[1][]) {
+      state = actions.reduce(workoutFormReducer, state);
+    },
+  };
+}
+const moveTo = (date: string) => ({ type: "date" as const, value: date });
+const before = (date: string, ...sets: ReturnType<typeof set>[]) => ({
+  type: "performance" as const,
+  date,
+  performance: (sets.length > 0
+    ? { 1: session(...sets) }
+    : {}) as LastPerformance,
+});
+
+test("an un-ticked set keeps its values through a new date and a new exercise", () => {
+  const form = open(set(60, 8), set(60, 8));
+  form.do(
+    { type: "updateRow", index: 1, patch: { weight: "85", reps: "6" } },
+    { type: "confirm", indices: [0, 1] },
+    { type: "unconfirm", index: 0 },
+    { type: "unconfirm", index: 1 },
+    moveTo("2026-12-10"),
+    before("2026-12-10", set(50, 5)),
+  );
+  const own = [
+    ["×", "60×8"],
+    ["×", "85×6"],
+  ];
+  assert.deepEqual(form.shown, own);
+  assert.ok(form.state.rows.every(isPending), "not saved until ticked again");
+
+  form.do({
+    type: "setGroupExercise",
+    indices: [0, 1],
+    exerciseId: 2,
+    session: [set(100, 10), set(100, 10)],
+  });
+  assert.deepEqual(form.shown, own);
+  form.do({ type: "confirm", indices: [1] });
+  assert.equal(form.shown[1][0], "85×6");
+});
+
+test("a value adjusted with ± is the person's too", () => {
+  const form = open(set(60, 8), set(60, 8));
+  form.do(
+    { type: "adjust", index: 0, field: "weight", delta: 2.5 },
+    moveTo("2026-12-10"),
+    before("2026-12-10", set(50, 5), set(50, 5)),
+  );
+  assert.deepEqual(form.shown, [
+    ["×", "62,5×8"],
+    ["×", "50×5"],
+  ]);
+});
+
+test("a set added after a warm-up is a working set", () => {
+  const form = open(set(20, 10, "warmup"));
+  form.do({ type: "confirm", indices: [0] }, { type: "addSet", after: 0 });
+  assert.deepEqual(
+    form.state.rows.map((row) => row.kind),
+    ["warmup", "working"],
+  );
+});
+
+test("while the new date is unknown ✓ has no later session to confirm", () => {
+  const form = open(set(60, 8), set(60, 8));
+  form.do(
+    { type: "updateRow", index: 0, patch: { weight: "61" } },
+    { type: "addSet", after: 1 },
+    moveTo("2026-12-10"),
+  );
+  assert.deepEqual(form.shown, [
+    ["61×", undefined],
+    ["×", undefined],
+    ["×", undefined],
+  ]);
+  assert.equal(form.state.suggestionsDate, null);
+
+  // The request failed and the page was reloaded: the draft still knows.
+  const { date, notes, rows, suggestionsDate } = form.state;
+  const reloaded = open(set(60, 8));
+  reloaded.do(
+    {
+      type: "loaded",
+      draft: JSON.parse(JSON.stringify({ date, notes, rows, suggestionsDate })),
+      needsResumeChoice: false,
+    },
+    // An answer for another date came late.
+    before("2026-12-21", set(60, 8)),
+  );
+  assert.equal(reloaded.shown[1][1], undefined);
+  reloaded.do(before("2026-12-10", set(50, 5), set(50, 5)));
+  assert.deepEqual(reloaded.shown, [
+    ["61×", "50×5"],
+    ["×", "50×5"],
+    ["×", undefined],
+  ]);
+});
+
+test("a draft whose suggestions belong to another date loses them", () => {
+  const form = open();
+  form.do({
+    type: "loaded",
+    needsResumeChoice: false,
+    draft: {
+      date: "2026-12-10",
+      notes: "",
+      suggestionsDate: "2026-12-21",
+      rows: [
+        { exerciseId: 1, weight: "", reps: "", suggestion: { weight: "60", reps: "8", source: "last" } },
+        { exerciseId: 1, weight: "", reps: "", suggestion: { weight: "70", reps: "5", source: "own" } },
+      ],
+    },
+  });
+  assert.deepEqual(form.shown, [
+    ["×", undefined],
+    ["×", "70×5"],
+  ]);
+});
+
+test("coming back to a date brings its suggested sets back", () => {
+  const all = [set(60, 8), set(60, 7), set(60, 6)];
+  const form = open(...all);
+  form.do(
+    { type: "confirm", indices: [0] },
+    moveTo("2026-12-01"),
+    before("2026-12-01"),
+    moveTo("2026-12-21"),
+    before("2026-12-21", ...all),
+  );
+  assert.deepEqual(form.shown, [
+    ["60×8", "60×8"],
+    ["×", "60×7"],
+    ["×", "60×6"],
+  ]);
+});
+
+test("a general error goes away once the workout changes", () => {
+  const failed = open(set(60, 8), set(60, 8));
+  failed.do({ type: "error", message: "Ainda não há séries feitas." });
+  for (const action of [
+    { type: "confirm" as const, indices: [0] },
+    { type: "useExercise" as const, exerciseId: 2 },
+    moveTo("2026-12-20"),
+    moveTo("0202-12-21"),
+  ])
+    assert.equal(workoutFormReducer(failed.state, action).error, null);
+  // An answer from the network is not something the person did.
+  failed.do(moveTo("2026-12-20"), { type: "error", message: "Sem ligação." });
+  failed.do(before("2026-12-20", set(50, 5)));
+  assert.equal(failed.state.error, "Sem ligação.");
+});
+
+test("a year still being typed changes nothing but the date", () => {
+  const form = open(set(60, 8));
+  form.do(moveTo("0202-12-21"));
+  assert.deepEqual(form.shown, [["×", "60×8"]]);
+  assert.equal(form.state.date, "0202-12-21");
+});
+
+test("in a repeated workout only the exercises added later follow the date", () => {
+  let state = initialWorkoutFormState({
+    start: { type: "repeat", sets: [{ ...set(60, 8), exerciseId: 1, rir: null }] },
+    date: "2026-12-21",
+    performance: {},
+  });
+  state = [
+    { type: "useExercise" as const, exerciseId: 2, session: [set(99, 5)] },
+    moveTo("2026-12-10"),
+    {
+      ...before("2026-12-10", set(10, 1)),
+      performance: { 1: session(set(10, 1)), 2: session(set(40, 5)) },
+    },
+  ].reduce(workoutFormReducer, state);
+  assert.deepEqual(shown(state.rows), [
+    ["×", "60×8"],
+    ["×", "40×5"],
+  ]);
+});
+
+test("row IDs follow their set and are never reused", () => {
+  const form = open(set(60, 8), set(61, 8), set(62, 8));
+  const ids = form.state.rows.map((row) => row.id);
+  form.do({ type: "removeRow", index: 0 });
+  assert.deepEqual(form.state.rows.map((row) => row.id), ids.slice(1));
+  form.do({ type: "removeRow", index: 1 }, { type: "addSet", after: 0 });
+  assert.ok(!ids.includes(form.state.rows[1].id));
+});
+
+test("choosing an exercise is an edit only when it moves sets already done", () => {
+  const change = { type: "setGroupExercise" as const, indices: [0], exerciseId: 2 };
+  const form = open(set(60, 8));
+  form.do(change);
+  assert.equal(form.state.dirty, false);
+  const editing = initialWorkoutFormState({
+    start: { type: "edit", sets: [{ ...set(60, 8), exerciseId: 1, rir: null }] },
+    date: "2026-12-21",
+    performance: {},
+  });
+  assert.equal(workoutFormReducer(editing, change).dirty, true);
 });
 
 test("consecutive sets of one exercise form a group", () => {

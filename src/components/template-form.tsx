@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FormError, FormField, useFieldErrors } from "@/components/form-field";
 import { createTemplate } from "@/app/(app)/workouts/templates/actions";
 import {
   labelOwnDuplicates,
@@ -21,6 +22,11 @@ export function TemplateForm({
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
   const { pending, error, setError, run } = useAction();
+  const fields = useFieldErrors({
+    name: (value) => (value.trim() ? null : "Dá um nome ao modelo."),
+    search: () =>
+      chosen.length > 0 ? null : "Escolhe pelo menos um exercício.",
+  });
 
   if (!open) {
     return (
@@ -33,6 +39,7 @@ export function TemplateForm({
   const matching = exercises.filter((ex) => matchesExercise(ex, search));
 
   function toggle(id: number) {
+    fields.clearError("search");
     setChosen((cs) =>
       cs.includes(id) ? cs.filter((c) => c !== id) : [...cs, id],
     );
@@ -40,43 +47,36 @@ export function TemplateForm({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
-    if (!name.trim()) {
-      setError("Dá um nome ao modelo.");
-      return;
-    }
-    if (chosen.length === 0) {
-      setError("Escolhe pelo menos um exercício.");
-      return;
-    }
     // On success the server action redirects to /workouts/templates.
     run(() => createTemplate({ name, exerciseIds: chosen }));
   }
 
   return (
-    <form onSubmit={submit} className="card flex flex-col gap-3">
-      <div>
-        <label className="label" htmlFor="template-name">
-          Nome do modelo
-        </label>
-        <input
-          id="template-name"
-          className="input"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="ex.: Treino de Pernas"
-          autoFocus
-        />
-      </div>
+    <form {...fields.formProps(submit)} className="card flex flex-col gap-3">
+      <FormField
+        name="name"
+        id="template-name"
+        label="Nome do modelo"
+        maxLength={80}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="ex.: Treino de Pernas"
+        autoFocus
+        error={fields.errors.name}
+      />
 
-      <div>
-        <label className="label" htmlFor="template-search">
-          Exercícios {chosen.length > 0 && `(${plural(chosen.length, "escolhido", "escolhidos")})`}
-        </label>
-        <input
+      <div className="flex flex-col gap-2">
+        <FormField
+          name="search"
           id="template-search"
+          label={
+            chosen.length > 0
+              ? `Exercícios (${plural(chosen.length, "escolhido", "escolhidos")})`
+              : "Exercícios"
+          }
           type="search"
-          className="input mb-2"
+          required={false}
+          error={fields.errors.search}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           // Enter only searches; it must not save a half-built model.
@@ -117,11 +117,7 @@ export function TemplateForm({
         </div>
       </div>
 
-      {error && (
-        <p className="text-sm font-medium text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
 
       <div className="flex gap-2">
         <button type="submit" className="btn-primary flex-1" disabled={pending}>
