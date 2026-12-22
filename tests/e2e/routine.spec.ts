@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { chooseExercise } from "./exercise-selection";
 import { fmtLongDay, lisbonDateKey } from "../../src/lib/format";
 import { WEEKDAYS, weekdayOf } from "../../src/lib/routine";
 import { addUtcDays, dateFromKey, dateKey } from "../../src/lib/workout-calendar";
@@ -120,4 +121,109 @@ test("um dia da rotina com modelo abre os exercícios, fecha o plano e sobrevive
   await expect(
     page.getByText(`2 treinos planeados. Plano até ${fmtLongDay(inDays(21))}.`),
   ).toBeVisible();
+});
+
+test("um treino a meio continua a abrir e a guardar-se depois de o plano ou o modelo desaparecerem", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const draft = page.getByRole("link", { name: /^Continuar treino de/ });
+  const gone = page.getByText("Este treino já não está no plano.");
+  const reps = page.getByLabel("Repetições da série 1").first();
+  const weight = page.getByLabel("Peso (kg) da série 1").first();
+  const saved = () =>
+    queryE2e(
+      `select w.notes, s.reps, s.weight, p.id as plan from workouts w join users u on u.id = w.user_id
+       join sets s on s.workout_id = w.id left join planned_workouts p on p.workout_id = w.id
+       where u.email = ? order by w.id`,
+      [email],
+    );
+  async function start(notes: string) {
+    await page.goto(`/workouts?date=${today}`);
+    await plans(page).getByRole("link", { name: "Registar", exact: true }).click();
+    await chooseExercise(page);
+    await reps.fill("8");
+    await weight.fill("62,5");
+    await page.getByLabel("Notas (opcional)").fill(notes);
+    await expect(page.getByText("Rascunho guardado neste dispositivo")).toBeVisible();
+  }
+  async function resume(notes: string) {
+    await page.goto("/workouts");
+    await draft.click();
+    await expect(gone).toBeVisible();
+    await expect(reps).toHaveValue("8");
+    await expect(weight).toHaveValue("62,5");
+    await expect(page.getByLabel("Notas (opcional)")).toHaveValue(notes);
+    await save();
+    await expect(draft).toHaveCount(0);
+  }
+  async function save() {
+    await page.getByRole("button", { name: "Guardar treino" }).click();
+    await expect(page).toHaveURL(/\/workouts$/);
+  }
+
+  // Today becomes a rest day: planning again removes its plan.
+  await page.goto("/workouts/routine");
+  const tomorrow = WEEKDAYS.find(
+    (day) => day.weekday === weekdayOf(dateFromKey(inDays(1))),
+  )!.long;
+  for (const name of [dayName, tomorrow]) {
+    const day = page.getByRole("button", { name: new RegExp(`^${name}`) });
+    await day.click();
+    await page.getByRole("button", { name: "Peito", exact: true }).click();
+    await expect(day).toContainText("Peito");
+    await expect(day).toBeEnabled();
+    await day.click();
+  }
+  await plan(page, `8 treinos planeados. Plano até ${fmtLongDay(inDays(22))}.`);
+  await start("Rotina mudou");
+  await page.goto("/workouts/routine");
+  const day = page.getByRole("button", { name: new RegExp(`^${dayName}`) });
+  await day.click();
+  await page.getByRole("button", { name: "Peito", exact: true }).click();
+  await expect(day).toContainText("Descanso");
+  await plan(page, `4 retirados. Plano até ${fmtLongDay(inDays(22))}.`);
+  await resume("Rotina mudou");
+
+  // A plan with a template, both deleted by hand.
+  await queryE2e(
+    "insert into workout_templates(user_id, name) select id, 'Superior A' from users where email = ?",
+    [email],
+  );
+  await queryE2e(
+    `insert into workout_template_exercises(template_id, exercise_id, position)
+     select t.id, e.id, 0 from workout_templates t join users u on u.id = t.user_id, exercises e
+     where u.email = ? and e.user_id is null and e.name = 'Supino com barra'`,
+    [email],
+  );
+  const planToday = () =>
+    queryE2e(
+      `insert into planned_workouts(user_id, date, template_id)
+       select u.id, ?, t.id from users u left join workout_templates t on t.user_id = u.id where u.email = ?`,
+      [Date.parse(today) / 1000, email],
+    );
+  await planToday();
+  await start("Apagado à mão");
+  await page.goto("/workouts/templates");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Eliminar" }).click();
+  await expect(page.getByText("Modelo eliminado.")).toBeVisible();
+  await page.goto(`/workouts?date=${today}`);
+  page.once("dialog", (dialog) => dialog.accept());
+  await plans(page).getByRole("button", { name: "Eliminar" }).click();
+  await expect(plans(page)).toHaveCount(0);
+  await resume("Apagado à mão");
+
+  // The plan disappears while the form is open.
+  await planToday();
+  await start("Apagado noutro lado");
+  await queryE2e(
+    "delete from planned_workouts where workout_id is null and date = ? and user_id = (select id from users where email = ?)",
+    [Date.parse(today) / 1000, email],
+  );
+  await save();
+
+  expect(await saved()).toMatchObject(
+    ["Rotina mudou", "Apagado à mão", "Apagado noutro lado"].map((notes) => ({
+      notes, reps: 8, weight: 62.5, plan: null,
+    })),
+  );
 });

@@ -172,6 +172,7 @@ export async function createWorkout(
 
       const invalid = await entriesError(tx, user.id, entries);
       if (invalid) throw new TransactionRollback(invalid);
+      let completesPlan = false;
       if (plannedWorkoutId != null) {
         const plan = await tx
           .select({
@@ -188,13 +189,13 @@ export async function createWorkout(
           )
           .get();
 
-        if (!plan) {
-          throw new TransactionRollback("Esse plano já não está disponível.");
-        }
-        if (plan.date.getTime() !== workoutDate.getTime()) {
+        // Deleted with the form open: the workout was done all the same, and
+        // refusing it would leave no way to save it.
+        completesPlan = plan != null;
+        if (plan && plan.date.getTime() !== workoutDate.getTime()) {
           throw new TransactionRollback("A data do treino não corresponde ao plano.");
         }
-        if (plan.workoutId != null) {
+        if (plan?.workoutId != null) {
           throw new TransactionRollback("Esse plano já foi concluído.");
         }
       }
@@ -214,7 +215,7 @@ export async function createWorkout(
         .insert(sets)
         .values(buildWorkoutSetRows(workout.id, entries));
 
-      if (plannedWorkoutId != null) {
+      if (completesPlan && plannedWorkoutId != null) {
         const linked = await tx
           .update(plannedWorkouts)
           .set({ workoutId: workout.id })

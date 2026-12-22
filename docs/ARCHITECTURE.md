@@ -212,7 +212,8 @@ por conta na base. O do treino vive no rascunho local; o da comida em memória
 (`calories/use-submission-ids.ts`). `createWorkout` devolve `differsFrom` quando o treino já
 gravado é diferente, e o formulário pergunta antes de o substituir com `updateWorkout`.
 `/workouts/new?plan=…&resume=1` abre mesmo com o plano concluído, porque pode ter sido
-esse rascunho a concluí-lo. Regras em [Saving once](DOMAIN_RULES.md#saving-once).
+esse rascunho a concluí-lo. Se o plano tiver sido apagado, abre como treino sem plano: a
+chave do rascunho usa os ids pedidos no URL, existam ou não. Regras em [Saving once](DOMAIN_RULES.md#saving-once).
 
 **Folhas.** `BottomSheet` (`src/components/bottom-sheet.tsx`) é um `<dialog>` nativo:
 prende o foco, trata Escape e bloqueia o scroll do fundo. `useSheetHistory` dá-lhe uma

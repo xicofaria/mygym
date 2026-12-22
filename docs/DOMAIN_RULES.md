@@ -108,6 +108,10 @@ estão em [AGENTS.md](../AGENTS.md).
   preserving their date/template/plan/repeat context. Its links carry `resume=1`,
   which is the choice to continue; opening a draft of another date any other way asks.
   starting today uses a separate local session scope and never deletes the old draft.
+- A draft outlives its plan and its template: once either is deleted, resuming opens
+  it with its content and without a plan. Saving with a plan that no longer exists
+  (deleted while the form was open) saves the workout unlinked; a plan completed by
+  another workout is still refused.
 - `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
   0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
   the form and every submitted entry must carry both, or editing would erase them.
