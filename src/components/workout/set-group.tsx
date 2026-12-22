@@ -10,6 +10,9 @@ import { exerciseHints } from "./exercise-hints";
 import type { WorkoutFormAction } from "./form-state";
 import { SetRow } from "./set-row";
 import {
+  confirmRow,
+  isComplete,
+  isFinished,
   isPending,
   measureOf,
   shownValues,
@@ -51,7 +54,7 @@ export function SetGroup({
   favoriteIds: number[];
   recentIds: number[];
   lastPerformance: LastPerformance | null;
-  /** Validates the sets before marking them as done. */
+  /** Marks as done the sets with nothing missing and points at the first other. */
   onConfirm: (indices: number[]) => void;
   onAddSet: (after: number) => void;
   onChangeExercise: (indices: number[], exerciseId: number) => void;
@@ -68,6 +71,16 @@ export function SetGroup({
     indices.find((index) => rows[index].id === touchedId) ??
     pending[0] ??
     indices.at(-1)!;
+  const unfinished = indices.filter((index) => !isFinished(rows[index]));
+  // With a single one left ✓ does the same, unless something is missing in it.
+  const offersAll =
+    indices.some((index) => isComplete(confirmRow(rows[index]))) &&
+    (unfinished.length > 1 ||
+      unfinished.some(
+        (index) =>
+          !rows[index].old &&
+          (!isPending(rows[index]) || !isComplete(confirmRow(rows[index]))),
+      ));
   const last = lastPerformance?.[exerciseId];
   const cardio = measureOf(rows[indices[0]]) === "cardio";
   const hints = exerciseHints(
@@ -197,14 +210,14 @@ export function SetGroup({
           dispatch({ type: "adjust", index: current, field, delta })
         }
       />
-      {pending.length > 1 && pending.every((index) => rows[index].suggestion) && (
+      {!cardio && indices.length > 1 && offersAll && (
         <button
           type="button"
           className="btn-ghost mt-2 min-h-11 w-full"
           aria-label={`Marcar todas como feitas: ${exerciseName}`}
           onClick={() => {
             setTouchedId(null);
-            onConfirm(pending);
+            onConfirm(unfinished);
           }}
         >
           Marcar todas como feitas

@@ -378,3 +378,80 @@ test("um exercício meu com o nome de um do catálogo distingue-se na lista", as
   await picker.selectOption({ label: `${EXERCISE} (meu)` });
   await expect(page.getByLabel(`Peso (kg) da série 1 de ${EXERCISE} (meu)`)).toBeVisible();
 });
+
+test("um peso novo passa a sugestão das séries seguintes e é o que fica guardado", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "65");
+  await page.goto("/workouts/new?date=2026-01-12");
+  await chooseExercise(page);
+  await weight(page, 2).fill("90");
+  await expect(weight(page, 3)).toHaveValue("");
+  await expect(weight(page, 3)).toHaveAttribute("placeholder", "90");
+  await expect(weight(page, 1)).toHaveAttribute("placeholder", "20");
+  await page.getByRole("button", { name: `Marcar todas como feitas: ${EXERCISE}` }).click();
+  await expect(weight(page, 1)).toHaveValue("20");
+  await expect(weight(page, 3)).toHaveValue("90");
+  await save(page).click();
+  await expect(page).toHaveURL(/\/workouts$/);
+  const rows = await queryE2e(
+    "SELECT weight FROM sets WHERE workout_id = (SELECT MAX(id) FROM workouts) ORDER BY id",
+  );
+  expect(rows.map((row) => row.weight)).toEqual([20, 90, 90]);
+});
+
+test("marcar todas completa a série a meio e diz o que falta quando não há sugestão", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "65");
+  await page.goto("/workouts/new?date=2026-01-12");
+  await chooseExercise(page);
+  const all = page.getByRole("button", { name: `Marcar todas como feitas: ${EXERCISE}` });
+  await done(page, 1).click();
+  await weight(page, 2).fill("70");
+  await all.click();
+  await expect(reps(page, 2)).toHaveValue("8");
+  for (const row of [2, 3])
+    await expect(done(page, row)).toHaveAttribute("aria-pressed", "true");
+  await expect(all).toHaveCount(0);
+
+  // Before any session there is nothing to complete it with.
+  await page.goto("/workouts/new?date=2026-01-02");
+  await chooseExercise(page);
+  await weight(page, 1).fill("60");
+  await addSet(page).click();
+  await weight(page, 2).fill("62");
+  await reps(page, 2).fill("8");
+  await all.click();
+  await expect(done(page, 2)).toHaveAttribute("aria-pressed", "true");
+  await expect(done(page, 1)).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    page.getByRole("alert").filter({ hasText: `Faltam as repetições da série 1 de ${EXERCISE}.` }),
+  ).toBeVisible();
+  await expect(all).toBeVisible();
+});
+
+test("trocar de exercício com séries feitas pergunta se é para juntar ou corrigir", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "65");
+  await page.goto("/workouts/new?date=2026-01-12");
+  const picker = page.getByLabel("Exercício 1", { exact: true });
+  const dialog = page.getByRole("dialog", { name: "Trocar de exercício?" });
+  await chooseExercise(page);
+  // Nothing done yet: nothing to ask.
+  await picker.selectOption({ label: "Supino com barra" });
+  await expect(dialog).toHaveCount(0);
+  await picker.selectOption({ label: EXERCISE });
+  await done(page, 1).click();
+  await done(page, 2).click();
+
+  await picker.selectOption({ label: "Prensa de pernas" });
+  await dialog.getByRole("button", { name: "Juntar Prensa de pernas", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Prensa de pernas", exact: true })).toBeFocused();
+  await expect(page.getByLabel(`Peso (kg) da série 1 de ${EXERCISE}`)).toHaveValue("65");
+  await expect(page.getByLabel(`Peso (kg) da série 2 de ${EXERCISE}`)).toHaveCount(0);
+  await expect(page.getByLabel("Peso (kg) da série 1 de Prensa de pernas")).toHaveValue("");
+
+  await picker.selectOption({ label: "Supino com barra" });
+  await dialog.getByRole("button", { name: "Era Supino com barra", exact: true }).click();
+  await expect(page.getByLabel("Peso (kg) da série 1 de Supino com barra")).toHaveValue("65");
+  await expect(page.getByRole("region", { name: EXERCISE, exact: true })).toHaveCount(0);
+});

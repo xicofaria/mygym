@@ -16,7 +16,9 @@ import {
   groupRows,
   isComplete,
   isPending,
+  isStarted,
   measureOf,
+  planOf,
   nextRow,
   NO_EXERCISE,
   placeSet,
@@ -27,6 +29,7 @@ import {
   type RowError,
   type WorkoutRow,
 } from "./set-rows";
+import { carryWeights } from "./carry-weight";
 import { sameFields } from "./set-fields";
 
 type StoredSet = PerformedSet & { exerciseId: number; rir: number | null };
@@ -101,6 +104,14 @@ export type WorkoutFormAction =
     }
   | {
       type: "setGroupExercise";
+      indices: number[];
+      exerciseId: number;
+      measure?: Measure;
+      session?: PerformedSet[];
+    }
+  /** The sets already done stay, and the exercise opens in a block below. */
+  | {
+      type: "splitGroup";
       indices: number[];
       exerciseId: number;
       measure?: Measure;
@@ -258,7 +269,7 @@ function withRows(
     choosing: state.choosing || rows.length === 0,
     rowError: null,
     error: null,
-    ...identify(rows, state.nextRowId),
+    ...identify(carryWeights(rows), state.nextRowId),
   };
 }
 
@@ -301,10 +312,12 @@ function restoreDraft(
     choosing: rows.length === 0,
     // IDs start over: a stored draft is not trusted to have unique ones.
     ...identify(
-      rows.map((row) => ({
-        ...(known ? row : dropLastSession(row)),
-        id: undefined,
-      })),
+      carryWeights(
+        rows.map((row) => ({
+          ...(known ? row : dropLastSession(row)),
+          id: undefined,
+        })),
+      ),
       state.nextRowId,
     ),
   };
@@ -377,10 +390,11 @@ export function workoutFormReducer(
         const source = rows[action.after];
         // Asking for another set is how a typed one is finished.
         const above = isComplete(source) ? { ...source, done: true } : source;
+        const added = nextRow(above);
         return [
           ...rows.slice(0, action.after),
-          above,
-          nextRow(above),
+          { ...above, plan: planOf(above) ?? added.plan },
+          added,
           ...rows.slice(action.after + 1),
         ];
       });
@@ -424,6 +438,25 @@ export function workoutFormReducer(
         ]),
         dirty: state.dirty || group.some((row) => !isPending(row)),
       };
+    }
+    case "splitGroup": {
+      const { exerciseId, measure = "load", session } = action;
+      const at = action.indices[0];
+      const before = [
+        ...state.rows.slice(0, at),
+        ...action.indices.map((index) => state.rows[index]).filter(isStarted),
+      ];
+      const after = state.rows.slice(at + action.indices.length);
+      return withRows(state, [
+        ...before,
+        ...changeExercise(
+          [],
+          exerciseId,
+          measure,
+          sessionAfter([...before, ...after], exerciseId, measure, session),
+        ),
+        ...after,
+      ]);
     }
     case "performance":
       if (action.date !== state.date || state.suggestionsDate === state.date)

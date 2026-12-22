@@ -79,6 +79,13 @@ estão em [AGENTS.md](../AGENTS.md).
   copied from them, and nothing replaces or removes it. Un-ticking ✓ turns the
   values grey, not saved: typed ones become `own`, an unchanged suggestion keeps
   its source. When editing, an un-ticked saved set is deleted, and the bar says so.
+- A weight typed or stepped in a working set becomes the suggestion of the next working
+  sets of the block that were planned with the same weight and have none of their own
+  (`workout/carry-weight.ts`), extra load included. It is worked out on every change:
+  correcting the set corrects them, clearing it brings their suggestion back. Warm-ups,
+  earlier sets, ticked or typed weights and sets planned with another weight never change.
+- "Marcar todas como feitas" does what ✓ does in each set, half-typed ones included. A
+  set with a value missing stays unticked with its error, and the button stays.
 - Changing the date drops `last` suggestions at once, so ✓ can never confirm a
   later session, and asks again. `suggestionsDate` in the draft says which date
   they belong to: a failed request is repeated later, even after a reload. Once
@@ -130,13 +137,15 @@ estão em [AGENTS.md](../AGENTS.md).
   sent back exactly as it was until the new form is typed; in a draft of a new workout
   it is an error on the duration field. Drafts are fitted to today's measures on load
   (`fitDraftRow`), so minutes are never read as seconds.
-- Changing a block to an exercise logged in another form discards what was typed, after
-  a confirmation; between `load` and `reps` it moves along.
+- Changing the exercise of a block with typed or ticked sets always asks: "Juntar X"
+  keeps them and opens X in a block below, dropping only pending suggestions; "Era X"
+  moves them to X, or discards them when X is logged in another form, and says so.
+  A photo always opens its own block, so it never moves a set.
 - Editing a template keeps its ID and replaces its ordered list in one transaction,
   after checking owner and `visibleExercises`. Logged workouts hold their own sets
   and never change; plans keep their row and start from the list as it is on the day.
 - Group only consecutive sets of the same exercise; never reorder supersets.
-  A group selector updates that block and keeps its typed sets.
+  A group selector updates that block only.
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
   saves or mutates workout sets. Use elapsed wall time, not interval counts.
   Confirming a set starts it unless the person turned that off, and only when
