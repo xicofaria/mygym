@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { chooseExercise } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
+import { openWorkout } from "./workouts-page";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -77,7 +78,7 @@ test("a última sessão é sugerida e só fica guardado o que foi feito", async 
 
   await save(page).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  const card = page.locator(".card").filter({ hasText: /62,5\skg\s×\s7/ });
+  const card = await openWorkout(page, /62,5\skg\s×\s7/);
   await expect(card).toBeVisible();
   await expect(card.getByText(/60\skg\s×\s8/)).toHaveCount(0);
 });
@@ -102,7 +103,7 @@ test("a última sessão é a anterior à data do treino, mesmo ao editar ou muda
   await expect(weight(page, 2)).toHaveAttribute("placeholder", "60");
 
   await page.goto("/workouts");
-  const older = page.locator(".card").filter({ hasText: /50\skg\s×\s8/ });
+  const older = await openWorkout(page, /50\skg\s×\s8/);
   await older.getByRole("link", { name: "Editar" }).click();
   await expect(weight(page, 2)).toHaveValue("50");
   await expect(page.getByText(/^Última vez/)).toHaveCount(0);
@@ -320,7 +321,7 @@ test("aquecimento e esforço ficam guardados por série e podem ser corrigidos",
   await page.getByRole("link", { name: "Editar" }).click();
   await expect(options(page, 2)).toHaveText("sobram 2");
   await page.getByRole("link", { name: "Treinos", exact: true }).click();
-  await page.goto("/workouts/new?repeat=last");
+  await page.getByRole("link", { name: /^Repetir treino de/ }).click();
   await expect(weight(page, 2)).toHaveAttribute("placeholder", "60");
   await expect(options(page, 2)).toHaveText("⋯");
 });

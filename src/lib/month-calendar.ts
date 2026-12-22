@@ -63,7 +63,7 @@ function monthStart(monthKey: string): Date {
   return dateFromKey(`${monthKey}-01`);
 }
 
-function shiftMonth(monthKey: string, amount: number): string {
+export function shiftMonth(monthKey: string, amount: number): string {
   const start = monthStart(monthKey);
   return monthKeyOf(
     new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + amount, 1)),

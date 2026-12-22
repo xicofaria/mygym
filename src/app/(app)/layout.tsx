@@ -12,7 +12,7 @@ export default async function AppLayout({
   const me = await requireUser();
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col lg:has-data-wide:max-w-4xl">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-black/5 bg-background/80 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 backdrop-blur dark:border-white/10">
         <span className="text-lg font-bold tracking-tight">Gym Tracker</span>
           <Link

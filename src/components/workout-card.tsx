@@ -1,47 +1,38 @@
 import Link from "next/link";
+import type { Measure, SetValues } from "@/lib/exercise-measure";
 import { fmtDate } from "@/lib/format";
 import { countsForProgress } from "@/lib/set-metrics";
-import type { Measure, SetValues } from "@/lib/exercise-measure";
 import { setText } from "@/lib/set-text";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
-import { deleteWorkout } from "@/app/(app)/workouts/actions";
-import { DeleteButton } from "./delete-button";
 
-const ACTION =
+export const WORKOUT_ACTION =
   "inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30";
 
-export function WorkoutCard({
-  workout,
-  deletable = false,
-}: {
-  workout: WorkoutWithSets;
-  deletable?: boolean;
-}) {
+export function RepeatLink({ workout }: { workout: WorkoutWithSets }) {
+  return (
+    <Link href={`/workouts/new?repeat=${workout.id}`} className={WORKOUT_ACTION}>
+      Repetir
+      <span className="sr-only"> treino de {fmtDate(workout.date)}</span>
+    </Link>
+  );
+}
+
+export function WorkoutCard({ workout }: { workout: WorkoutWithSets }) {
   return (
     <div className="card">
-      <div className="-mt-2 mb-1 flex items-center justify-between gap-2">
+      <div className="-mt-2 -mr-2 mb-1 flex items-center justify-between gap-2">
         <span className="font-semibold">{fmtDate(workout.date)}</span>
-        <div className="-mr-2 flex items-center gap-1">
-          <Link href={`/workouts/new?repeat=${workout.id}`} className={ACTION}>
-            Repetir
-            <span className="sr-only"> treino de {fmtDate(workout.date)}</span>
-          </Link>
-          {deletable && (
-            <>
-              <Link href={`/workouts/${workout.id}/edit`} className={ACTION}>
-                Editar
-              </Link>
-              <DeleteButton
-                action={deleteWorkout}
-                id={workout.id}
-                confirmText="Eliminar este treino?"
-                doneText="Treino eliminado."
-              />
-            </>
-          )}
-        </div>
+        <RepeatLink workout={workout} />
       </div>
+      <WorkoutSets workout={workout} />
+    </div>
+  );
+}
 
+/** Every set of a workout by exercise, and its notes. */
+export function WorkoutSets({ workout }: { workout: WorkoutWithSets }) {
+  return (
+    <>
       <ul className="flex flex-col gap-2.5">
         {workout.groups.map((g) => (
           <li key={g.exerciseId}>
@@ -67,11 +58,14 @@ export function WorkoutCard({
               </svg>
             </Link>
             <SetLine
-              measure={g.measure}
               label="Aquecimento"
+              measure={g.measure}
               sets={g.sets.filter((s) => !countsForProgress(s))}
             />
-            <SetLine measure={g.measure} sets={g.sets.filter(countsForProgress)} />
+            <SetLine
+              measure={g.measure}
+              sets={g.sets.filter(countsForProgress)}
+            />
           </li>
         ))}
       </ul>
@@ -81,7 +75,7 @@ export function WorkoutCard({
           {workout.notes}
         </p>
       )}
-    </div>
+    </>
   );
 }
 
