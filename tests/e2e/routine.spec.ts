@@ -25,6 +25,16 @@ test("planear a rotina por grupos preenche as semanas, respeita os planos à mã
 
   await page.goto("/workouts/routine");
   await page.getByRole("button", { name: new RegExp(`^${dayName}`) }).click();
+  // Typing the everyday name presses the listed group instead of adding another.
+  const back = page.getByRole("button", { name: "Costas", exact: true });
+  await page.getByLabel("Adicionar outro grupo").fill("costas");
+  await page.getByRole("button", { name: "Adicionar", exact: true }).click();
+  await expect(back).toHaveAttribute("aria-pressed", "true");
+  await expect(back).toHaveCount(1);
+  await expect(back).toBeEnabled();
+  await back.click();
+  await expect(back).toHaveAttribute("aria-pressed", "false");
+  await expect(back).toBeEnabled();
   await page.getByRole("button", { name: "Peito", exact: true }).click();
   await expect(
     page.getByRole("button", { name: new RegExp(`^${dayName}\\s*Peito`) }),

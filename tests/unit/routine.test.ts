@@ -121,7 +121,7 @@ test("warns in the last week of plans, and for a while after they end", () => {
 
 test("a deleted template leaves its muscle groups, or its name without any", () => {
   assert.deepEqual(
-    templateGroups("Superior A", ["Dorsal", "chest", "Peito", null]),
+    templateGroups("Superior A", ["back", "chest", "Peito", null]),
     ["Peito", "Dorsal"],
   );
   assert.deepEqual(templateGroups("Superior A", [null, ""]), ["Superior A"]);

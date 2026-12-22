@@ -1,4 +1,4 @@
-import { formatMuscleGroup, normalizeGroupNames } from "./muscle-groups";
+import { knownMuscleGroup, normalizeGroupNames } from "./muscle-groups";
 import { lisbonDateKey } from "./format";
 import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
 
@@ -153,11 +153,11 @@ export function templateGroups(
   const counts = new Map<string, number>();
   for (const group of muscleGroups) {
     if (!group) continue;
-    const label = formatMuscleGroup(group);
-    counts.set(label, (counts.get(label) ?? 0) + 1);
+    const name = knownMuscleGroup(group);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   const groups = normalizeGroupNames(
-    [...counts].sort((a, b) => b[1] - a[1]).map(([label]) => label),
+    [...counts].sort((a, b) => b[1] - a[1]).map(([group]) => group),
   );
   return groups.length > 0 ? groups : normalizeGroupNames([name]);
 }
