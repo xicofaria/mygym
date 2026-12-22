@@ -1,28 +1,29 @@
+import { ExerciseCatalog } from "@/components/exercise-catalog";
+import { requireUser } from "@/lib/auth";
+import { readExercisesView } from "@/lib/exercise-list";
 import {
   getExercisesWithStats,
   getFavoriteExerciseIds,
 } from "@/lib/exercise-queries";
-import { requireUser } from "@/lib/auth";
-import { PageHeader } from "@/components/ui";
-import { AddExercise } from "@/components/add-exercise";
-import { ExerciseCatalog } from "@/components/exercise-catalog";
 
 export const metadata = { title: "Exercícios" };
 
-export default async function ExercisesPage() {
+export default async function ExercisesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const me = await requireUser();
-  const [exercises, favoriteIds] = await Promise.all([
+  const [exercises, favoriteIds, params] = await Promise.all([
     getExercisesWithStats(me.id),
     getFavoriteExerciseIds(),
+    searchParams,
   ]);
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader
-        title="Exercícios"
-        subtitle="Encontra um exercício e acompanha a tua progressão"
-      />
-      <ExerciseCatalog exercises={exercises} favoriteIds={favoriteIds} isSelf />
-      <AddExercise />
-    </div>
+    <ExerciseCatalog
+      exercises={exercises}
+      favoriteIds={favoriteIds}
+      initialView={readExercisesView(params)}
+    />
   );
 }
