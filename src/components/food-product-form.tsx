@@ -66,6 +66,7 @@ export function FoodProductForm({
     confirmed,
   } = product;
   const [candidates, setCandidates] = useState<ProductCandidate[]>([]);
+  const [photoError, setPhotoError] = useState("");
   const [notice, setNotice] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null);
@@ -115,7 +116,7 @@ export function FoodProductForm({
     onSend: () => {
       typedWhileAnalyzingRef.current = false;
     },
-    onError: setError,
+    onError: setPhotoError,
     onNotice: setNotice,
     onCandidates: setCandidates,
     onInvalidate: () => {
@@ -287,6 +288,7 @@ export function FoodProductForm({
           mode={photoAnalysis.mode}
           provider={provider}
           consented={consented}
+          error={photoError}
           onAskAgain={() => {
             savePhotoConsent(localStorage, userId, null);
             setConsented(false);

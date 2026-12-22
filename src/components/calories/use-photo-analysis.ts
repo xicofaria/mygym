@@ -177,6 +177,7 @@ export function usePhotoAnalysis({
     request.current?.abort();
     setPhoto(null);
     setBlob(null);
+    onError("");
     setBusy(false);
     setAnalyzing(false);
     onCandidates([]);

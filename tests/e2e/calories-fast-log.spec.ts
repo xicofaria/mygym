@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 
 // Every test uses its own new account, so nothing reaches the shared seed day.
@@ -359,15 +359,68 @@ test("enquanto outro dia carrega não se altera o que está no ecrã, e editar m
   expect(await entriesOf(email, daysAgo(1))).toHaveLength(0);
 });
 
+/** Really tappable: on screen and with nothing fixed over its centre. */
+const uncovered = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return top !== null && (element === top || element.contains(top));
+  });
+
+test("no primeiro acesso, «+ Adicionar comida» não tapa «Guardar meta», nem depois de um erro", async ({ page }) => {
+  await registerFreshAccount(page);
+  const save = page.getByRole("button", { name: "Guardar meta", exact: true });
+  for (const height of [740, 844]) {
+    await page.setViewportSize({ width: height === 740 ? 360 : 390, height });
+    await page.goto("/calories?setup=goal");
+    const kcal = page.getByRole("textbox", { name: "Meta (kcal)", exact: true });
+    await expect(kcal).toBeFocused();
+    await expect(kcal).toBeInViewport();
+    await kcal.fill("2.200");
+    await kcal.press("Enter");
+    await expect(page.getByText("Escreve 2200, sem separador de milhares.", { exact: true })).toBeVisible();
+    await save.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    expect(await uncovered(save)).toBe(true);
+    // The sticky button comes first in the page, so it never slides over the form.
+    expect((await add(page).boundingBox())!.y).toBeLessThan((await kcal.boundingBox())!.y);
+  }
+});
+
+test("uma quantidade inválida explica o limite junto ao campo", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Sumo porção", [1], { ...noDetails, nutritionReference: { kind: "serving", quantity: 200, unit: "g", origin: "label" } });
+  await page.goto("/calories");
+  await add(page).click();
+  await sheet(page).getByRole("region", { name: "Os teus produtos" }).getByRole("button", { name: "Sumo porção" }).click();
+  const quantity = page.getByLabel("Quantidade consumida", { exact: true });
+  await quantity.fill("51");
+  await expect(sheet(page).getByRole("alert")).toHaveText(/O máximo por registo é 10\s000\sg: 50 porções\./);
+  await expect(quantity).toHaveAttribute("aria-invalid", "true");
+  await quantity.fill("0");
+  await expect(sheet(page).getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
+  await expect(sheet(page).getByRole("alert")).toHaveText("Escreve uma quantidade maior do que 0.");
+  await expect(quantity).toBeFocused();
+  await quantity.fill("2");
+  await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
+  await expect(article(page, "Sumo porção")).toContainText("2 porções");
+});
+
 test("uma resposta da plataforma em texto simples não mostra o erro técnico", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await registerFreshAccount(page);
   await page.goto("/calories");
   await firstProduct(page);
   await page.route("**/api/calories/recognize", (route) =>
     route.fulfill({ status: 504, contentType: "text/plain", body: "An error occurred with your deployment\n\nFUNCTION_INVOCATION_TIMEOUT" }));
   await choosePhoto(page);
-  await page.getByRole("button", { name: "Analisar alimento", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Tenta mais tarde" })).toBeVisible();
+  const analyze = page.getByRole("button", { name: "Analisar alimento", exact: true });
+  // Choosing the photo brings the next step up, without scrolling by hand.
+  await expect.poll(async () => await analyze.isVisible() && await uncovered(analyze)).toBe(true);
+  await analyze.evaluate((button: HTMLElement) => button.click());
+  const alert = page.getByRole("alert").filter({ hasText: "Tenta mais tarde" });
+  await expect(alert).toBeVisible();
+  await expect.poll(() => uncovered(alert)).toBe(true);
   await expect(page.getByText(/JSON|Unexpected|FUNCTION_/)).toHaveCount(0);
 });
 

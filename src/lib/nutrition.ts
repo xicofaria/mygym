@@ -180,6 +180,8 @@ export function servingQuantity(details: ProductDetails): number | null {
     ? details.nutritionReference.quantity
     : null;
 }
+/** Grams or millilitres one entry can hold, however it was counted. */
+export const MAX_ENTRY_QUANTITY = 10_000;
 export function portionQuantity(
   amount: number,
   mode: "weight" | PortionMode,
@@ -195,7 +197,7 @@ export function portionQuantity(
   return Number.isFinite(quantity) &&
     amount > 0 &&
     quantity > 0 &&
-    quantity <= 10000
+    quantity <= MAX_ENTRY_QUANTITY
     ? quantity
     : NaN;
 }

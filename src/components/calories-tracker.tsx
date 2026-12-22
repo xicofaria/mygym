@@ -473,6 +473,16 @@ export function CaloriesTracker({
               if (window.confirm("Eliminar este consumo?")) removeEntry(entry);
             }}
           />
+          {/* Before the goal form: sticky, it would cover its save button. */}
+          <button
+            ref={addButtonRef}
+            type="button"
+            className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 min-h-12 w-full shadow-lg"
+            disabled={busy}
+            onClick={startEntry}
+          >
+            + Adicionar comida
+          </button>
           <GoalForm
             date={date}
             today={today}
@@ -490,15 +500,6 @@ export function CaloriesTracker({
               )
             }
           />
-          <button
-            ref={addButtonRef}
-            type="button"
-            className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 min-h-12 w-full shadow-lg"
-            disabled={busy}
-            onClick={startEntry}
-          >
-            + Adicionar comida
-          </button>
         </>
       )}
       <AddFoodSheet

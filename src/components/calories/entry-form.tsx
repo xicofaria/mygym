@@ -1,16 +1,18 @@
 "use client";
 import type { AIProvider } from "@/lib/ai-config";
-import type { Dispatch, RefObject } from "react";
+import { useState, type Dispatch, type RefObject } from "react";
 import { nutrientKeys, nutrientLabels, servingQuantity } from "@/lib/nutrition";
 import { DiaryPortion } from "../diary-portion";
+import { parseWeight } from "@/lib/decimal";
 import { fmtKcal, fmtUnit } from "@/lib/format";
 import { MealPicker } from "./meal-picker";
 import { countLabel } from "./portion-label";
-import type {
-  DraftAction,
-  EntryDraft,
-  QuantityMode,
-  deriveEntry,
+import {
+  quantityProblem,
+  type DraftAction,
+  type EntryDraft,
+  type QuantityMode,
+  type deriveEntry,
 } from "./entry-draft";
 
 const shortcuts = {
@@ -60,6 +62,11 @@ export function EntryForm({
 }) {
   const { editing, productId, quantity, quantityMode, meal } = draft;
   const { chosen, portionKey, amount, preview } = derived;
+  const [submitted, setSubmitted] = useState(false);
+  const problem = quantityProblem(draft, derived);
+  // Too much is worth saying at once; a lone "0" may be the start of "0,5".
+  const shownProblem =
+    submitted || parseWeight(quantity) >= 1 ? problem : "";
   // Just created: its row only arrives with the refreshed page.
   if (!chosen)
     return (
@@ -76,9 +83,12 @@ export function EntryForm({
           : "Adicionar ao diário"
       }
       className="flex flex-col gap-3"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit();
+        setSubmitted(Boolean(problem));
+        if (problem) quantityRef.current?.focus();
+        else onSubmit();
       }}
     >
       <div className="flex items-center justify-between gap-3">
@@ -144,9 +154,20 @@ export function EntryForm({
               dispatch({ type: "quantity", value: e.target.value })
             }
             placeholder={quantityHint[quantityMode]}
+            aria-invalid={Boolean(shownProblem)}
+            aria-describedby={shownProblem ? "quantity-error" : undefined}
           />
         </label>
       </div>
+      {shownProblem && (
+        <p
+          id="quantity-error"
+          role="alert"
+          className="text-sm text-red-700 dark:text-red-400"
+        >
+          {shownProblem}
+        </p>
+      )}
       {shortcuts[quantityMode].length > 0 && (
         <div className="flex gap-2">
           {shortcuts[quantityMode].map(([value, label]) => (
@@ -230,7 +251,7 @@ export function EntryForm({
         )}
         <button
           className="btn-primary min-h-12 w-full"
-          disabled={pending || !Number.isFinite(amount)}
+          disabled={pending}
         >
           {pending
             ? "A guardar…"

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   deriveEntry,
   draftReducer,
+  quantityProblem,
   type EntryDraft,
 } from "../../src/components/calories/entry-draft";
 import {
@@ -65,6 +66,30 @@ test("choosing the same food while editing returns to how the entry was recorded
   assert.equal(draft.meal, "Jantar");
   assert.equal(draft.touched, true);
   assert.equal(deriveEntry(draft, [product]).amount, 45);
+});
+
+test("a quantity that cannot be saved says why, with the most that fits", () => {
+  const problem = (value: string, ...more: Parameters<typeof draftReducer>[1][]) => {
+    const draft = act(
+      { type: "start", meal: "Almoço" },
+      { type: "choose", productId: 1, details: serving },
+      ...more,
+      { type: "quantity", value },
+    );
+    return quantityProblem(draft, deriveEntry(draft, [product])).replace(/\s/g, " ");
+  };
+  assert.equal(problem("2"), "");
+  assert.equal(problem("0"), "Escreve uma quantidade maior do que 0.");
+  assert.equal(problem(""), "Escreve uma quantidade maior do que 0.");
+  assert.equal(problem("400"), "O máximo por registo é 10 000 g: 333,33 porções.");
+  assert.equal(
+    problem("10001", { type: "mode", value: "weight" }),
+    "O máximo por registo é 10 000 g.",
+  );
+  assert.equal(
+    problem("2", { type: "mode", value: "pieces" }),
+    "Falta o peso de uma unidade.",
+  );
 });
 
 test("a new entry, or another food, starts from the catalogue's serving", () => {

@@ -85,7 +85,8 @@ ficam como estão e aparece **Usar valores da IA**.
 
 Escolher uma fotografia nova descarta a análise anterior — correspondências,
 proveniência e a caixa de revisão — para que nunca se guarde a tabela de uma
-imagem com a fotografia de outra. O aviso antes de analisar identifica o
+imagem com a fotografia de outra. Escolher a fotografia leva o ecrã até ao aviso e ao
+botão de analisar; um erro da análise aparece junto dele, não no fim do formulário. O aviso antes de analisar identifica o
 fornecedor de IA e diz que nome, marca e código de barras seguem para o
 Open Food Facts.
 
@@ -176,7 +177,8 @@ produto guardado sem revisão.
   para a conta autenticada. Não envia fotografia nem refeições do diário.
   Respeita fornecedor/modelo/quota existentes e pode devolver desconhecido.
 - É possível ajustar o peso diretamente no diário, distinguindo pesado de
-  aproximado. Só ao registar o consumo se guarda a conversão para reutilizar.
+  aproximado. Uma quantidade que não se pode guardar diz porquê junto do campo, com o
+  máximo que cabe (10 000 g/ml por registo). Só ao registar o consumo se guarda a conversão para reutilizar.
   Cancelar/simular uma quantidade não altera produtos. O servidor recalcula a
   quantidade efetiva; editar um consumo não reescreve outros nem o catálogo.
 - O histórico mantém os pesos e nutrientes originais. A indicação aproximada de

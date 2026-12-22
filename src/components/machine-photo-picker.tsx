@@ -46,6 +46,11 @@ export function MachinePhotoPicker({
   const libraryInput = useRef<HTMLInputElement>(null);
   const noMatch = result != null && result.candidates.length === 0;
 
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The next step is below the fold, under the fixed bars.
+    if (preview) actionsRef.current?.scrollIntoView({ block: "end" });
+  }, [preview]);
   useEffect(
     () => () => {
       generation.current++;
@@ -178,7 +183,7 @@ export function MachinePhotoPicker({
           <img
             src={preview}
             alt="Fotografia da máquina a identificar"
-            className="max-h-56 w-full rounded-xl bg-black/5 object-contain"
+            className="max-h-40 w-full rounded-xl bg-black/5 object-contain"
           />
           {!noMatch && <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Ao analisar, envias esta imagem{" "}
@@ -186,7 +191,7 @@ export function MachinePhotoPicker({
             , com os nomes do teu catálogo de exercícios para a IA escolher.
             Evita incluir pessoas. A aplicação não guarda a fotografia.
           </p>}
-          {!noMatch && <div className="flex flex-wrap gap-2">
+          {!noMatch && <div ref={actionsRef} className="flex scroll-mb-48 flex-wrap gap-2">
             <button
               type="button"
               className="btn-primary min-h-12"

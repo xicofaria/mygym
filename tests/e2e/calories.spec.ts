@@ -397,9 +397,8 @@ test("missing unit weights are resolved inside diary and remembered only on cons
   await other.close();
   await page.getByLabel("Modo de quantidade").selectOption("pieces");
   await page.getByLabel("Quantidade consumida").fill("20");
-  await expect(
-    page.getByRole("button", { name: "Registar consumo", exact: true }),
-  ).toBeDisabled();
+  await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
+  await expect(page.getByText("Falta o peso de uma unidade.", { exact: true })).toBeVisible();
   let calls = 0;
   await page.route("**/api/calories/products/*/unit", (route) => {
     calls++;
