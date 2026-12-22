@@ -1,7 +1,15 @@
 import Link from "next/link";
-import { fmtVolume } from "@/lib/format";
+import { fmtDuration, fmtVolume } from "@/lib/format";
 import type { TrainingWeek } from "@/lib/weekly-report";
 import { weekLabel } from "@/lib/weekly-report-text";
+
+/** Never "0 kg" for a week of cardio or bodyweight work. */
+function mainFigure({ volume, sets, cardio }: TrainingWeek) {
+  if (volume === 0 && sets > 0) return { label: "Séries", value: sets };
+  if (volume === 0 && cardio)
+    return { label: "Cardio", value: fmtDuration(cardio.durationS) };
+  return { label: "Volume", value: fmtVolume(volume) };
+}
 
 /** The running week at a glance, and the way into the weekly report. */
 export function WeekCard({
@@ -12,7 +20,7 @@ export function WeekCard({
   const started = week.workouts > 0;
   const figures = [
     { label: "Treinos", value: week.workouts },
-    { label: "Volume", value: fmtVolume(week.volume) },
+    mainFigure(week),
     { label: "Recordes", value: week.records.length },
   ];
 

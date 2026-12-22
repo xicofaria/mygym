@@ -21,7 +21,7 @@ test("each exercise keeps its own latest session, in set order", () => {
   assert.equal(latest[1].date, "2026-12-16");
   assert.equal(
     latest[1].summary,
-    "60\u00a0kg\u00a0×\u00a08 · 62,5\u00a0kg\u00a0×\u00a08",
+    "60\u00a0kg\u00a0×\u00a08, 62,5\u00a0kg\u00a0×\u00a08",
   );
   assert.equal(latest[2].workoutId, 2);
 });

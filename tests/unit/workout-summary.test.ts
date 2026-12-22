@@ -77,7 +77,7 @@ test("the line shows the best set of the first lift and adds cardio up apart", (
 test("looking for an exercise, the line lists its sets without the warm-up", () => {
   assert.equal(
     plain(workoutLine([triceps, bench], 1)),
-    "75 kg × 8 · 75 kg × 7",
+    "75 kg × 8, 75 kg × 7",
   );
 });
 
@@ -85,7 +85,7 @@ test("a workout is compared with everything before it, same day included", () =>
   const logged = (workoutId: number, values: Values, measure: Measure = "load") => ({
     ...set(values),
     workoutId,
-    exerciseId: measure === "load" ? 1 : 4,
+    exerciseId: { load: 1, reps: 2, time: 3, cardio: 4 }[measure],
     measure,
   });
   const history = [
@@ -93,10 +93,12 @@ test("a workout is compared with everything before it, same day included", () =>
     logged(2, { reps: 8, weight: 65 }),
     logged(3, { reps: 8, weight: 62.5 }),
     logged(4, { reps: 5, weight: 100, kind: "warmup" }),
+    logged(3, { durationS: 40 }, "time"),
+    logged(4, { durationS: 45 }, "time"),
     logged(1, { durationS: 600 }, "cardio"),
     logged(2, { durationS: 1200 }, "cardio"),
   ];
-  assert.deepEqual([...countRecords(history, [1, 2, 3, 4])], [[2, 1]]);
+  assert.deepEqual([...countRecords(history, [1, 2, 3, 4])], [[2, 1], [4, 1]]);
   assert.deepEqual([...countRecords(history, [3])], []);
 });
 

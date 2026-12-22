@@ -5,7 +5,15 @@ import { exercises, exerciseFavorites, sets, workouts } from "@/db/schema";
 import { requireUser } from "./auth";
 import { selectableExercises, visibleExercises } from "./exercise-access";
 import type { Measure } from "./exercise-measure";
-import { countsForProgress, summarizeSets, type LoggedSet } from "./set-metrics";
+import { fmtDuration, round } from "./format";
+import {
+  countsForProgress,
+  NOT_TIMED,
+  summarizeSets,
+  type LoggedSet,
+} from "./set-metrics";
+import { cardioText, setsText, setText } from "./set-text";
+import { dateKey } from "./workout-calendar";
 import { latestPerformance, type LastPerformance } from "./last-performance";
 
 export async function getExerciseCatalog() {
@@ -75,7 +83,7 @@ export type ExerciseStat = {
   aliases: string;
   equipment: string;
   measure: Measure;
-  /** Heaviest working set; null when every one was done without load. */
+  /** Heaviest working set, or extra load; null without any. */
   bestWeight: number | null;
   lastPerformed: Date | null;
   lastPerformance: string | null;
@@ -119,7 +127,9 @@ export async function getExercisesWithStats(
       aliases: e.aliases,
       equipment: e.equipment,
       measure: e.measure,
-      bestWeight: st && st.bestWeight > 0 ? st.bestWeight : null,
+      bestWeight:
+        st && st.bestWeight > 0 && (e.measure === "load" || e.measure === "reps")
+          ? st.bestWeight : null,
       // Date and sets of the same session, even if a later one only warmed up.
       lastPerformed: last ? new Date(last.date) : (st?.last ?? null),
       lastPerformance: last?.summary ?? null,
@@ -127,7 +137,7 @@ export async function getExercisesWithStats(
   });
 }
 
-type ProgressionPoint = {
+export type ProgressionPoint = {
   /** The session this point came from. Two workouts can share a date, so this
    * — not `date` — is what uniquely identifies a point. */
   workoutId: number;
@@ -138,24 +148,35 @@ type ProgressionPoint = {
   maxReps: number;
   best1RM: number | null;
   volume: number;
+  /** Longest set, for holds. */
+  longestS: number;
+  /** The whole session, for cardio; minutes are the charted form. */
+  durationS: number;
+  minutes: number;
+  km: number | null;
 };
+
+type HistoryEntry = { workoutId: number; date: string; text: string };
 
 /** Per-session progression for one exercise + user (oldest → newest). */
 export async function getExerciseProgression(
   exerciseId: number,
   userId: number,
 ): Promise<{
-  exercise: { id: number; name: string } | null;
+  exercise: typeof exercises.$inferSelect | null;
   points: ProgressionPoint[];
+  /** Every session with working sets, including the ones written in a form the
+   * exercise no longer uses, which have no point. */
+  history: HistoryEntry[];
   /** Sets exist, but none of them counts. */
   onlyWarmups: boolean;
 }> {
   const exercise = await db
-    .select({ id: exercises.id, name: exercises.name })
+    .select()
     .from(exercises)
     .where(and(eq(exercises.id, exerciseId), visibleExercises(userId)))
     .get();
-  if (!exercise) return { exercise: null, points: [], onlyWarmups: false };
+  if (!exercise) return { exercise: null, points: [], history: [], onlyWarmups: false };
 
   const rows = await db
     .select({
@@ -180,23 +201,41 @@ export async function getExerciseProgression(
     else sessions.set(row.workoutId, { date: row.date, sets: [row] });
   }
 
-  const points = [...sessions].flatMap(([workoutId, session]) => {
-    const summary = summarizeSets(session.sets);
-    if (!summary) return [];
-    return {
-      workoutId,
-      date: session.date.toISOString().slice(0, 10),
-      maxWeight: summary.top.weight,
-      topReps: summary.top.reps,
+  const { measure } = exercise;
+  const points: ProgressionPoint[] = [];
+  const history: HistoryEntry[] = [];
+  for (const [workoutId, session] of sessions) {
+    const working = session.sets.filter(countsForProgress);
+    if (working.length === 0) continue;
+    const entry = { workoutId, date: dateKey(session.date) };
+    const summary = summarizeSets(working, measure);
+    if (!summary) {
+      history.push({ ...entry, text: setsText(working, measure) });
+      continue;
+    }
+    const { top, distanceM } = summary;
+    points.push({
+      ...entry,
+      maxWeight: top.weight,
+      topReps: top.reps,
       maxReps: summary.maxReps,
       best1RM: summary.best1RM,
       volume: summary.volume,
-    };
-  });
+      longestS: summary.longestS,
+      durationS: summary.durationS,
+      minutes: round(summary.durationS / 60),
+      km: distanceM > 0 ? round(distanceM / 1000, 2) : null,
+    });
+    let text = setText({ ...top, ...NOT_TIMED }, measure);
+    if (measure === "time") text = fmtDuration(summary.longestS);
+    if (measure === "cardio") text = cardioText(summary);
+    history.push({ ...entry, text });
+  }
 
   return {
     exercise,
     points,
-    onlyWarmups: rows.length > 0 && points.length === 0,
+    history,
+    onlyWarmups: rows.length > 0 && history.length === 0,
   };
 }

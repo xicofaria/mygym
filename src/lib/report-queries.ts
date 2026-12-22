@@ -55,7 +55,7 @@ export async function getTrainingSets(
       date: workouts.date,
       exerciseId: sets.exerciseId,
       exercise: exercises.name,
-      muscleGroup: exercises.muscleGroup,
+      measure: exercises.measure,
       kind: sets.kind,
       reps: sets.reps,
       weight: sets.weight,

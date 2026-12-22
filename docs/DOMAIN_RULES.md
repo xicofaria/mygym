@@ -16,8 +16,7 @@ estão em [AGENTS.md](../AGENTS.md).
   English names and variants are aliases, and no name or alias repeats across
   entries. `muscle_group` and the optional `secondary_muscle_group` use
   `MUSCLE_GROUP_SUGGESTIONS`. Rename base entries in place: IDs carry the history.
-- Assisted machines (pull-ups, dips) stay out of the base catalogue until exercises
-  have a measurement type: their kg are help, so records and 1RM would read backwards.
+- Assisted machines (pull-ups, dips) stay out of the base catalogue: their kg are help, so records and 1RM would read backwards.
 - A base exercise can gain a name an account already uses privately. Never merge
   or rename the private one: `selectableExercises` leaves the base entry out of
   that account's pickers, catalogue and AI list unless it already has sets,
@@ -104,6 +103,38 @@ estão em [AGENTS.md](../AGENTS.md).
   words ("costas", "quadríceps", "posterior da coxa") live in `MUSCLE_SYNONYMS`, by group
   or movement: as aliases they would repeat across entries and feed AI matching.
 
+## Exercise measures
+
+`exercises.measure` says what the workout form asks for (`src/lib/exercise-measure.ts`):
+
+| Measure | A set is | Limits |
+| --- | --- | --- |
+| `load` (default) | repetitions and load | 1–1000; 0–2000 kg |
+| `reps` | repetitions, optional extra load | 1–1000; 0–500 kg; 0 means bodyweight |
+| `time` | duration, optional extra load | 1–3600 s |
+| `cardio` | duration, optional distance | 1 s–10 h; 10 m–500 km |
+
+- `sets.duration_s` and `sets.distance_m` are nullable integers. `reps` and `weight`
+  stay NOT NULL, because relaxing them means rebuilding the table: a timed set stores
+  `reps = 0`, and `reps` is 0 exactly when there is a duration. Never test the exercise
+  to know what a stored set is; test the set (`isTimed`).
+- The server rejects a set that does not fit the current measure of its exercise. The
+  exception is `updateWorkout`: an exercise that already has sets of the other form in
+  that workout keeps accepting them, or old workouts could not be edited.
+- Logged sets are never converted. Repetitions of a `cardio` or `time` exercise may be
+  minutes or seconds and nobody can tell: they read "20 (registo antigo)", are never
+  added up, compared or suggested as a duration (`isOldRecord`).
+- The owner can change the measure of a private exercise at any time, with history.
+  Known limit: a duration logged as cardio without distance is comparable if the
+  exercise later becomes `time`, and vice versa.
+- Migration 0014 classified the base catalogue (5 `cardio`, 1 `time`, 6 `reps`) and made
+  private exercises whose group is "Cardio" (any case, trimmed) `cardio`. Every other
+  private exercise stayed `load`. New ones start from `suggestMeasure`; the person has
+  the last word, also for AI suggestions, whose contract with the model has no measure.
+- Every screen writes sets with `src/lib/set-text.ts`: ", " between sets, " · " inside one.
+- The muscle group of a private exercise is chosen from a list. Free text saved before
+  is kept as an extra option until another is chosen.
+
 ## Saving once
 
 An answer can be lost after the server saved, so "Sem ligação" never proves that
@@ -145,9 +176,11 @@ the client, one per intention to save, unique per account.
   each workout with every earlier one, so a week can hold more marks there.
   Records are ranked by relative gain (a repetition counts what Epley gives it); page
   and email lead with `TOP_RECORDS` and always state the full count.
-- Cardio (`isCardio`) gives no records and does not count as an effective set in the
-  report page or email, because its minutes are typed as repetitions. It still counts
-  as a workout.
+- Only sets written as their exercise is measured today are compared (`fitsMeasure`).
+  Volume comes only from `load`. `reps` has load and repetition records but no 1RM:
+  the body is part of the load and its weight is not in the set. In `time` the longest
+  set is the record. `cardio` has no records, sets or volume: it counts as a workout and
+  has its own totals line (sessions, duration, distance). No screen shows "0 kg".
 - Calorie and protein averages use only completed days with intake and always state how
   many. A day with any food of unknown protein leaves the protein average, except foods
   with 0 kcal (water, coffee), whose missing protein counts as 0. A day with an unreadable

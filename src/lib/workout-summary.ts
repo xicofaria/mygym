@@ -109,7 +109,6 @@ export function countRecords(
   const counts = new Map<number, number>();
   const byExercise = new Map<number, Map<number, HistorySet[]>>();
   for (const set of sets) {
-    if (set.measure === "cardio" || isOldRecord(set, set.measure)) continue;
     const sessions =
       byExercise.get(set.exerciseId) ?? new Map<number, HistorySet[]>();
     byExercise.set(set.exerciseId, sessions);
@@ -120,7 +119,7 @@ export function countRecords(
   for (const sessions of byExercise.values()) {
     const before: HistorySet[] = [];
     for (const [workoutId, session] of sessions) {
-      if (wanted.has(workoutId) && findRecord(before, session))
+      if (wanted.has(workoutId) && findRecord(before, session, session[0].measure))
         counts.set(workoutId, (counts.get(workoutId) ?? 0) + 1);
       before.push(...session);
     }
