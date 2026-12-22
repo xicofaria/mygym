@@ -42,7 +42,7 @@ export default async function TemplatesPage() {
                 <div className="flex items-center gap-1">
                   <Link
                     href={`/workouts/new?template=${t.id}`}
-                    className="btn-ghost h-8 px-3 text-xs"
+                    className="btn-ghost px-3 text-xs"
                   >
                     Usar
                   </Link>
@@ -50,6 +50,7 @@ export default async function TemplatesPage() {
                     action={deleteTemplate}
                     id={t.id}
                     confirmText="Eliminar este modelo?"
+                    doneText="Modelo eliminado."
                   />
                 </div>
               </div>

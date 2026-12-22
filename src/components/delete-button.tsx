@@ -1,5 +1,6 @@
 "use client";
 
+import { showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
 
 /**
@@ -10,10 +11,13 @@ export function DeleteButton({
   action,
   id,
   confirmText = "Eliminar este registo?",
+  doneText,
 }: {
   action: (id: number) => Promise<unknown>;
   id: number;
   confirmText?: string;
+  /** Confirms the deletion once the row it was in is gone. */
+  doneText?: string;
 }) {
   const { pending, error, run } = useAction();
 
@@ -30,9 +34,11 @@ export function DeleteButton({
           return result && typeof result === "object" && "error" in result && typeof result.error === "string"
             ? { error: result.error }
             : undefined;
+        }, () => {
+          if (doneText) showToast(doneText);
         });
       }}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-700 disabled:opacity-50 dark:hover:text-red-400"
     >
       <svg
         viewBox="0 0 24 24"
@@ -47,7 +53,7 @@ export function DeleteButton({
       </svg>
     </button>
     {pending && <span role="status" className="text-xs">A eliminar…</span>}
-    {error && <span role="alert" className="max-w-52 text-xs text-red-600 dark:text-red-400">{error}</span>}
+    {error && <span role="alert" className="max-w-52 text-xs text-red-700 dark:text-red-400">{error}</span>}
     </span>
   );
 }

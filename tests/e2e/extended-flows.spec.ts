@@ -89,6 +89,7 @@ test("uma medição corporal pode ser criada, isolada e eliminada", async ({
     page,
     ownedRow.getByRole("button", { name: "Eliminar" }),
   );
+  await expect(page.getByText("Medição eliminada.")).toBeVisible();
   await expect(page.getByText(notes)).toHaveCount(0);
 });
 
@@ -160,6 +161,7 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
     page,
     ownedTemplate.getByRole("button", { name: "Eliminar" }),
   );
+  await expect(page.getByText("Modelo eliminado.")).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
 
   // Removing the template clears only the optional FK: the plan, its notes
@@ -222,6 +224,7 @@ test("treinos ficam isolados e só o proprietário os pode editar ou eliminar", 
     page,
     ownedWorkout.getByRole("button", { name: "Eliminar" }),
   );
+  await expect(page.getByText("Treino eliminado.")).toBeVisible();
   await expect(page.getByText(notes)).toHaveCount(0);
 });
 
