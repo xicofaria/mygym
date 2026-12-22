@@ -5,6 +5,7 @@ import {
   matchesExercise,
   exerciseInputSchema,
 } from "../../src/lib/exercise-catalog";
+import { formatGroupNames } from "../../src/lib/muscle-groups";
 
 test("search combines aliases, equipment and legacy muscle groups, ignoring accents and hyphens", () => {
   const bench = {
@@ -43,4 +44,12 @@ test("a private exercise is told apart from the common one with the same name", 
     ]).map((exercise) => exercise.name),
     ["Supino com barra", "supino com Barra (meu)", "Hack squat"],
   );
+});
+
+test("the stored \"Dorsal\" is read as \"Costas\" and found by both words", () => {
+  const row = { id: 1, name: "Remada", muscleGroup: "Dorsal" };
+  assert.ok(matchesExercise(row, "costas"));
+  assert.ok(matchesExercise(row, "dorsal"));
+  assert.ok(matchesExercise({ ...row, muscleGroup: "Costas" }, "dorsal"));
+  assert.equal(formatGroupNames(["Dorsal", "Bíceps", "Costas"]), "Costas · Bíceps");
 });
