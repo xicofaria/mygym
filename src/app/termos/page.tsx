@@ -10,7 +10,7 @@ export default function TermsPage() {
           corporais e calorias. Ao criar uma conta aceitas estes termos.
         </p>
         <p>
-          <strong>1. Conta.</strong> É responsável por manter a tua
+          <strong>1. Conta.</strong> És responsável por manter a tua
           palavra-passe segura. Uma conta por pessoa; os dados são privados da
           tua conta.
         </p>

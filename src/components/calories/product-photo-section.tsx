@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- private JPEG endpoints and attributed external product images */
+import { useEffect, useRef } from "react";
 import type { AIProvider } from "@/lib/ai-config";
 import { AIThinking } from "../ai-thinking";
 import { AIPhotoPrompt, photoRecipient } from "../ai-photo-prompt";
@@ -14,6 +15,7 @@ export function ProductPhotoSection({
   mode,
   provider,
   consented,
+  error,
   onAskAgain,
   onMode,
   onExpand,
@@ -32,6 +34,8 @@ export function ProductPhotoSection({
   provider: AIProvider;
   /** The person already read the notice: new photos are analysed at once. */
   consented: boolean;
+  /** Preparing or analysing failed; saving errors belong to the form. */
+  error: string;
   onAskAgain: () => void;
   onMode: (mode: string) => void;
   onExpand: () => void;
@@ -40,6 +44,20 @@ export function ProductPhotoSection({
   onRemove: () => void;
   onCancel: () => void;
 }) {
+  // Each step is lower than the phone's screen: bring it into view, clear of the
+  // fixed navigation, or choosing a photo and failing both look like nothing.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (blob) actionsRef.current?.scrollIntoView({ block: "end" });
+  }, [blob]);
+  useEffect(() => {
+    if (analyzing) progressRef.current?.scrollIntoView({ block: "nearest" });
+  }, [analyzing]);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "center" });
+  }, [error]);
   const privacy = (
     <>
       Ao analisar, envias esta imagem {photoRecipient(provider)}, e o nome,
@@ -106,7 +124,7 @@ export function ProductPhotoSection({
           <img
             src={preview}
             alt="Fotografia do produto"
-            className="mt-3 max-h-56 w-full rounded-xl bg-black/5 object-contain dark:bg-white/5"
+            className="mt-3 h-40 w-full rounded-xl bg-black/5 object-contain dark:bg-white/5"
             referrerPolicy="no-referrer"
           />
         )}
@@ -121,7 +139,10 @@ export function ProductPhotoSection({
           </button>
         )}
         {blob && photoExpanded && (
-          <div className="mt-3 border-t border-indigo-200 pt-3 dark:border-indigo-900">
+          <div
+            ref={actionsRef}
+            className="mt-3 scroll-mb-28 border-t border-indigo-200 pt-3 dark:border-indigo-900"
+          >
             <label className="label">
               Tipo de análise
               <select
@@ -152,6 +173,15 @@ export function ProductPhotoSection({
             </button>
           </div>
         )}
+        {error && (
+          <p
+            ref={errorRef}
+            role="alert"
+            className="mt-3 text-sm text-red-700 dark:text-red-400"
+          >
+            {error}
+          </p>
+        )}
         <div aria-live="polite" aria-atomic="true">
           {busy && !analyzing && (
             <p className="mt-3 text-sm text-indigo-700 dark:text-indigo-300">
@@ -160,7 +190,11 @@ export function ProductPhotoSection({
           )}
         </div>
       </AIPhotoPrompt>
-      {analyzing && <AIThinking food onCancel={onCancel} />}
+      {analyzing && (
+        <div ref={progressRef} className="scroll-mb-28">
+          <AIThinking food onCancel={onCancel} />
+        </div>
+      )}
     </>
   );
 }

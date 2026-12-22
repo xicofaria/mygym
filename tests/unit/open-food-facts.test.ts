@@ -186,6 +186,31 @@ test("imported rows are rounded, unique per barcode and measured by volume when 
   assert.equal(rows[0].nutrients.salt, 0.11);
 });
 
+test("null fields are accepted and a trace of energy never becomes exactly zero", async () => {
+  const [tea] = await searchFoodByText({
+    term: "chá",
+    fetcher: async () =>
+      Response.json({
+        products: [
+          {
+            code: "5601234567890",
+            product_name: "Chá",
+            brands: null,
+            product_quantity: null,
+            product_quantity_unit: null,
+            serving_quantity_unit: null,
+            nutrition_data_per: null,
+            image_front_small_url: null,
+            nutriments: { "energy-kcal_100g": 0.4 },
+          },
+        ],
+      }),
+  });
+  assert.equal(tea.unit, "g");
+  assert.equal(tea.nutrients.kcal, 0.4);
+  assert.equal(tea.nutrients.protein, null);
+});
+
 test("ranking tolerates typos and other languages and caps at three", () => {
   const products = [
     candidate("Amêndoas natural", "Alesto, LIDL", 621, "20724696"),

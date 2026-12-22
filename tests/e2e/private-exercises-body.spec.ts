@@ -158,7 +158,9 @@ test("body decimals preserve precision, reject malformed optional fields and kee
   await form.getByLabel("Cintura (cm)").fill("inválido");
   await form.getByLabel("Notas (opcional)").fill(note);
   await form.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(form.getByRole("alert")).toContainText("cintura");
+  await expect(form.getByLabel("Cintura (cm)")).toHaveAccessibleDescription(
+    "Usa só números, com vírgula ou ponto, até 300.",
+  );
   await page.reload();
   await expect(form.getByLabel("Cintura (cm)")).toHaveValue("inválido");
   await form.getByLabel("Cintura (cm)").fill("80.125");

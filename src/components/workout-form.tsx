@@ -24,6 +24,7 @@ import {
   writeLocalDraft,
 } from "@/lib/local-draft";
 import type { LastPerformance } from "@/lib/last-performance";
+import { isSubmissionId, newSubmissionId } from "@/lib/submission-id";
 import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
 import { RestTimer, type RestTimerHandle } from "@/components/rest-timer";
@@ -139,6 +140,8 @@ export function WorkoutForm({
   }, [date, lastPerformance, suggestionsDate]);
   const [pending, start] = useTransition();
   const submittingRef = useRef(false);
+  /** Kept in the draft: a reload, or another tab with it, saves the same workout. */
+  const submissionIdRef = useRef("");
   const formRef = useRef<HTMLFormElement>(null);
   const restRef = useRef<RestTimerHandle>(null);
   const draftKey = workoutDraftKey(userId, workoutId, draftScope);
@@ -150,6 +153,9 @@ export function WorkoutForm({
   useEffect(() => {
     removeLegacyWorkoutDrafts(localStorage, workoutId, draftScope);
     const draft = readLocalDraft(localStorage, draftKey, isWorkoutDraft);
+    submissionIdRef.current = isSubmissionId(draft?.submissionId)
+      ? draft.submissionId
+      : newSubmissionId();
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
@@ -170,7 +176,7 @@ export function WorkoutForm({
 
   useEffect(() => {
     if (!draftReady || !dirty || needsResumeChoice || submittingRef.current) return;
-    const saved = writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate });
+    const saved = writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate, submissionId: submissionIdRef.current });
     queueMicrotask(() => dispatch({ type: "draftSaved", saved }));
   }, [date, dirty, draftKey, draftReady, needsResumeChoice, notes, rows, suggestionsDate]);
 
@@ -208,7 +214,8 @@ export function WorkoutForm({
       return;
     }
 
-    const draft = { date, notes, rows, suggestionsDate };
+    const submissionId = submissionIdRef.current;
+    const draft = { date, notes, rows, suggestionsDate, submissionId };
     submittingRef.current = true;
     setDraftSaved(writeLocalDraft(localStorage, draftKey, draft));
 
@@ -219,17 +226,30 @@ export function WorkoutForm({
           notes: notes || undefined,
           entries,
         };
-        const res =
+        let res =
           workoutId == null
             ? await createWorkout({
                 ...input,
+                submissionId,
                 plannedWorkoutId:
                   plannedWorkoutId != null && date === initialDate
                     ? plannedWorkoutId
                     : undefined,
               })
             : await updateWorkout(workoutId, input);
-        if (res?.error) {
+        if ("differsFrom" in res && res.differsFrom != null) {
+          if (
+            !window.confirm(
+              "Este treino já estava guardado, mas com dados diferentes. Substituir o treino guardado pelo que está neste ecrã?",
+            )
+          ) {
+            submittingRef.current = false;
+            showToast("O treino guardado não mudou. Este rascunho mantém-se.");
+            return;
+          }
+          res = await updateWorkout(res.differsFrom, input);
+        }
+        if (res.error) {
           submittingRef.current = false;
           setDraftSaved(writeLocalDraft(localStorage, draftKey, draft));
           setError(res.error);
@@ -497,7 +517,7 @@ export function WorkoutForm({
         </div>
       </div>
       <button type="button" className="btn-ghost min-h-11" onClick={() => {
-        if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate })) {
+        if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate, submissionId: submissionIdRef.current })) {
           setError(DRAFT_NOT_KEPT_ON_LEAVE);
           return;
         }

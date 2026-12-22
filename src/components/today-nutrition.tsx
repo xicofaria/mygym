@@ -1,11 +1,42 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { getTodayNutrition } from "@/lib/calorie-queries";
 import { fmtKcal, fmtNumber, fmtUnit } from "@/lib/format";
 import { GoalBar } from "./calories/goal-bar";
+import { UnreadableEntries } from "./calories/unreadable-entries";
+
+/** The card is an extra on the dashboard: its failure stays inside it. */
+async function readToday(userId: number) {
+  try {
+    return await getTodayNutrition(userId);
+  } catch (cause) {
+    unstable_rethrow(cause);
+    console.error("Today's nutrition failed", cause);
+    return null;
+  }
+}
 
 /** Dashboard card: today's energy and protein, one tap away from logging food. */
 export async function TodayNutrition({ userId }: { userId: number }) {
-  const { goal, totals, incomplete } = await getTodayNutrition(userId);
+  const today = await readToday(userId);
+  if (!today)
+    return (
+      <section aria-labelledby="today-nutrition-title" className="card">
+        <h2 id="today-nutrition-title" className="font-semibold">
+          Hoje
+        </h2>
+        <p className="mt-2 text-sm text-zinc-500">
+          Não foi possível ler o diário de hoje.{" "}
+          <Link
+            href="/calories"
+            className="inline-block py-3 font-medium text-indigo-600 underline dark:text-indigo-400"
+          >
+            Abrir Calorias
+          </Link>
+        </p>
+      </section>
+    );
+  const { goal, totals, incomplete, unreadable } = today;
   const partial = incomplete.includes("protein") ? " (parcial)" : "";
   return (
     <section aria-labelledby="today-nutrition-title" className="card">
@@ -54,6 +85,7 @@ export async function TodayNutrition({ userId }: { userId: number }) {
           </p>
         )}
       </div>
+      <UnreadableEntries count={unreadable} />
     </section>
   );
 }

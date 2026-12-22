@@ -397,9 +397,8 @@ test("missing unit weights are resolved inside diary and remembered only on cons
   await other.close();
   await page.getByLabel("Modo de quantidade").selectOption("pieces");
   await page.getByLabel("Quantidade consumida").fill("20");
-  await expect(
-    page.getByRole("button", { name: "Registar consumo", exact: true }),
-  ).toBeDisabled();
+  await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
+  await expect(page.getByText("Falta o peso de uma unidade.", { exact: true })).toBeVisible();
   let calls = 0;
   await page.route("**/api/calories/products/*/unit", (route) => {
     calls++;
@@ -819,10 +818,16 @@ test("external product lookup is explicitly reviewed and missing AI key is handl
   expect(
     (
       await page.request.post("/api/calories/recognize", {
-        headers: { Cookie: cookies, Origin: origin, "x-food-mode": "label" },
+        headers: { Cookie: cookies, Origin: origin, "x-food-mode": "label", "x-ai-provider": "openai" },
       })
     ).status(),
   ).toBe(503);
+  // A page opened before the provider changed must not reach the new one.
+  const changed = await page.request.post("/api/calories/recognize", {
+    headers: { Cookie: cookies, Origin: origin, "x-food-mode": "label", "x-ai-provider": "openrouter" },
+  });
+  expect(changed.status()).toBe(409);
+  expect((await changed.json()).error).toContain("O fornecedor de IA mudou.");
   await page.route("**/api/calories/products?*", (route) =>
     route.fulfill({
       json: {

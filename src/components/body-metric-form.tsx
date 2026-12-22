@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter, unstable_rethrow } from "next/navigation";
+import { FormError, FormField, useFieldErrors } from "@/components/form-field";
 import { createBodyMetric } from "@/app/(app)/body/actions";
 import {
   BODY_METRIC_FIELDS as FIELDS,
   bodyMetricInputSchema,
+  bodyMetricRules,
 } from "@/lib/body-metric-input";
 import { bodyMetricDraftKey } from "@/lib/body-metric-draft";
 import { toDateInputValue } from "@/lib/format";
@@ -64,7 +66,7 @@ export function BodyMetricForm({ userId }: { userId: number }) {
   const [draftReady, setDraftReady] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState(false);
-  const submittingRef = useRef(false);
+  const fields = useFieldErrors(bodyMetricRules);
 
   function resetForm() {
     setDate(toDateInputValue());
@@ -101,7 +103,7 @@ export function BodyMetricForm({ userId }: { userId: number }) {
   }, [draftKey]);
 
   useEffect(() => {
-    if (!draftReady || !dirty || !open || submittingRef.current) return;
+    if (!draftReady || !dirty || !open) return;
     writeLocalDraft(localStorage, draftKey, { date, notes, values });
   }, [date, dirty, draftKey, draftReady, notes, open, values]);
 
@@ -115,47 +117,33 @@ export function BodyMetricForm({ userId }: { userId: number }) {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
 
     const parsed = bodyMetricInputSchema.safeParse({ date, ...values, notes });
+    // The fields were checked before this runs; only the notes are left.
     if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      const field = FIELDS.find((f) => f.key === issue.path[0]);
-      if (field && field.key !== "weightKg") setOtherMeasuresOpen(true);
-      setError(
-        field?.key === "heightCm"
-          ? issue.message
-          : field
-            ? `Verifica ${field.label.toLocaleLowerCase("pt-PT")}. Usa ponto ou vírgula e respeita o limite de ${field.max}.`
-            : issue.path.length === 0
-              ? issue.message
-              : "Verifica a data e as notas da medição.",
-      );
+      setError("Verifica as notas da medição.");
       return;
     }
+    setError(null);
 
     const draft = { date, notes, values };
-    submittingRef.current = true;
     writeLocalDraft(localStorage, draftKey, draft);
 
     start(async () => {
       try {
         const res = await createBodyMetric(parsed.data);
         if (res?.error) {
-          submittingRef.current = false;
           writeLocalDraft(localStorage, draftKey, draft);
           setError(res.error);
           return;
         }
         removeLocalDraft(localStorage, draftKey);
-        submittingRef.current = false;
         resetForm();
         showToast("Medição guardada.");
         router.refresh();
       } catch (cause) {
         // Not `useAction`: the message depends on whether the draft survived.
         unstable_rethrow(cause);
-        submittingRef.current = false;
         const saved = writeLocalDraft(localStorage, draftKey, draft);
         setError(draftFailureMessage(cause, saved));
       }
@@ -163,53 +151,52 @@ export function BodyMetricForm({ userId }: { userId: number }) {
   }
 
   return (
-    <form onSubmit={submit} aria-busy={pending} className="card flex flex-col gap-3">
-      <div>
-        <label className="label" htmlFor="body-metric-date">
-          Data
-        </label>
-        <input
-          disabled={pending}
-          id="body-metric-date"
-          type="date"
-          className="input"
-          value={date}
-          max={toDateInputValue()}
-          onChange={(e) => {
-            setDate(e.target.value);
-            setDirty(true);
-          }}
-          required
-        />
-      </div>
+    <form
+      {...fields.formProps(submit)}
+      aria-busy={pending}
+      className="card flex flex-col gap-3"
+    >
+      <FormField
+        name="date"
+        id="body-metric-date"
+        label="Data"
+        type="date"
+        disabled={pending}
+        value={date}
+        max={toDateInputValue()}
+        onChange={(e) => {
+          setDate(e.target.value);
+          setDirty(true);
+        }}
+        error={fields.errors.date}
+      />
 
       <p className="text-sm text-zinc-500 dark:text-zinc-400">Podes guardar só o peso. As outras medidas são opcionais.</p>
       {[true, false].map((weightOnly) => {
-        const fields = FIELDS.filter(f => (f.key === "weightKg") === weightOnly).map((f) => (
-          <div key={f.key}>
-            <label className="label" htmlFor={`body-metric-${f.key}`}>
-              {f.label}
-            </label>
-            <input
-              disabled={pending}
-              id={`body-metric-${f.key}`}
-              type="text"
-              inputMode="decimal"
-              className="input"
-              value={values[f.key]}
-              onChange={(e) => {
-                setDirty(true);
-                setValues((v) => ({ ...v, [f.key]: e.target.value }))
-              }}
-              placeholder={f.key === "heightCm" ? "ex.: 178" : "—"}
-            />
-          </div>
+        const measures = FIELDS.filter(f => (f.key === "weightKg") === weightOnly).map((f) => (
+          <FormField
+            key={f.key}
+            name={f.key}
+            id={`body-metric-${f.key}`}
+            label={f.label}
+            required={false}
+            disabled={pending}
+            type="text"
+            inputMode="decimal"
+            value={values[f.key]}
+            onChange={(e) => {
+              setDirty(true);
+              setValues((v) => ({ ...v, [f.key]: e.target.value }));
+            }}
+            placeholder={f.key === "heightCm" ? "ex.: 178" : "—"}
+            error={fields.errors[f.key]}
+          />
         ));
-        return weightOnly ? <div key="weight">{fields}</div> : (
+        return weightOnly ? <div key="weight">{measures}</div> : (
           <details key="other" open={otherMeasuresOpen} onToggle={e => setOtherMeasuresOpen(e.currentTarget.open)}>
-            <summary className="cursor-pointer py-2 text-sm font-medium">Outras medidas (opcional)</summary>
+            <summary className="cursor-pointer py-3 text-sm font-medium">Outras medidas (opcional)</summary>
             <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">Preenche apenas o que mediste. Usa sempre o mesmo método e local de medição para poderes comparar.</p>
-            <div className="grid grid-cols-2 gap-3">{fields}</div>
+            <div className="grid grid-cols-2 gap-3">{measures}</div>
           </details>
         );
       })}
@@ -231,14 +218,7 @@ export function BodyMetricForm({ userId }: { userId: number }) {
         />
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="text-sm font-medium text-red-600 dark:text-red-400"
-        >
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
 
       {restoredDraft && !error && (
         <p className="text-sm font-medium text-amber-700 dark:text-amber-300">

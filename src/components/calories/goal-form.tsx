@@ -135,7 +135,7 @@ export function GoalForm({
       open={openGoal || undefined}
       className="border-t border-black/10 pt-4 dark:border-white/10"
     >
-      <summary className="cursor-pointer font-semibold">
+      <summary className="cursor-pointer py-2.5 font-semibold">
         Definir meta diária
       </summary>
       <form

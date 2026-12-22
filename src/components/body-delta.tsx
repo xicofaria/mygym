@@ -2,8 +2,8 @@ import { ENTERED_DIGITS, fmtNumber, fmtUnit } from "@/lib/format";
 import { deltaTone, type BodyGoal } from "@/lib/body-progress";
 
 const TONE_CLASSES = {
-  good: "text-emerald-600 dark:text-emerald-400",
-  bad: "text-amber-600 dark:text-amber-400",
+  good: "text-emerald-700 dark:text-emerald-400",
+  bad: "text-amber-700 dark:text-amber-400",
   neutral: "text-zinc-500 dark:text-zinc-400",
 } as const;
 

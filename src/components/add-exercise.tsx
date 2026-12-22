@@ -125,7 +125,7 @@ export function AddExercise({ exercise }: { exercise?: SearchableExercise }) {
         </select>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       )}

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readableRows, storedEntry } from "../../src/lib/food-rows";
 import { frequentFoods, repeatEntry } from "../../src/lib/frequent-foods";
 import {
   applyDiaryPortion,
@@ -98,8 +99,41 @@ test("a label serving converts with the label weight and never with a sent one",
   const plain = repeatEntry(logged, product(5, 400));
   assert.equal(plain.quantity, 45);
   assert.equal(plain.snapshot.portion, undefined);
+  // A heavier serving that no longer fits the count must not throw in a list.
+  const many = applyDiaryPortion(
+    entrySnapshotSchema.parse(product(5, 400, servingOf(1))),
+    1,
+    { mode: "serving", amount: 60 },
+  );
+  const heavier = product(5, 400, servingOf(200));
+  assert.deepEqual(repeatEntry(many, heavier), many);
+  const [listed] = frequentFoods(
+    [entry(5, "2026-12-21", many)],
+    [heavier],
+    "2026-12-21",
+  );
+  assert.equal(listed.quantity, 60);
   // Editing back to grams forgets the count.
   assert.equal(applyDiaryPortion(logged.snapshot, 50).snapshot.portion, undefined);
+});
+
+test("a damaged row is set aside instead of failing the whole read", (t) => {
+  t.mock.method(console, "error", () => {});
+  const row = (id: number, snapshot: string) => ({
+    id,
+    productId: 1,
+    date: "2026-12-21",
+    meal: "Lanches",
+    quantity: 10,
+    snapshot,
+  });
+  const good = JSON.stringify(bananaSnapshot);
+  const { values, unreadable } = readableRows(
+    [row(1, "{"), row(2, good), row(3, '{"nutrients":{}}')],
+    storedEntry,
+  );
+  assert.deepEqual(values.map((value) => value.id), [2]);
+  assert.deepEqual(unreadable.map((value) => value.id), [1, 3]);
 });
 
 test("the suggested meal follows the clock today and the first gap on past days", () => {

@@ -34,6 +34,7 @@ export function WorkoutCard({
                 action={deleteWorkout}
                 id={workout.id}
                 confirmText="Eliminar este treino?"
+                doneText="Treino eliminado."
               />
             </>
           )}

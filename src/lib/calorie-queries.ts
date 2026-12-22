@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, isNotNull, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { calorieGoals, foodDays, foodEntries, foodProducts } from "@/db/schema";
 import { getBodyMetrics } from "./body-queries";
-import { storedEntry, storedProduct } from "./food-rows";
+import { readableRows, storedEntry, storedProduct } from "./food-rows";
 import { lisbonDateKey } from "./format";
 import { frequentFoods } from "./frequent-foods";
 import { goalForDate, nutritionTotal, type FoodProduct } from "./nutrition";
@@ -28,11 +28,11 @@ async function getProducts(userId: number): Promise<FoodProduct[]> {
       and(eq(foodProducts.userId, userId), eq(foodProducts.archived, false)),
     )
     .orderBy(asc(foodProducts.name));
-  return rows.map((row) => ({
+  return readableRows(rows, (row) => ({
     ...storedProduct(row),
     id: row.id,
     hasPhoto: row.hasPhoto,
-  }));
+  })).values;
 }
 
 async function getEntries(userId: number, start: string, end: string) {
@@ -47,7 +47,8 @@ async function getEntries(userId: number, start: string, end: string) {
       ),
     )
     .orderBy(desc(foodEntries.id));
-  return rows.map(storedEntry);
+  const { values, unreadable } = readableRows(rows, storedEntry);
+  return { entries: values, unreadableDates: unreadable.map((row) => row.date) };
 }
 
 function getGoals(userId: number) {
@@ -69,7 +70,7 @@ export async function getCalorieData(
   start: string,
   end: string,
 ) {
-  const [products, entries, goals, days] = await Promise.all([
+  const [products, { entries, unreadableDates }, goals, days] = await Promise.all([
     getProducts(userId),
     getEntries(userId, start, end),
     getGoals(userId),
@@ -84,7 +85,7 @@ export async function getCalorieData(
         ),
       ),
   ]);
-  return { products, entries, goals, days };
+  return { products, entries, unreadableDates, goals, days };
 }
 
 /** Enough history for the ranking; older uses would weigh next to nothing. */
@@ -103,7 +104,11 @@ export async function getFrequentFoods(userId: number) {
       .limit(FREQUENT_SAMPLE),
     getProducts(userId),
   ]);
-  return frequentFoods(rows.map(storedEntry), products, lisbonDateKey());
+  return frequentFoods(
+    readableRows(rows, storedEntry).values,
+    products,
+    lisbonDateKey(),
+  );
 }
 
 export async function hasCalorieGoal(userId: number): Promise<boolean> {
@@ -132,9 +137,13 @@ export async function getReferenceWeight(userId: number) {
 /** Today's totals and the goal in force, for the dashboard card. */
 export async function getTodayNutrition(userId: number) {
   const today = lisbonDateKey();
-  const [entries, goals] = await Promise.all([
+  const [{ entries, unreadableDates }, goals] = await Promise.all([
     getEntries(userId, today, today),
     getGoals(userId),
   ]);
-  return { goal: goalForDate(goals, today), ...nutritionTotal(entries) };
+  return {
+    goal: goalForDate(goals, today),
+    unreadable: unreadableDates.length,
+    ...nutritionTotal(entries),
+  };
 }

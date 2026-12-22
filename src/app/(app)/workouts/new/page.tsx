@@ -80,10 +80,11 @@ export default async function NewWorkoutPage({
       }),
     ]);
 
-  if (
-    plannedWorkoutId != null &&
-    (!linkedPlan || linkedPlan.workoutId != null)
-  ) {
+  // A draft being resumed may be what completed the plan, if the answer was
+  // lost. The form is the only place to settle it; the server still refuses a
+  // plan completed by another workout.
+  const alreadyCompleted = linkedPlan?.workoutId != null && resume !== "1";
+  if (plannedWorkoutId != null && (!linkedPlan || alreadyCompleted)) {
     const completed = linkedPlan?.workoutId != null;
     return (
       <div className="flex flex-col gap-4">
@@ -163,7 +164,7 @@ export default async function NewWorkoutPage({
             </p>
             <Link
               href="/workouts/templates"
-              className="text-xs font-medium text-indigo-600 dark:text-indigo-400"
+              className="-my-3 inline-flex min-h-11 items-center text-xs font-medium text-indigo-600 dark:text-indigo-400"
             >
               Gerir modelos
             </Link>
@@ -171,7 +172,7 @@ export default async function NewWorkoutPage({
           <div className="flex flex-wrap gap-2">
             <Link
               href={workoutHref()}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-medium transition-colors ${
                 !activeTemplate && !repeatedWorkout
                   ? "bg-indigo-600 text-white"
                   : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"
@@ -183,7 +184,7 @@ export default async function NewWorkoutPage({
               <Link
                 key={t.id}
                 href={workoutHref(t.id)}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-medium transition-colors ${
                   activeTemplate?.id === t.id
                     ? "bg-indigo-600 text-white"
                     : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"

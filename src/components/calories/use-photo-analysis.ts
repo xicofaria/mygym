@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { AIProvider } from "@/lib/ai-config";
 import { readApiResponse, requestErrorMessage } from "@/lib/action-failure";
 import { analysisSource, productSchema, type FoodProduct } from "@/lib/nutrition";
 import { preparePhoto } from "@/lib/prepare-photo";
@@ -15,7 +16,9 @@ export type ProductCandidate = Omit<FoodProduct, "id" | "hasPhoto">;
 export function usePhotoAnalysis({
   pending,
   dirtyRef,
+  provider,
   autoAnalyze,
+  onSend,
   onError,
   onNotice,
   onCandidates,
@@ -26,6 +29,9 @@ export function usePhotoAnalysis({
   dirtyRef: RefObject<boolean>;
   /** Asked once the photo is ready: false waits for the button. */
   autoAnalyze: () => boolean;
+  /** The recipient on screen; the server refuses to send to any other. */
+  provider: AIProvider;
+  onSend: () => void;
   onError: (message: string) => void;
   onNotice: (message: string) => void;
   onCandidates: (candidates: ProductCandidate[]) => void;
@@ -98,13 +104,18 @@ export function usePhotoAnalysis({
     request.current = controller;
     setBusy(true);
     setAnalyzing(true);
+    onSend();
     onError("");
     onInvalidate();
     try {
       const response = await fetch("/api/calories/recognize", {
         method: "POST",
         body: image,
-        headers: { "Content-Type": "image/jpeg", "x-food-mode": mode },
+        headers: {
+          "Content-Type": "image/jpeg",
+          "x-food-mode": mode,
+          "x-ai-provider": provider,
+        },
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(130000),
@@ -135,7 +146,6 @@ export function usePhotoAnalysis({
         source:
           mode === "label" ? ("label-ai" as const) : analysisSource(parsed.details),
       };
-      setPhotoExpanded(false);
       onProduct(data);
     } catch (e) {
       if (current === generation.current) {
@@ -167,6 +177,7 @@ export function usePhotoAnalysis({
     request.current?.abort();
     setPhoto(null);
     setBlob(null);
+    onError("");
     setBusy(false);
     setAnalyzing(false);
     onCandidates([]);
