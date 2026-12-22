@@ -101,8 +101,10 @@ repeated workouts never overwrite each other.
 **Workout templates.** `workoutTemplates` + `workoutTemplateExercises` (schema)
 are per-user, ordered lists of exercises with no reps/weight (e.g. "Treino de
 Pernas" → Agachamento com barra, Prensa de pernas). `getWorkoutTemplates`/`getWorkoutTemplate` in
-`workout-queries.ts` read them; `src/app/(app)/workouts/templates/` has the manage
-page + actions (`createTemplate`, `deleteTemplate`). `/workouts/new` accepts
+`workout-queries.ts` read them; `src/app/(app)/workouts/templates/` has the list,
+the `new` and `[id]/edit` pages (one `TemplateForm`; `new?workout=<id>` starts from
+one of the user's workouts) and the actions (`createTemplate`, `updateTemplate`,
+`deleteTemplate`). `/workouts/new` accepts
 `?template=<id>`, fetches it server-side, and passes it as `start` to
 `WorkoutForm`, which lays out the last session of each exercise as suggestions — the form is keyed on the template id
 (`key={activeTemplate?.id ?? "blank"}`) so switching templates remounts it and
