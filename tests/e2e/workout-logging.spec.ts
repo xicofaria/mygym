@@ -21,9 +21,12 @@ async function logSession(page: Page, date: string, kg: string) {
   await chooseExercise(page);
   await weight(page, 1).fill("20");
   await reps(page, 1).fill("10");
-  await options(page, 1).click();
-  await page.getByRole("button", { name: "Marcar como série de aquecimento" }).click();
-  await options(page, 1).click();
+  // From the second session on it is suggested as a warm-up already.
+  if ((await page.getByText("Aquec.", { exact: true }).count()) === 0) {
+    await options(page, 1).click();
+    await page.getByRole("button", { name: "Marcar como série de aquecimento" }).click();
+    await options(page, 1).click();
+  }
   await addSet(page).click();
   // A set added after a warm-up is already a working one.
   await weight(page, 2).fill(kg);
@@ -214,7 +217,6 @@ test("o exercício escolhido por fotografia fica à vista e com foco", async ({ 
   await page.getByRole("button", { name: "Fotografar máquina", exact: true }).click();
   await expect(page.getByRole("button", { name: "Tirar fotografia", exact: true })).toBeFocused();
   await chooseExercise(page);
-  await expect(page.getByRole("button", { name: "Fotografar máquina", exact: true })).toHaveCount(0);
   await weight(page, 1).fill("60");
   await reps(page, 1).fill("8");
   for (let set = 0; set < 4; set++) await addSet(page).click();

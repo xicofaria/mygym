@@ -289,13 +289,14 @@ export function WorkoutForm({
   function addExercise(exerciseId: number) {
     const at = rows.length;
     // The choice, or the photo card below the sets, gives way to the new ones.
-    flushSync(() =>
+    flushSync(() => {
+      setHelper(null);
       dispatch({
         type: "useExercise",
         exerciseId,
         session: lastPerformance?.[exerciseId]?.sets,
-      }),
-    );
+      });
+    });
     const field = document.getElementById(`weight-${at}`);
     field?.scrollIntoView({ block: "center" });
     // The block, not the field: a phone would open its keyboard over the sets.
@@ -308,8 +309,10 @@ export function WorkoutForm({
         : [...current, { ...exercise, userId }],
     );
     addExercise(exercise.id);
+    showToast(`«${exercise.name}» criado e adicionado ao treino.`);
   }
-  function openPhoto() {
+  function togglePhoto() {
+    if (helper === "photo") return setHelper(null);
     flushSync(() => setHelper("photo"));
     const camera = formRef.current?.querySelector<HTMLButtonElement>(
       '[aria-label="Identificação por fotografia"] button',
@@ -476,27 +479,27 @@ export function WorkoutForm({
             type="button"
             aria-expanded={helper === "photo"}
             className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
-            onClick={openPhoto}
+            onClick={togglePhoto}
           >
             Fotografar máquina
           </button>
-          <button
-            type="button"
-            aria-expanded={helper === "create"}
-            className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
-            onClick={() => setHelper(helper === "create" ? null : "create")}
-          >
-            Criar exercício
-          </button>
+          {/* The photo card has its own, filled in with what the photo shows. */}
+          {helper !== "photo" && (
+            <button
+              type="button"
+              aria-expanded={helper === "create"}
+              className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+              onClick={() => setHelper(helper === "create" ? null : "create")}
+            >
+              Criar exercício
+            </button>
+          )}
         </div>
         {helper === "create" && (
           <SuggestedExerciseForm
             suggestion={{ name: "", muscleGroup: "", aliases: "", equipment: "" }}
             disabled={pending}
-            onCreated={(exercise) => {
-              setHelper(null);
-              addCreated(exercise);
-            }}
+            onCreated={addCreated}
             onCancel={() => setHelper(null)}
           />
         )}

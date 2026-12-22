@@ -217,7 +217,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
     .getByRole("button", { name: "Criar e adicionar à série" })
     .click();
   await expect(
-    page.getByText("criado e adicionado à série"),
+    page.getByText("criado e adicionado ao treino"),
   ).toBeVisible();
   const select = page.getByLabel("Exercício 1");
   const createdId = Number(

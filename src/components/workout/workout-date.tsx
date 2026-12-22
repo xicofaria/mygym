@@ -39,11 +39,10 @@ export function WorkoutDate({
           </p>
           <button
             type="button"
-            aria-label="Mudar a data"
             className="min-h-11 px-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
             onClick={edit}
           >
-            Mudar
+            Mudar<span className="sr-only"> a data</span>
           </button>
         </>
       )}
