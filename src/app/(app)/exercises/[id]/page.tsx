@@ -74,7 +74,7 @@ export default async function ExerciseDetailPage({
                     href={workoutsHref({ date })}
                     className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm hover:bg-black/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 dark:hover:bg-white/5"
                   >
-                    <span className="shrink-0 text-zinc-500 dark:text-zinc-400">
+                    <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400">
                       {fmtDate(date)}
                     </span>
                     <span className="min-w-0 flex-1">
