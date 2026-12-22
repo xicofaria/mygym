@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
+import { version } from "../../../../package.json";
 import { logout } from "../actions";
 import { AccountForms } from "./account-forms";
 
@@ -39,6 +40,9 @@ export default async function AccountPage() {
         emailVerified={user.emailVerifiedAt != null}
         weeklyReport={user.weeklyReportEnabled}
       />
+      <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
+        Versão {version}
+      </p>
     </div>
   );
 }

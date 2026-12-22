@@ -1,5 +1,6 @@
 import { chooseExercise } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
+import { version } from "../../package.json";
 
 const OWNER = {
   email: "e2e@example.com",
@@ -38,6 +39,7 @@ test("registo público cria conta, entra e volta a entrar", async ({ page }) => 
   await login(page, { email, password: "palavra-nova-123" });
   await page.goto("/conta");
   await expect(page.getByText(email, { exact: true })).toBeVisible();
+  await expect(page.getByText(`Versão ${version}`, { exact: true })).toBeVisible();
 
   // O relatório semanal é opt-in: uma conta nova arranca desativada.
   const reportBox = page.getByRole("checkbox", { name: /resumo semanal/i });

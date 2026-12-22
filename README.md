@@ -100,5 +100,6 @@ reais. Antes de mexer em dados de produção, lê [backup e restauro](docs/BACKU
 - [Arquitetura](docs/ARCHITECTURE.md) e [regras do domínio](docs/DOMAIN_RULES.md)
 - [Calorias](docs/CALORIES.md) e [IA por fotografia](docs/AI_RECOGNITION.md)
 - [Testes](docs/TESTING.md), [contribuir](CONTRIBUTING.md) e [segurança](SECURITY.md)
-- [Entrega e recuperação](docs/DEVSECOPS.md)
+- [Entrega e recuperação](docs/DEVSECOPS.md) e [versões](CHANGELOG.md)
+- [Próximos passos](docs/PROXIMOS_PASSOS.md)
 - [Instruções para agentes](AGENTS.md)

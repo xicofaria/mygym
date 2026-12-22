@@ -7,12 +7,32 @@ security controls in the same delivery path.
 
 `CI` runs on pull requests and pushes to `main`:
 
+- published migrations unchanged (pull requests only);
+- workflow files checked with actionlint;
+- release notes present for the version in `package.json`;
 - ESLint;
 - TypeScript typechecking;
 - unit tests;
 - a production Next.js build;
-- a Playwright login/create/edit/repeat workout flow against an isolated
-  SQLite database.
+- the Playwright suite in three parallel parts, and the main flows on an emulated
+  iPhone, each with its own build and isolated SQLite database.
+  `End-to-end workout flow` passes only when all of them do.
+
+A new push cancels the running CI of a pull request, never that of `main`.
+
+## Releases and production checks
+
+`Release` runs after `CI` succeeds on `main`. It waits for the Vercel production
+deployment of that commit and checks that the live app answers. If the version in
+`package.json` has no release yet, it creates the tag and the GitHub release from
+its `CHANGELOG.md` section. It is the only workflow with `contents: write` and
+installs no dependencies. It reports a broken deployment but does not roll it
+back: use Vercel Instant Rollback. A plain `git revert` of a commit with
+migrations fails to build, because the ledger would have unknown entries.
+See [how to publish a version](../CONTRIBUTING.md#versões).
+
+`Production check` runs the same live check every day. It opens public pages
+only, with no account and no secrets.
 
 ## Security controls
 
