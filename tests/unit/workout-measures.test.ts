@@ -325,3 +325,11 @@ test("changing exercise keeps typed sets only between those logged alike", () =>
   alike.do(change(REPS));
   assert.deepEqual([alike.rows[0].reps, alike.rows[0].weight], ["8", "60"]);
 });
+
+test("a new extra load is suggested to the next sets, also from none", () => {
+  const form = open(template(REPS), last(REPS, set({ reps: 8 }), set({ reps: 8 })));
+  form.do(type(0, { weight: "10" }));
+  assert.equal(form.rows[1].suggestion?.weight, "10");
+  form.do(type(0, { weight: "0" }));
+  assert.equal(form.rows[1].suggestion?.weight, "");
+});

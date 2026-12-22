@@ -174,10 +174,12 @@ test("trocar para um exercício que se regista de outra forma pergunta primeiro"
   await choose(page, 1, "Supino com barra");
   await field(page, "Peso (kg) da série 1 de Supino com barra").fill("60");
   await field(page, "Repetições da série 1 de Supino com barra").fill("8");
-  page.once("dialog", (dialog) => dialog.dismiss());
   await choose(page, 1, "Passadeira");
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(field(page, "Peso (kg) da série 1 de Supino com barra")).toHaveValue("60");
-  page.once("dialog", (dialog) => dialog.accept());
+  await expect(field(page, "Exercício 1").locator("option:checked")).toHaveText("Supino com barra");
   await choose(page, 1, "Passadeira");
+  await expect(page.getByText(/o que escreveste em Supino com barra sai deste treino/)).toBeVisible();
+  await page.getByRole("button", { name: "Era Passadeira", exact: true }).click();
   await expect(field(page, "Duração (min) de Passadeira")).toHaveValue("");
 });
