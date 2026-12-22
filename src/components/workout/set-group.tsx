@@ -11,6 +11,8 @@ import type { WorkoutFormAction } from "./form-state";
 import { SetRow } from "./set-row";
 import {
   isPending,
+  measureOf,
+  shownValues,
   type RowError,
   type SetLabel,
   type WorkoutRow,
@@ -32,6 +34,7 @@ export function SetGroup({
   lastPerformance,
   onConfirm,
   onAddSet,
+  onChangeExercise,
   onEmpty,
   dispatch,
 }: {
@@ -51,6 +54,7 @@ export function SetGroup({
   /** Validates the sets before marking them as done. */
   onConfirm: (indices: number[]) => void;
   onAddSet: (after: number) => void;
+  onChangeExercise: (indices: number[], exerciseId: number) => void;
   /** The last set of the workout is gone. */
   onEmpty: () => void;
   dispatch: Dispatch<WorkoutFormAction>;
@@ -65,7 +69,17 @@ export function SetGroup({
     pending[0] ??
     indices.at(-1)!;
   const last = lastPerformance?.[exerciseId];
-  const hints = exerciseHints(exercises.find((ex) => ex.id === exerciseId));
+  const cardio = measureOf(rows[indices[0]]) === "cardio";
+  const hints = exerciseHints(
+    exercises.find((ex) => ex.id === exerciseId),
+    indices.some((index) => shownValues(rows[index]).distance),
+  );
+  const columns = [
+    ...(cardio ? [] : ["44px"]),
+    ...hints.fields.map(() => "minmax(0, 1fr)"),
+    "44px",
+    "44px",
+  ].join(" ");
   const exerciseError =
     error?.field === "exercise" && indices.includes(error.index) ? error : null;
   const exerciseErrorId = `exercise-error-${position}`;
@@ -120,14 +134,7 @@ export function SetGroup({
         favoriteIds={favoriteIds}
         recentIds={recentIds}
         error={exerciseError ? exerciseErrorId : undefined}
-        onChange={(next) =>
-          dispatch({
-            type: "setGroupExercise",
-            indices,
-            exerciseId: next,
-            session: lastPerformance?.[next]?.sets,
-          })
-        }
+        onChange={(next) => onChangeExercise(indices, next)}
       />
       {exerciseError && (
         <p
@@ -144,13 +151,17 @@ export function SetGroup({
         </p>
       )}
       <div
-        className="mt-3 grid grid-cols-[44px_1fr_1fr_44px_44px] items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400"
+        className="mt-3 grid items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400"
+        style={{ gridTemplateColumns: columns }}
         aria-hidden="true"
       >
-        <span className="text-center">Série</span>
-        <span className="text-center">{hints.weightLabel}</span>
-        <span className="text-center">{hints.repsLabel}</span>
-        <span className="text-center">Feita</span>
+        {!cardio && <span className="text-center">Série</span>}
+        {hints.fields.map(({ name, label }) => (
+          <span key={name} className="text-center">
+            {label}
+          </span>
+        ))}
+        <span className="text-center">{cardio ? "Feito" : "Feita"}</span>
         <span />
       </div>
       {indices.map((index) => (
@@ -158,7 +169,8 @@ export function SetGroup({
           key={rows[index].id}
           index={index}
           label={labels[index]}
-          hints={hints}
+          fields={hints.fields}
+          columns={columns}
           row={rows[index]}
           last={index === indices.at(-1)}
           error={
@@ -180,7 +192,7 @@ export function SetGroup({
       <SetStepper
         row={rows[current]}
         label={labels[current]}
-        weightStep={hints.weightStep}
+        steps={hints.steps}
         onAdjust={(field, delta) =>
           dispatch({ type: "adjust", index: current, field, delta })
         }
@@ -198,19 +210,21 @@ export function SetGroup({
           Marcar todas como feitas
         </button>
       )}
-      <button
-        type="button"
-        className="mt-1 min-h-11 w-full rounded-xl text-sm font-semibold text-indigo-600 hover:bg-black/5 dark:text-indigo-400 dark:hover:bg-white/10"
-        aria-label={
-          exerciseName ? `+ Adicionar série de ${exerciseName}` : undefined
-        }
-        onClick={() => {
-          setTouchedId(null);
-          onAddSet(indices.at(-1)!);
-        }}
-      >
-        + Adicionar série
-      </button>
+      {!cardio && (
+        <button
+          type="button"
+          className="mt-1 min-h-11 w-full rounded-xl text-sm font-semibold text-indigo-600 hover:bg-black/5 dark:text-indigo-400 dark:hover:bg-white/10"
+          aria-label={
+            exerciseName ? `+ Adicionar série de ${exerciseName}` : undefined
+          }
+          onClick={() => {
+            setTouchedId(null);
+            onAddSet(indices.at(-1)!);
+          }}
+        >
+          + Adicionar série
+        </button>
+      )}
     </section>
   );
 }

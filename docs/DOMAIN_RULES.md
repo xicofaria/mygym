@@ -62,7 +62,7 @@ estão em [AGENTS.md](../AGENTS.md).
   `parseWeight` in `src/lib/decimal.ts`; do not round or restrict to 0.5 steps.
   Show them with `fmtKg` (up to 3 decimals); only aggregates such as volume drop decimals.
 - Keep decimal input as text with `inputMode="decimal"` so comma entry works
-  consistently. Empty weight is invalid; explicitly entered 0 is valid.
+  consistently. In a `load` exercise empty weight is invalid and an entered 0 is valid.
 - A row holds only what was done (typed, or confirmed with ✓). Suggestions live
   apart in `row.suggestion`, shown in grey as placeholders, and are never sent.
   A row with nothing typed is not a set: it neither blocks saving nor is
@@ -93,7 +93,7 @@ estão em [AGENTS.md](../AGENTS.md).
   Marking a set as warm-up clears it.
 - Nothing in the form submits it: Enter moves to the next field and only the
   save button saves.
-  Keep server limits (1–1000 integer reps, 0–2000 kg, max 500 sets).
+  Keep server limits (by measure, see "Exercise measures"; max 500 sets).
 - Local drafts are namespaced by authenticated user and form scope. Clear
   only after confirmed persistence; images must never enter local drafts.
 - Choosing exercises alone does not create a draft; doing, typing or changing
@@ -114,6 +114,20 @@ estão em [AGENTS.md](../AGENTS.md).
 - Editing a template keeps its ID and replaces its ordered list in one transaction,
   after checking owner and `visibleExercises`. Logged workouts hold their own sets
   and never change; plans keep their row and start from the list as it is on the day.
+- Each row carries the `measure` of its exercise, which decides its fields
+  (`workout/set-fields.ts`): `reps` asks for repetitions first and an optional extra
+  load, `time` for seconds, `cardio` for minutes and an optional distance. An empty
+  optional field in a done set means none, whatever was suggested in grey.
+- Cardio has no sets: one entry is one block, even twice in a row on one machine, with
+  no number, warm-up, effort, "+ Adicionar série" or automatic rest. A block takes one
+  entry of the last session. Warm-up and effort are not offered for `time` either.
+- A stored set in a form its exercise no longer has goes to `row.old`, beside the
+  empty fields and in words, and never into a field or a suggestion. When editing it is
+  sent back exactly as it was until the new form is typed; in a draft of a new workout
+  it is an error on the duration field. Drafts are fitted to today's measures on load
+  (`fitDraftRow`), so minutes are never read as seconds.
+- Changing a block to an exercise logged in another form discards what was typed, after
+  a confirmation; between `load` and `reps` it moves along.
 - Group only consecutive sets of the same exercise; never reorder supersets.
   A group selector updates that block and keeps its typed sets.
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
