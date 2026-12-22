@@ -179,8 +179,10 @@ export async function createWorkout(
             id: plannedWorkouts.id,
             date: plannedWorkouts.date,
             workoutId: plannedWorkouts.workoutId,
+            completedBy: workouts.submissionId,
           })
           .from(plannedWorkouts)
+          .leftJoin(workouts, eq(workouts.id, plannedWorkouts.workoutId))
           .where(
             and(
               eq(plannedWorkouts.id, plannedWorkoutId),
@@ -191,12 +193,17 @@ export async function createWorkout(
 
         // Deleted with the form open: the workout was done all the same, and
         // refusing it would leave no way to save it.
-        completesPlan = plan != null;
+        completesPlan = plan != null && plan.workoutId == null;
         if (plan && plan.date.getTime() !== workoutDate.getTime()) {
           throw new TransactionRollback("A data do treino não corresponde ao plano.");
         }
-        if (plan?.workoutId != null) {
-          throw new TransactionRollback("Esse plano já foi concluído.");
+        // Ours is not stored (checked first), so two ids are two workouts. When
+        // one is missing, this may be the very workout that completed the plan.
+        const isRetry = !submissionId || !plan?.completedBy;
+        if (plan?.workoutId != null && isRetry) {
+          throw new TransactionRollback(
+            "Este plano já foi concluído com outro treino. Se este é um treino diferente, muda a data para o guardares.",
+          );
         }
       }
 

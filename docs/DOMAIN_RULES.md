@@ -110,8 +110,11 @@ estão em [AGENTS.md](../AGENTS.md).
   starting today uses a separate local session scope and never deletes the old draft.
 - A draft outlives its plan and its template: once either is deleted, resuming opens
   it with its content and without a plan. Saving with a plan that no longer exists
-  (deleted while the form was open) saves the workout unlinked; a plan completed by
-  another workout is still refused.
+  (deleted while the form was open) saves the workout unlinked.
+- A plan already completed by another workout: the draft is saved unlinked when both
+  carry a `submission_id`, because two different ids prove it is not a retry. When
+  either has none (saved or sent by an older version) a duplicate is likely, so it is
+  refused, and the message says that changing the date keeps the workout.
 - `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
   0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
   the form and every submitted entry must carry both, or editing would erase them.
