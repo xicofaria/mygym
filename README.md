@@ -3,8 +3,9 @@
 [![CI](https://github.com/xicofaria/mygym/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xicofaria/mygym/actions/workflows/ci.yml)
 [![Versão](https://img.shields.io/github/v/release/xicofaria/mygym?label=vers%C3%A3o)](https://github.com/xicofaria/mygym/releases)
 
-Treinos, peso e calorias numa só app, feita para usar no telemóvel, entre séries.
-Em português de Portugal, com quilos, centímetros e gramas.
+Treinos e nutrição numa só app, feita para usar no telemóvel, entre séries.
+Fotografa uma máquina do ginásio e a IA diz-te que exercício é; fotografa um
+alimento e ela preenche os valores nutricionais. Tudo em português de Portugal.
 
 **[Abrir a app](https://mygym-tan.vercel.app)** · [O que há de novo](CHANGELOG.md) · [Próximos passos](docs/PROXIMOS_PASSOS.md)
 
@@ -14,7 +15,34 @@ Em português de Portugal, com quilos, centímetros e gramas.
 
 Os dados das imagens são inventados.
 
-## O que faz
+## Inteligência artificial
+
+**Máquinas do ginásio.** Não sabes o nome da máquina? Tira-lhe uma fotografia ao
+registar o treino. A IA sugere até três exercícios do teu catálogo e tu escolhes.
+Se não existir nenhum, propõe um novo, já com nome, grupo muscular e equipamento.
+
+**Alimentos.** Fotografa o rótulo, a embalagem ou o prato. A IA preenche calorias,
+proteína, hidratos, gorduras, açúcares, fibra e sal, e procura o produto no Open
+Food Facts. Podes pedir só o que está escrito no rótulo ou aceitar estimativas,
+que ficam sempre assinaladas.
+
+**Tu decides.** Nada é guardado sem a tua confirmação, a IA nunca sugere cargas e
+a app diz-te para que fornecedor segue a fotografia. As respostas podem falhar,
+sobretudo nas estimativas a partir de um prato. É opcional: sem IA, preenches à mão.
+
+Mais pormenores: [máquinas](docs/AI_RECOGNITION.md) e [alimentos](docs/CALORIES.md#fotografia-e-ia).
+
+## Nutrição
+
+- **Diário por refeição**, com calorias, proteína, hidratos e gorduras do dia.
+- **Metas** de energia e de proteína, em gramas ou por quilo de peso.
+- **Registo rápido:** os alimentos frequentes entram num toque, com «Anular».
+- **Produtos:** os teus, ou do Open Food Facts por nome e código de barras.
+- **Evolução** por dia, semana e mês, com a média dos dias concluídos.
+
+A app não calcula as tuas necessidades nem recomenda dietas.
+
+## Treino e corpo
 
 - **Treinos:** sugere os valores da última vez, separa aquecimentos, conta o
   descanso e assinala cargas novas. A passadeira regista minutos e quilómetros;
@@ -22,12 +50,8 @@ Os dados das imagens são inventados.
 - **Rotina:** um modelo por dia da semana e planos de 4, 8 ou 12 semanas no calendário.
 - **Exercícios:** catálogo em português com pesquisa, filtros por grupo muscular,
   histórico e máximo estimado para 1 repetição. Podes criar os teus.
-- **Calorias:** diário, metas de energia e proteína, alimentos frequentes num
-  toque e pesquisa no Open Food Facts.
 - **Corpo:** tendência do peso, gordura corporal, IMC e perímetros.
 - **Relatório semanal:** na app e, se quiseres, por email.
-- **Fotografias (opcional):** a IA identifica máquinas e alimentos. És sempre tu
-  a confirmar antes de guardar.
 - **Pouca rede:** os rascunhos de treinos e medidas ficam no telemóvel até os guardares.
 
 Cada conta só vê os seus dados.
