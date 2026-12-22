@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { exercises, exerciseFavorites, sets, workouts } from "@/db/schema";
 import { requireUser } from "./auth";
 import { selectableExercises, visibleExercises } from "./exercise-access";
+import type { Measure } from "./exercise-measure";
 import { countsForProgress, summarizeSets, type LoggedSet } from "./set-metrics";
 import { latestPerformance, type LastPerformance } from "./last-performance";
 
@@ -41,13 +42,17 @@ export async function getLastPerformanceByExercise(
     .select({
       workoutId: workouts.id,
       exerciseId: sets.exerciseId,
+      measure: exercises.measure,
       date: workouts.date,
       reps: sets.reps,
       weight: sets.weight,
+      durationS: sets.durationS,
+      distanceM: sets.distanceM,
       kind: sets.kind,
     })
     .from(sets)
     .innerJoin(workouts, eq(sets.workoutId, workouts.id))
+    .innerJoin(exercises, eq(sets.exerciseId, exercises.id))
     .where(
       and(
         eq(workouts.userId, userId),
@@ -69,6 +74,7 @@ export type ExerciseStat = {
   muscleGroup: string | null;
   aliases: string;
   equipment: string;
+  measure: Measure;
   /** Heaviest working set; null when every one was done without load. */
   bestWeight: number | null;
   lastPerformed: Date | null;
@@ -112,6 +118,7 @@ export async function getExercisesWithStats(
       muscleGroup: e.muscleGroup,
       aliases: e.aliases,
       equipment: e.equipment,
+      measure: e.measure,
       bestWeight: st && st.bestWeight > 0 ? st.bestWeight : null,
       // Date and sets of the same session, even if a later one only warmed up.
       lastPerformed: last ? new Date(last.date) : (st?.last ?? null),
@@ -157,6 +164,8 @@ export async function getExerciseProgression(
       kind: sets.kind,
       reps: sets.reps,
       weight: sets.weight,
+      durationS: sets.durationS,
+      distanceM: sets.distanceM,
     })
     .from(sets)
     .innerJoin(workouts, eq(sets.workoutId, workouts.id))

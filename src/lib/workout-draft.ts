@@ -13,7 +13,9 @@ type WorkoutDraft = {
     exerciseId: number;
     reps: string;
     weight: string;
-    suggestion?: { reps: string; weight: string; source: "last" | "repeat" | "own" };
+    duration?: string;
+    distance?: string;
+    suggestion?: { reps: string; weight: string; duration?: string; distance?: string; source: "last" | "repeat" | "own" };
     done?: boolean;
     kind?: SetKind;
     rir?: number | null;
@@ -21,6 +23,9 @@ type WorkoutDraft = {
   /** Missing in drafts from before 0013; checked where it is used. */
   submissionId?: unknown;
 };
+
+const isOptionalText = (value: unknown) =>
+  value === undefined || typeof value === "string";
 
 export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   if (typeof value !== "object" || value === null) return false;
@@ -33,10 +38,13 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
     draft.rows.every(row => row !== null && typeof row === "object" &&
       Number.isSafeInteger(row.exerciseId) && row.exerciseId >= 0 &&
       typeof row.reps === "string" && typeof row.weight === "string" &&
+      isOptionalText(row.duration) && isOptionalText(row.distance) &&
       (row.suggestion === undefined || (row.suggestion !== null &&
         typeof row.suggestion === "object" &&
         typeof row.suggestion.reps === "string" &&
-        typeof row.suggestion.weight === "string")));
+        typeof row.suggestion.weight === "string" &&
+        isOptionalText(row.suggestion.duration) &&
+        isOptionalText(row.suggestion.distance))));
 }
 
 /** Account-scoped key; `scope` separates forms opened with different prefills. */

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createExercise } from "@/app/(app)/exercises/actions";
 import { EQUIPMENT } from "@/lib/exercise-catalog";
+import { suggestMeasure, type Measure } from "@/lib/exercise-measure";
 import { MUSCLE_GROUP_SUGGESTIONS } from "@/lib/muscle-groups";
 import type { ExerciseSuggestion } from "@/lib/recognition-contract";
 import { useAction } from "@/lib/use-action";
@@ -17,7 +18,7 @@ export function SuggestedExerciseForm({
 }: {
   suggestion: ExerciseSuggestion;
   disabled: boolean;
-  onCreated: (exercise: { id: number; name: string }) => void;
+  onCreated: (exercise: { id: number; name: string; measure: Measure }) => void;
   onCancel: () => void;
 }) {
   const router = useRouter();
@@ -32,6 +33,7 @@ export function SuggestedExerciseForm({
   function create() {
     if (pending || disabled) return;
     const name = form.name;
+    const measure = suggestMeasure(form);
     let id: number | undefined;
     run(
       async () => {
@@ -40,13 +42,14 @@ export function SuggestedExerciseForm({
           muscleGroup: form.muscleGroup,
           aliases: form.aliases,
           equipment: form.equipment,
+          measure,
         });
         if (!res.error && "id" in res) id = res.id;
         return res;
       },
       () => {
         router.refresh();
-        if (typeof id === "number") onCreated({ id, name });
+        if (typeof id === "number") onCreated({ id, name, measure });
         else onCancel();
       },
     );

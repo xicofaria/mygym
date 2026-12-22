@@ -1,3 +1,4 @@
+import type { SetValues } from "./exercise-measure";
 import { round } from "./format";
 import { chooseTopSet, type SetKind } from "./workout";
 
@@ -6,7 +7,7 @@ import { chooseTopSet, type SetKind } from "./workout";
  * here, so that a warm-up cannot count on one screen and not on another.
  */
 
-export type LoggedSet = { kind: SetKind; reps: number; weight: number };
+export type LoggedSet = SetValues & { kind: SetKind };
 type Effort = { reps: number; weight: number };
 
 /** Warm-ups stay in the history but never feed a metric. */

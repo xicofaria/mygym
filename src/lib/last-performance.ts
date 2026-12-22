@@ -1,8 +1,9 @@
-import { fmtSet } from "./format";
+import type { Measure, SetValues } from "./exercise-measure";
 import { countsForProgress } from "./set-metrics";
+import { setsText } from "./set-text";
 import type { SetKind } from "./workout";
 
-export type PerformedSet = { reps: number; weight: number; kind: SetKind };
+export type PerformedSet = SetValues & { kind: SetKind };
 
 /** By exercise ID: the latest session in which it was actually trained. */
 export type LastPerformance = Record<
@@ -20,6 +21,7 @@ export type LastPerformance = Record<
 type PerformedRow = PerformedSet & {
   workoutId: number;
   exerciseId: number;
+  measure: Measure;
   date: Date;
 };
 
@@ -40,15 +42,21 @@ export function latestPerformance(
 
   const latest: LastPerformance = {};
   for (const session of sessions.values()) {
-    const { exerciseId, workoutId, date } = session[0];
+    const { exerciseId, measure, workoutId, date } = session[0];
     if (latest[exerciseId]) continue;
     const working = session.filter(countsForProgress);
     if (working.length === 0) continue;
     latest[exerciseId] = {
       workoutId,
       date: date.toISOString().slice(0, 10),
-      summary: working.map(fmtSet).join(" · "),
-      sets: session.map(({ reps, weight, kind }) => ({ reps, weight, kind })),
+      summary: setsText(working, measure),
+      sets: session.map(({ reps, weight, durationS, distanceM, kind }) => ({
+        reps,
+        weight,
+        durationS,
+        distanceM,
+        kind,
+      })),
     };
   }
   return latest;

@@ -149,6 +149,35 @@ test("everyday muscle words find their exercises and nothing else", async () => 
   });
 });
 
+test("only cardio, holds and bodyweight work leave the default measure", async () => {
+  await withDatabase(async (client) => {
+    await apply(client, 0);
+    const names = (await baseCatalogue(client)).reduce<Record<string, string[]>>(
+      (byMeasure, { name, measure }) => ({
+        ...byMeasure,
+        [measure]: [...(byMeasure[measure] ?? []), name].sort(),
+      }),
+      {},
+    );
+    assert.deepEqual(names.cardio, [
+      "Bicicleta estática",
+      "Elíptica",
+      "Escadas",
+      "Passadeira",
+      "Remo ergómetro",
+    ]);
+    assert.deepEqual(names.time, ["Prancha"]);
+    assert.deepEqual(names.reps, [
+      "Crunch",
+      "Elevação de pernas suspenso",
+      "Elevações na barra",
+      "Extensão lombar",
+      "Flexões de braços",
+      "Fundos nas paralelas",
+    ]);
+  });
+});
+
 test("an AI proposal for a catalogued machine maps to it, in either language", async () => {
   await withDatabase(async (client) => {
     await apply(client, 0);
@@ -258,15 +287,22 @@ test("upgrading a populated database renames in place and keeps what people type
         secondaryMuscleGroup: null,
         aliases: "",
         equipment: "",
+        measure: "load",
         createdAt: null,
       },
     );
     assert.equal(byId.get(103)!.aliases, "Minha");
     assert.equal(byId.get(103)!.userId, 1);
+    // Its owner decides: only what nobody can edit gets a measure here.
+    assert.equal(byId.get(103)!.measure, "load");
+    assert.equal(byId.get(idOf("Plank"))!.measure, "time");
+    assert.equal(byId.get(101)!.measure, "time");
 
-    const set = (await client.execute("SELECT kind, rir FROM sets")).rows[0];
+    const set = (await client.execute("SELECT kind, rir, duration_s, distance_m FROM sets")).rows[0];
     assert.equal(set.kind, "working");
     assert.equal(set.rir, null);
+    assert.equal(set.duration_s, null);
+    assert.equal(set.distance_m, null);
     const goal = (await client.execute("SELECT * FROM calorie_goals")).rows[0];
     assert.equal(goal.kcal, 2200);
     assert.equal(goal.protein_g, null);

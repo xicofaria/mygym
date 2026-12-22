@@ -8,6 +8,13 @@ import { db } from "@/db";
 import { exercises, plannedWorkouts, sets, workouts } from "@/db/schema";
 import { visibleExercises } from "@/lib/exercise-access";
 import { requireUser } from "@/lib/auth";
+import {
+  fitsMeasure,
+  isTimed,
+  MAX_DISTANCE_M,
+  MIN_DISTANCE_M,
+  MAX_CARDIO_S,
+} from "@/lib/exercise-measure";
 import { deleteOwnedRecord } from "@/lib/owned-resource";
 import { isSubmissionId } from "@/lib/submission-id";
 import { TransactionRollback } from "@/lib/transaction";
@@ -16,11 +23,21 @@ import { dateFromKey, isDateKey } from "@/lib/workout-calendar";
 
 const entrySchema = z.object({
   exerciseId: z.number().int().positive(),
-  reps: z.number().int().min(1).max(1000),
-  weight: z.number().min(0).max(2000),
+  reps: z.number().int().min(0).max(1000).default(0),
+  weight: z.number().min(0).max(2000).default(0),
+  durationS: z.number().int().min(1).max(MAX_CARDIO_S).nullable().default(null),
+  distanceM: z.number().int().min(MIN_DISTANCE_M).max(MAX_DISTANCE_M).nullable().default(null),
   kind: z.enum(sets.kind.enumValues).default("working"),
   rir: z.number().int().min(0).max(5).nullable().default(null),
-});
+})
+  // Exactly one of the two says how much was done.
+  .refine(
+    (set) =>
+      set.reps >= 1 !== isTimed(set) &&
+      (set.distanceM == null || isTimed(set)),
+  )
+  // Repetitions in reserve mean nothing without repetitions.
+  .transform((set) => (isTimed(set) ? { ...set, rir: null } : set));
 
 const newWorkoutSchema = z.object({
   date: z.string().refine(isDateKey),
@@ -38,19 +55,47 @@ const createWorkoutSchema = newWorkoutSchema.extend({
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function validateExercises(
+type Entry = z.output<typeof entrySchema>;
+
+const formOf = (set: Pick<Entry, "exerciseId" | "durationS">) =>
+  `${set.exerciseId}:${isTimed(set) ? "time" : "reps"}`;
+
+/**
+ * Null when every set can be saved. `kept` are the sets the workout already
+ * has: an exercise measured differently since then must not make an old workout
+ * impossible to correct, so the form its sets had stays valid in it.
+ */
+async function entriesError(
   executor: Pick<Transaction, "select">,
   userId: number,
-  entries: NewWorkoutInput["entries"],
-) {
+  entries: readonly Entry[],
+  kept: readonly Pick<Entry, "exerciseId" | "durationS">[] = [],
+): Promise<string | null> {
   const requestedIds = [...new Set(entries.map((entry) => entry.exerciseId))];
   const available = await executor
-    .select({ id: exercises.id })
+    .select({
+      id: exercises.id,
+      name: exercises.name,
+      measure: exercises.measure,
+    })
     .from(exercises)
     .where(and(inArray(exercises.id, requestedIds), visibleExercises(userId)))
     .all();
+  if (available.length !== requestedIds.length)
+    return "Um dos exercícios selecionados já não está disponível.";
 
-  return available.length === requestedIds.length;
+  const byId = new Map(available.map((exercise) => [exercise.id, exercise]));
+  const keptForms = new Set(kept.map(formOf));
+  const wrong = entries.find(
+    (entry) =>
+      !fitsMeasure(entry, byId.get(entry.exerciseId)!.measure) &&
+      !keptForms.has(formOf(entry)),
+  );
+  if (!wrong) return null;
+  const { name, measure } = byId.get(wrong.exerciseId)!;
+  return measure === "load" || measure === "reps"
+    ? `${name} regista-se com repetições. Recarrega a página e corrige essas séries.`
+    : `${name} regista-se com duração. Recarrega a página e corrige essas séries.`;
 }
 
 function revalidateWorkoutPages() {
@@ -84,6 +129,8 @@ async function findSubmitted(
       setNumber: sets.setNumber,
       reps: sets.reps,
       weight: sets.weight,
+      durationS: sets.durationS,
+      distanceM: sets.distanceM,
       kind: sets.kind,
       rir: sets.rir,
     })
@@ -111,7 +158,7 @@ export async function createWorkout(
   const user = await requireUser();
   const parsed = createWorkoutSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: "Adiciona pelo menos uma série com repetições e peso." };
+    return { error: "Adiciona pelo menos uma série completa." };
   }
   const { date, notes, entries, plannedWorkoutId, submissionId } = parsed.data;
 
@@ -123,11 +170,8 @@ export async function createWorkout(
       const submitted = await findSubmitted(tx, user.id, parsed.data);
       if (submitted) return submitted.unchanged ? null : submitted.id;
 
-      if (!(await validateExercises(tx, user.id, entries))) {
-        throw new TransactionRollback(
-          "Um dos exercícios selecionados já não está disponível.",
-        );
-      }
+      const invalid = await entriesError(tx, user.id, entries);
+      if (invalid) throw new TransactionRollback(invalid);
       if (plannedWorkoutId != null) {
         const plan = await tx
           .select({
@@ -218,9 +262,13 @@ export async function updateWorkout(id: number, input: NewWorkoutInput) {
   }
 
   const { date, notes, entries } = parsed.data;
-  if (!(await validateExercises(db, user.id, entries))) {
-    return { error: "Um dos exercícios selecionados já não está disponível." };
-  }
+  const kept = await db
+    .select({ exerciseId: sets.exerciseId, durationS: sets.durationS })
+    .from(sets)
+    .where(eq(sets.workoutId, ownedWorkout.id))
+    .all();
+  const invalid = await entriesError(db, user.id, entries, kept);
+  if (invalid) return { error: invalid };
 
   await db.transaction(async (tx) => {
     const workoutDate = dateFromKey(date);

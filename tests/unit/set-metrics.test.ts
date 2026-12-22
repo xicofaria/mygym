@@ -20,6 +20,8 @@ const set = (weight: number, reps: number): LoggedSet => ({
   kind: "working",
   weight,
   reps,
+  durationS: null,
+  distanceM: null,
 });
 const warmup = (weight: number, reps: number): LoggedSet => ({
   ...set(weight, reps),

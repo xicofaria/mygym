@@ -34,6 +34,8 @@ const row = (
   kind: "working",
   weight,
   reps,
+  durationS: null,
+  distanceM: null,
   ...extra,
 });
 

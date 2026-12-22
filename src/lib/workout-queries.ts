@@ -9,6 +9,7 @@ import {
   workouts,
 } from "@/db/schema";
 import type { RoutineDay } from "./routine";
+import type { Measure, SetValues } from "./exercise-measure";
 import type { SetKind } from "./workout";
 
 export type WorkoutWithSets = {
@@ -19,7 +20,8 @@ export type WorkoutWithSets = {
   groups: {
     exerciseId: number;
     exerciseName: string;
-    sets: { kind: SetKind; reps: number; weight: number }[];
+    measure: Measure;
+    sets: (SetValues & { kind: SetKind })[];
   }[];
 };
 
@@ -52,12 +54,19 @@ export async function getWorkouts(
         g = {
           exerciseId: s.exerciseId,
           exerciseName: s.exercise.name,
+          measure: s.exercise.measure,
           sets: [],
         };
         byExercise.set(s.exerciseId, g);
         groups.push(g);
       }
-      g.sets.push({ kind: s.kind, reps: s.reps, weight: s.weight });
+      g.sets.push({
+        kind: s.kind,
+        reps: s.reps,
+        weight: s.weight,
+        durationS: s.durationS,
+        distanceM: s.distanceM,
+      });
     }
     return { id: w.id, date: w.date, notes: w.notes, groups };
   });
@@ -67,13 +76,11 @@ type WorkoutFormData = {
   id: number;
   date: string;
   notes: string;
-  entries: {
+  entries: (SetValues & {
     exerciseId: number;
-    reps: number;
-    weight: number;
     kind: SetKind;
     rir: number | null;
-  }[];
+  })[];
 };
 
 async function workoutToFormData(
@@ -92,6 +99,8 @@ async function workoutToFormData(
       exerciseId: set.exerciseId,
       reps: set.reps,
       weight: set.weight,
+      durationS: set.durationS,
+      distanceM: set.distanceM,
       kind: set.kind,
       rir: set.rir,
     })),

@@ -59,6 +59,8 @@ export async function getTrainingSets(
       kind: sets.kind,
       reps: sets.reps,
       weight: sets.weight,
+      durationS: sets.durationS,
+      distanceM: sets.distanceM,
     })
     .from(sets)
     .innerJoin(workouts, eq(sets.workoutId, workouts.id))

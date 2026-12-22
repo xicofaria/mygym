@@ -80,6 +80,8 @@ test("the last set cannot be removed", () => {
 const set = (weight: number, reps: number, kind: "working" | "warmup" = "working") => ({
   weight,
   reps,
+  durationS: null,
+  distanceM: null,
   kind,
 });
 const session = (...sets: ReturnType<typeof set>[]) => ({

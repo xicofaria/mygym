@@ -91,6 +91,23 @@ export function fmtSet(set: { weight: number; reps: number }): string {
   return `${fmtKg(set.weight)}${NBSP}×${NBSP}${fmtNumber(set.reps, 0)}`;
 }
 
+/** "45 s", "1 min 15 s", "20 min", "2 h 10 min". */
+export function fmtDuration(seconds: number): string {
+  const total = Math.round(seconds);
+  const parts = [
+    [Math.floor(total / 3600), "h"],
+    [Math.floor((total % 3600) / 60), "min"],
+    [total % 60, "s"],
+  ] as const;
+  const shown = parts.filter(([n]) => n > 0).map(([n, unit]) => fmtUnit(n, unit));
+  return shown.length > 0 ? shown.join(NBSP) : fmtUnit(0, "s");
+}
+
+/** Metres shown as "3,2 km", with the two decimals the field accepts. */
+export function fmtDistance(metres: number): string {
+  return fmtUnit(metres / 1000, "km", 2);
+}
+
 /** "1 série", "2 séries"; agrees with the number as it is displayed. */
 export function plural(count: number, one: string, many: string): string {
   const shown = fmtNumber(count);
