@@ -1,7 +1,12 @@
-type WorkoutEntry = {
+import type { sets } from "@/db/schema";
+import type { SetValues } from "./exercise-measure";
+
+export type SetKind = (typeof sets.$inferSelect)["kind"];
+
+type WorkoutEntry = SetValues & {
   exerciseId: number;
-  reps: number;
-  weight: number;
+  kind: SetKind;
+  rir: number | null;
 };
 
 /** Upper bound for one submission, well below SQLite parameter limits. */
@@ -32,6 +37,10 @@ export function buildWorkoutSetRows(
       setNumber,
       reps: entry.reps,
       weight: entry.weight,
+      durationS: entry.durationS,
+      distanceM: entry.distanceM,
+      kind: entry.kind,
+      rir: entry.rir,
     };
   });
 }

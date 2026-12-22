@@ -3,23 +3,27 @@ import { requireUser } from "@/lib/auth";
 import { getBodyMetrics } from "@/lib/body-queries";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 import { ProgressChart } from "@/components/progress-chart";
+import { WeightTrendCard, weeklyWeightText } from "@/components/weight-trend";
 import { BodyMetricForm } from "@/components/body-metric-form";
 import { BodyHistoryTable } from "@/components/body-history-table";
 import { DeltaBadge } from "@/components/body-delta";
-import { Sparkline } from "@/components/sparkline";
+import { MeasureCard } from "@/components/body-measure-card";
+import { ENTERED_DIGITS, fmtKg, fmtNumber, fmtUnit } from "@/lib/format";
 import { deleteBodyMetric } from "./actions";
 import {
   BODY_RANGES,
   BODY_RANGE_LABELS,
   DEFAULT_BODY_RANGE,
   buildBodyProgress,
-  deltaTone,
+  buildWeightTrend,
   readBodyFieldKey,
   readBodyRange,
   type BodyFieldKey,
   type BodyFieldProgress,
   type BodyRange,
 } from "@/lib/body-progress";
+
+export const metadata = { title: "Corpo" };
 
 /** Tape measurements get their own explorable grid; weight and body fat lead the summary. */
 const TAPE_KEYS: readonly BodyFieldKey[] = [
@@ -30,6 +34,7 @@ const TAPE_KEYS: readonly BodyFieldKey[] = [
   "hipCm",
 ];
 
+/** Weight has its own trend card, but `?measure=` accepts it too. */
 const CHART_COLORS: Record<BodyFieldKey, string> = {
   weightKg: "#4f46e5",
   bodyFatPct: "#7c3aed",
@@ -40,62 +45,15 @@ const CHART_COLORS: Record<BodyFieldKey, string> = {
   hipCm: "#0891b2",
 };
 
-const SPARKLINE_TONES = {
-  good: "text-emerald-500",
-  bad: "text-amber-500",
-  neutral: "text-indigo-400 dark:text-indigo-500",
-} as const;
-
 function bodyHref(params: {
-  user?: number;
   range: BodyRange;
   measure?: BodyFieldKey | null;
 }): string {
   const search = new URLSearchParams();
-  if (params.user != null) search.set("user", String(params.user));
   if (params.range !== DEFAULT_BODY_RANGE) search.set("range", params.range);
   if (params.measure) search.set("measure", params.measure);
   const query = search.toString();
   return query ? `/body?${query}` : "/body";
-}
-
-function MeasureCard({
-  field,
-  href,
-  isSelected,
-}: {
-  field: BodyFieldProgress;
-  href: string;
-  isSelected: boolean;
-}) {
-  const tone = deltaTone(field.delta, field.goal);
-  return (
-    <Link
-      href={href}
-      aria-current={isSelected ? "true" : undefined}
-      className={`card flex flex-col gap-1 transition-colors hover:border-indigo-400 dark:hover:border-indigo-500 ${
-        isSelected ? "ring-2 ring-indigo-500 dark:ring-indigo-400" : ""
-      }`}
-    >
-      <span className="stat-label">{field.label}</span>
-      <span className="text-lg font-bold tracking-tight tabular-nums">
-        {field.latest}
-        <span className="ml-1 text-xs font-medium text-zinc-400">
-          {field.unit}
-        </span>
-      </span>
-      <DeltaBadge
-        delta={field.delta}
-        goal={field.goal}
-        unit={field.unit}
-        className="text-xs"
-      />
-      <Sparkline
-        values={field.points.map((point) => point.value)}
-        className={`mt-1 ${SPARKLINE_TONES[tone]}`}
-      />
-    </Link>
-  );
 }
 
 export default async function BodyPage({
@@ -111,6 +69,7 @@ export default async function BodyPage({
   const range = readBodyRange(params.range);
   const metrics = await getBodyMetrics(me.id);
   const progress = buildBodyProgress(metrics, range);
+  const weightTrend = buildWeightTrend(metrics, range);
 
   const field = (key: BodyFieldKey) =>
     progress.fields.find((entry) => entry.key === key);
@@ -156,7 +115,7 @@ export default async function BodyPage({
                     measure: selected?.key,
                   })}
                   aria-current={active ? "true" : undefined}
-                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-3 text-xs font-semibold transition-colors ${
                     active
                       ? "bg-indigo-600 text-white dark:bg-indigo-500"
                       : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/20"
@@ -171,20 +130,12 @@ export default async function BodyPage({
           <div className="grid grid-cols-2 gap-3">
             <StatCard
               label="Peso"
-              value={weight ? `${weight.latest} kg` : "—"}
-              sub={
-                weight && (
-                  <DeltaBadge
-                    delta={weight.delta}
-                    goal={weight.goal}
-                    unit="kg"
-                  />
-                )
-              }
+              value={weight ? fmtKg(weight.latest) : "—"}
+              sub={weight && weeklyWeightText(weightTrend.weekly)}
             />
             <StatCard
               label="Gordura corporal"
-              value={bodyFat ? `${bodyFat.latest} %` : "—"}
+              value={bodyFat ? fmtUnit(bodyFat.latest, "%", ENTERED_DIGITS) : "—"}
               sub={
                 bodyFat ? (
                   <DeltaBadge
@@ -199,10 +150,10 @@ export default async function BodyPage({
             />
             <StatCard
               label="IMC"
-              value={progress.bmi ?? "—"}
+              value={progress.bmi != null ? fmtNumber(progress.bmi) : "—"}
               sub={
                 progress.heightCm
-                  ? `altura ${progress.heightCm} cm`
+                  ? `altura ${fmtUnit(progress.heightCm, "cm", ENTERED_DIGITS)}`
                   : "adiciona a altura para calcular"
               }
             />
@@ -235,22 +186,7 @@ export default async function BodyPage({
             </div>
           )}
 
-          {weight && weight.points.length >= 2 && (
-            <div className="card">
-              <div className="stat-label mb-1">Evolução do peso</div>
-              <ProgressChart
-                data={weight.points}
-                lines={[
-                  {
-                    key: "value",
-                    name: "Peso",
-                    color: CHART_COLORS.weightKg,
-                  },
-                ]}
-                unit=" kg"
-              />
-            </div>
-          )}
+          <WeightTrendCard trend={weightTrend} />
 
           {tapeFields.length > 0 && (
             <section>
@@ -271,7 +207,7 @@ export default async function BodyPage({
                   />
                 ))}
               </div>
-              <p className="mt-2 text-xs text-zinc-400 dark:text-zinc-500">
+              <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
                 Toca numa medida para veres o gráfico completo.
               </p>
             </section>
@@ -285,6 +221,7 @@ export default async function BodyPage({
               {selected.points.length >= 2 ? (
                 <ProgressChart
                   data={selected.points}
+                  timeScale
                   lines={[
                     {
                       key: "value",
@@ -292,7 +229,7 @@ export default async function BodyPage({
                       color: CHART_COLORS[selected.key],
                     },
                   ]}
-                  unit={` ${selected.unit}`}
+                  unit={selected.unit}
                 />
               ) : (
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">

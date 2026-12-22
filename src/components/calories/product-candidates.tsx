@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- attributed external product images */
+import { fmtKcal, fmtUnit } from "@/lib/format";
 import type { ProductCandidate } from "./use-photo-analysis";
 
 export function ProductCandidates({
@@ -35,9 +36,9 @@ export function ProductCandidates({
               <p className="text-xs text-zinc-500">
                 {[
                   candidate.brand,
-                  `${candidate.nutrients.kcal} kcal/100 ${candidate.unit}`,
+                  `${fmtKcal(candidate.nutrients.kcal)} / 100 ${candidate.unit}`,
                   candidate.details.packageQuantity !== null
-                    ? `Embalagem: ${candidate.details.packageQuantity} ${candidate.unit}`
+                    ? `Embalagem: ${fmtUnit(candidate.details.packageQuantity, candidate.unit)}`
                     : "",
                 ]
                   .filter(Boolean)

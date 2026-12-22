@@ -1,148 +1,251 @@
-import { epley1RM, round } from "./format";
-import { goalForDate, withinGoal, type CalorieGoal } from "./nutrition";
+import { z } from "zod";
+import {
+  weeklyWeightChange,
+  type WeeklyWeightChange,
+  type WeighIn,
+} from "./body-progress";
+import { isTimed, type Measure } from "./exercise-measure";
+import { round } from "./format";
+import {
+  goalForDate,
+  nutrientsSchema,
+  withinGoal,
+  type CalorieGoal,
+} from "./nutrition";
+import { compareRecords, findRecord, type SetRecord } from "./records";
+import { countsForProgress, setsVolume, type LoggedSet } from "./set-metrics";
+import { cardioTotal, type CardioTotal } from "./set-text";
+import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
 
-type WeeklySetRow = {
+/** Civil days: `fromKey` inclusive (a Monday), `toKey` exclusive. */
+type Window = { fromKey: string; toKey: string };
+
+const inWindow = (day: string, { fromKey, toKey }: Window) =>
+  day >= fromKey && day < toKey;
+
+export type TrainingSetRow = LoggedSet & {
   workoutId: number;
   dateKey: string;
+  exerciseId: number;
   exercise: string;
-  reps: number | null;
-  weight: number | null;
+  measure: Measure;
 };
 
-/** Aggregates per-entry kcal into one row per civil day. */
-export function caloriesPerDay(
-  entries: { dateKey: string; kcal: number }[],
-): { dateKey: string; kcal: number }[] {
-  const byDay = new Map<string, number>();
-  for (const entry of entries) {
-    byDay.set(entry.dateKey, (byDay.get(entry.dateKey) ?? 0) + entry.kcal);
+export type TrainingWeek = {
+  workouts: number;
+  /** Working sets, without cardio. */
+  sets: number;
+  volume: number;
+  /** Null without any duration: old records of repetitions are not added up. */
+  cardio: (CardioTotal & { sessions: number }) | null;
+  /** At most one per exercise, the most telling first. */
+  records: (SetRecord & {
+    exerciseId: number;
+    exercise: string;
+    measure: Measure;
+  })[];
+};
+
+/**
+ * One week of training. `rows` also holds the earlier history of the exercises
+ * trained in the week, which is what a record has to beat.
+ */
+export function summarizeTrainingWeek(
+  rows: readonly TrainingSetRow[],
+  window: Window,
+): TrainingWeek {
+  const week = rows.filter((row) => inWindow(row.dateKey, window));
+  const counted = week.filter(countsForProgress);
+
+  const records: TrainingWeek["records"] = [];
+  const effective = counted.filter((row) => row.measure !== "cardio");
+  for (const exerciseId of new Set(effective.map((row) => row.exerciseId))) {
+    const history = rows.filter((row) => row.exerciseId === exerciseId);
+    const { exercise, measure } = history[0];
+    // The whole week against what came before it, so that Monday's new load
+    // does not hide half of the progress made by Thursday.
+    const record = findRecord(
+      history.filter((row) => row.dateKey < window.fromKey),
+      history.filter((row) => inWindow(row.dateKey, window)),
+      measure,
+    );
+    if (record) records.push({ ...record, exerciseId, exercise, measure });
   }
-  return [...byDay.entries()]
-    .map(([dateKey, kcal]) => ({ dateKey, kcal: round(kcal) }))
-    .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
+  const cardio = counted.filter(
+    (row) => row.measure === "cardio" && isTimed(row),
+  );
+  return {
+    // Two sessions on one date are two workouts, even if only warm-ups.
+    workouts: new Set(week.map((row) => row.workoutId)).size,
+    sets: effective.length,
+    volume: setsVolume(counted),
+    cardio:
+      cardio.length === 0
+        ? null
+        : {
+            sessions: new Set(cardio.map((row) => row.workoutId)).size,
+            ...cardioTotal(cardio),
+          },
+    records: records.sort(
+      (a, b) =>
+        compareRecords(a, b) || a.exercise.localeCompare(b.exercise, "pt"),
+    ),
+  };
 }
 
-export type WeeklyReportInput = {
-  /** Monday of the reported week (inclusive), next Monday (exclusive). */
-  fromKey: string;
-  toKey: string;
-  sets: WeeklySetRow[];
-  /** Best 1RM estimate and weight per exercise BEFORE this week. */
-  previousBests: Record<string, { epley: number; weight: number }>;
-  weights: { dateKey: string; kg: number }[];
-  /** One row per consumption entry; aggregated per civil day by the report. */
-  calories: { dateKey: string; kcal: number }[];
+type WeeklyGoal = CalorieGoal & { proteinG: number | null };
+
+/** One consumption entry. */
+export type EntryIntake = {
+  dateKey: string;
+  /** Null when the stored snapshot cannot be read. */
+  kcal: number | null;
+  /** Null when the label lacks it. */
+  proteinG: number | null;
+};
+
+const snapshotSchema = z.object({
+  nutrients: nutrientsSchema.pick({ kcal: true, protein: true }),
+});
+
+function readSnapshot(snapshot: string) {
+  try {
+    return snapshotSchema.safeParse(JSON.parse(snapshot)).data?.nutrients;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Never throws: one damaged snapshot must not take the whole report down. */
+export function entryIntake(entry: {
+  date: string;
+  quantity: number;
+  snapshot: string;
+}): EntryIntake {
+  const nutrients = readSnapshot(entry.snapshot);
+  const scale = (per100: number | null | undefined) =>
+    per100 == null ? null : (per100 * entry.quantity) / 100;
+  return {
+    dateKey: entry.date,
+    kcal: scale(nutrients?.kcal),
+    proteinG: scale(nutrients?.protein),
+  };
+}
+
+export type WeeklyReportInput = Window & {
+  sets: TrainingSetRow[];
+  weighIns: WeighIn[];
+  intake: EntryIntake[];
   /** Civil days explicitly completed by the user. */
   completedDays: string[];
-  goals: CalorieGoal[];
+  goals: WeeklyGoal[];
 };
 
-type WeeklyReport = {
-  fromKey: string;
-  toKey: string;
-  workouts: number;
-  volume: number;
-  sets: number;
-  prs: { exercise: string; detail: string }[];
-  kcalTotal: number | null;
-  kcalRecordedDays: number;
-  kcalAvg: number | null;
-  daysWithinGoal: number;
-  daysCompleted: number;
-  goalKcal: number | null;
-  weightChange: number | null;
+export type WeeklyReport = Window & {
+  training: TrainingWeek;
+  nutrition: {
+    /** Days with real intake, completed or not. */
+    loggedDays: number;
+    /** Of those, the ones marked complete and readable: the base of every average. */
+    completedDays: number;
+    kcalAvg: number | null;
+    proteinAvg: number | null;
+    /** Completed days whose every entry states its protein. */
+    proteinDays: number;
+    daysWithinGoal: number;
+    /** In force on the last day of the window. */
+    goalKcal: number | null;
+    goalProteinG: number | null;
+  };
+  weight: WeeklyWeightChange;
+  weighInDays: number;
 };
 
-const inWindow = (dateKey: string, input: WeeklyReportInput) =>
-  dateKey >= input.fromKey && dateKey < input.toKey;
+type DayIntake = {
+  dateKey: string;
+  kcal: number;
+  proteinG: number | null;
+  /** Some entry could not be read, so the totals fall short. */
+  unreadable: boolean;
+};
+
+/** One row per civil day with real intake; only 0 kcal products do not count. */
+function intakePerDay(entries: WeeklyReportInput["intake"]): DayIntake[] {
+  const days = new Map<string, DayIntake>();
+  for (const { dateKey: day, kcal, proteinG } of entries) {
+    const total = days.get(day) ?? {
+      dateKey: day,
+      kcal: 0,
+      proteinG: 0,
+      unreadable: false,
+    };
+    // Labels of water or coffee often omit protein; without energy there is none.
+    const protein = proteinG ?? (kcal === 0 ? 0 : null);
+    days.set(day, {
+      dateKey: day,
+      kcal: total.kcal + (kcal ?? 0),
+      // One unknown makes the day unknown: missing protein is not zero.
+      proteinG:
+        total.proteinG == null || protein == null
+          ? null
+          : total.proteinG + protein,
+      unreadable: total.unreadable || kcal == null,
+    });
+  }
+  return [...days.values()].filter((day) => day.kcal > 0 || day.unreadable);
+}
+
+const averageOf = (values: readonly number[]) =>
+  values.length === 0
+    ? null
+    : round(values.reduce((sum, value) => sum + value, 0) / values.length);
 
 export function calculateWeeklyReport(input: WeeklyReportInput): WeeklyReport {
-  const weekSets = input.sets.filter((row) => inWindow(row.dateKey, input));
-
-  // A app permite várias sessões na mesma data: conta treinos, não dias.
-  const workoutIds = new Set(weekSets.map((row) => row.workoutId));
-  let volume = 0;
-  let sets = 0;
-  const weekBests = new Map<
-    string,
-    { epley: number; weight: number; detail: string }
-  >();
-  for (const row of weekSets) {
-    const reps = row.reps;
-    const weight = row.weight;
-    if (reps == null || weight == null || !Number.isFinite(reps) || !Number.isFinite(weight))
-      continue;
-    sets += 1;
-    volume += reps * weight;
-    const oneRm = epley1RM(weight, reps);
-    const current = weekBests.get(row.exercise);
-    if (!current || oneRm > current.epley) {
-      weekBests.set(row.exercise, {
-        epley: oneRm,
-        weight,
-        detail: `${round(weight)}kg × ${reps}`,
-      });
-    }
-  }
-
-  // Um PR existe quando a semana supera o histórico anterior do exercício.
-  const prs: { exercise: string; detail: string }[] = [];
-  for (const [exercise, best] of weekBests) {
-    const previous = input.previousBests[exercise];
-    if (!previous) continue;
-    if (best.epley > previous.epley + 0.05) {
-      prs.push({ exercise, detail: best.detail });
-    }
-  }
-  prs.sort((a, b) => a.exercise.localeCompare(b.exercise));
-
-  // Um dia registado é um dia civil com consumo real: várias entradas no mesmo
-  // dia somam-se, e um dia só com produtos de 0 kcal não conta como registo.
-  const calories = caloriesPerDay(
-    input.calories.filter((row) => inWindow(row.dateKey, input)),
-  ).filter((row) => row.kcal > 0);
-  const kcalTotal = calories.reduce((sum, row) => sum + row.kcal, 0);
-  const kcalRecordedDays = calories.length;
-  const completed = new Set(input.completedDays);
-  let daysWithinGoal = 0;
-  let lastGoalKcal: number | null = null;
-  for (const row of calories) {
-    const goal = goalForDate(input.goals, row.dateKey);
-    if (!goal || !completed.has(row.dateKey)) continue;
-    lastGoalKcal = goal.kcal;
-    if (withinGoal(row.kcal, goal)) daysWithinGoal += 1;
-  }
-
-  const weekWeights = input.weights
-    .filter((row) => inWindow(row.dateKey, input))
-    .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
-  const beforeWeights = input.weights
-    .filter((row) => row.dateKey < input.fromKey)
-    .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
-  let weightChange: number | null = null;
-  const lastInWeek = weekWeights.at(-1);
-  if (lastInWeek) {
-    const lastBefore = beforeWeights.at(-1);
-    weightChange =
-      lastBefore == null
-        ? null
-        : round(lastInWeek.kg - lastBefore.kg);
-  }
+  const logged = intakePerDay(
+    input.intake.filter((row) => inWindow(row.dateKey, input)),
+  );
+  // A day still being filled in would pull every average down.
+  const markedComplete = new Set(input.completedDays);
+  const completed = logged.filter(
+    (day) => markedComplete.has(day.dateKey) && !day.unreadable,
+  );
+  const protein = completed.flatMap((day) => day.proteinG ?? []);
+  const goal = goalForDate(
+    input.goals,
+    dateKey(addUtcDays(dateFromKey(input.toKey), -1)),
+  );
 
   return {
     fromKey: input.fromKey,
     toKey: input.toKey,
-    workouts: workoutIds.size,
-    volume: round(volume),
-    sets,
-    prs,
-    kcalTotal: kcalRecordedDays > 0 ? round(kcalTotal) : null,
-    kcalRecordedDays,
-    kcalAvg:
-      kcalRecordedDays > 0 ? round(kcalTotal / kcalRecordedDays) : null,
-    daysWithinGoal,
-    daysCompleted: [...completed].filter((day) => inWindow(day, input)).length,
-    goalKcal: lastGoalKcal,
-    weightChange,
+    training: summarizeTrainingWeek(input.sets, input),
+    nutrition: {
+      loggedDays: logged.length,
+      completedDays: completed.length,
+      kcalAvg: averageOf(completed.map((day) => day.kcal)),
+      proteinAvg: averageOf(protein),
+      proteinDays: protein.length,
+      daysWithinGoal: completed.filter((day) => {
+        const dayGoal = goalForDate(input.goals, day.dateKey);
+        return dayGoal != null && withinGoal(day.kcal, dayGoal);
+      }).length,
+      goalKcal: goal?.kcal ?? null,
+      goalProteinG: goal?.proteinG ?? null,
+    },
+    weight: weeklyWeightChange(input.weighIns, input.fromKey),
+    weighInDays: new Set(
+      input.weighIns
+        .filter((row) => inWindow(row.dateKey, input))
+        .map((row) => row.dateKey),
+    ).size,
   };
+}
+
+export function isEmptyWeek(report: WeeklyReport): boolean {
+  return (
+    report.training.workouts === 0 &&
+    report.nutrition.loggedDays === 0 &&
+    report.weighInDays === 0
+  );
 }

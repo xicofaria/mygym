@@ -21,6 +21,16 @@ export async function POST(request: Request) {
     if (!hasSameOrigin(request))
       return json({ error: "Pedido inválido." }, 403);
     const config = getAIConfig();
+    // The page names who receives the photo; one left open across a change of
+    // provider must not send it to somebody the person never read about.
+    if (request.headers.get("x-ai-provider") !== config.provider)
+      return json(
+        {
+          error:
+            "O fornecedor de IA mudou. Recarrega a página para veres quem recebe a fotografia.",
+        },
+        409,
+      );
     if (!config.apiKey)
       return json(
         {

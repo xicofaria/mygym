@@ -1,28 +1,133 @@
 "use client";
-import { useState, type RefObject } from "react";
+import Link from "next/link";
+import { useRef, useState, type RefObject } from "react";
 import { parseWeight } from "@/lib/decimal";
-import type { CalorieGoal } from "@/lib/nutrition";
-import { fmt } from "./format";
+import {
+  goalInputSchema,
+  type DailyGoal,
+  type GoalInput,
+} from "@/lib/nutrition";
+import {
+  decimalInput,
+  fmtDate,
+  fmtKcal,
+  fmtKg,
+  fmtNumber,
+  fmtUnit,
+} from "@/lib/format";
+import {
+  PROTEIN_REFERENCE_PER_KG,
+  proteinGrams,
+  type ReferenceWeight,
+} from "@/lib/protein-goal";
+
+type ProteinMode = NonNullable<GoalInput["protein"]>["mode"];
+
+const fieldErrors = {
+  kcal: "Indica uma meta entre 100 e 10 000 kcal.",
+  tolerance: "Indica uma margem entre 0 e 30 %.",
+  grams: "Indica uma meta de proteína entre 10 e 500 g.",
+  perKg: "Indica um valor entre 0,5 e 4 g por kg.",
+};
 
 export function GoalForm({
+  date,
   today,
+  dayGoal,
   currentGoal,
+  weight,
   openGoal,
   pending,
   goalDetailsRef,
   goalFieldRef,
   onSave,
 }: {
+  /** Day on screen, which may be earlier than the day the goal starts. */
+  date: string;
   today: string;
-  currentGoal: CalorieGoal | null;
+  dayGoal: DailyGoal | null;
+  currentGoal: DailyGoal | null;
+  /** What a g/kg target is resolved with; null before the first weigh-in. */
+  weight: ReferenceWeight | null;
   openGoal: boolean;
   pending: boolean;
   goalDetailsRef: RefObject<HTMLDetailsElement | null>;
   goalFieldRef: RefObject<HTMLInputElement | null>;
-  onSave: (kcal: number, tolerance: number) => void;
+  onSave: (goal: GoalInput) => void;
 }) {
-  const [goalInput, setGoalInput] = useState("");
-  const [tolerance, setTolerance] = useState("10");
+  const [kcal, setKcal] = useState(
+    currentGoal ? decimalInput(currentGoal.kcal) : "",
+  );
+  const [tolerance, setTolerance] = useState(
+    decimalInput(currentGoal?.tolerance ?? 10),
+  );
+  const [mode, setMode] = useState<ProteinMode>(
+    currentGoal?.proteinPerKg != null
+      ? "perKg"
+      : currentGoal?.proteinG != null
+        ? "grams"
+        : "none",
+  );
+  const [protein, setProtein] = useState(() => {
+    const saved = currentGoal?.proteinPerKg ?? currentGoal?.proteinG;
+    return saved == null ? "" : decimalInput(saved);
+  });
+  const [error, setError] = useState<{
+    field: "kcal" | "tolerance" | "protein";
+    message: string;
+  } | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const perKg = parseWeight(protein);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    // "2.200" reads as 2,2: a decimal separator followed by three digits is
+    // never what anyone means for a whole day of energy.
+    if (/^\d{1,3}([.,\s]\d{3})+$/.test(kcal.trim())) {
+      setError({
+        field: "kcal",
+        message: `Escreve ${kcal.replace(/\D/g, "")}, sem separador de milhares.`,
+      });
+      goalFieldRef.current?.focus();
+      return;
+    }
+    const parsed = goalInputSchema.safeParse({
+      kcal: parseWeight(kcal),
+      tolerance: parseWeight(tolerance),
+      protein: mode === "none" ? { mode } : { mode, value: parseWeight(protein) },
+    });
+    if (parsed.success) {
+      setError(null);
+      onSave(parsed.data);
+      return;
+    }
+    const path = parsed.error.issues[0].path[0];
+    const field =
+      path === "kcal" || path === "tolerance" ? path : ("protein" as const);
+    setError({
+      field,
+      message:
+        field === "protein"
+          ? fieldErrors[mode === "perKg" ? "perKg" : "grams"]
+          : fieldErrors[field],
+    });
+    formRef.current?.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus();
+  }
+  const invalid = (field: string) =>
+    error?.field === field
+      ? { "aria-invalid": true, "aria-describedby": "goal-error" }
+      : {};
+  const errorText = (field: string) =>
+    error?.field === field && (
+      <p
+        id="goal-error"
+        role="alert"
+        className="mt-1 text-sm text-red-700 dark:text-red-400"
+      >
+        {error.message}
+      </p>
+    );
+
   return (
     <details
       id="calorie-goal"
@@ -30,45 +135,122 @@ export function GoalForm({
       open={openGoal || undefined}
       className="border-t border-black/10 pt-4 dark:border-white/10"
     >
-      <summary className="cursor-pointer font-semibold">
+      <summary className="cursor-pointer py-2.5 font-semibold">
         Definir meta diária
       </summary>
       <form
+        ref={formRef}
+        noValidate
         className="mt-3 flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave(parseWeight(goalInput), parseWeight(tolerance));
-        }}
+        onSubmit={submit}
       >
         <p className="text-xs text-zinc-500">
-          A alteração aplica-se a partir de hoje ({today}); dias anteriores
+          A alteração aplica-se a partir de hoje ({fmtDate(today)}); dias anteriores
           mantêm as metas históricas.{" "}
-          {currentGoal ? `Meta atual: ${fmt(currentGoal.kcal)} kcal.` : ""}
+          {currentGoal ? `Meta atual: ${fmtKcal(currentGoal.kcal)}.` : ""}
         </p>
+        {date !== today && (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            Estás a ver {fmtDate(date)}, que{" "}
+            {dayGoal
+              ? `mantém a meta de ${fmtKcal(dayGoal.kcal)}`
+              : "continua sem meta"}
+            . Guardar só muda a meta de hoje em diante.
+          </p>
+        )}
+        <div>
+          <label className="label">
+            Meta (kcal)
+            <input
+              ref={goalFieldRef}
+              name="kcal"
+              className="input"
+              inputMode="decimal"
+              value={kcal}
+              onChange={(e) => setKcal(e.target.value)}
+              placeholder="Definida por ti"
+              {...invalid("kcal")}
+            />
+          </label>
+          {errorText("kcal")}
+        </div>
+        <div>
+          <label className="label">
+            Margem da meta (%)
+            <input
+              name="tolerance"
+              className="input"
+              inputMode="decimal"
+              value={tolerance}
+              onChange={(e) => setTolerance(e.target.value)}
+              {...invalid("tolerance")}
+            />
+          </label>
+          {errorText("tolerance")}
+        </div>
         <label className="label">
-          Meta (kcal)
-          <input
-            ref={goalFieldRef}
-            autoFocus={openGoal}
+          Meta de proteína (opcional)
+          <select
             className="input"
-            inputMode="decimal"
-            required
-            value={goalInput}
-            onChange={(e) => setGoalInput(e.target.value)}
-            placeholder="Definida por ti"
-          />
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value as ProteinMode);
+              setProtein("");
+              setError(null);
+            }}
+          >
+            <option value="none">Sem meta de proteína</option>
+            <option value="grams">Gramas por dia</option>
+            <option value="perKg" disabled={!weight}>
+              Gramas por kg de peso
+            </option>
+          </select>
         </label>
-        <label className="label">
-          Margem da meta (%)
-          <input
-            className="input"
-            inputMode="decimal"
-            required
-            value={tolerance}
-            onChange={(e) => setTolerance(e.target.value)}
-          />
-        </label>
-        <button className="btn-primary" disabled={pending}>
+        {mode !== "none" && (
+          <div>
+            <label className="label">
+              {mode === "perKg" ? "Proteína (g por kg)" : "Proteína (g por dia)"}
+              <input
+                name="protein"
+                className="input"
+                inputMode="decimal"
+                value={protein}
+                onChange={(e) => setProtein(e.target.value)}
+                {...invalid("protein")}
+              />
+            </label>
+            {errorText("protein")}
+            {mode === "perKg" && weight && (
+              <p role="status" className="mt-1 text-sm">
+                {Number.isFinite(perKg)
+                  ? `São ${fmtUnit(proteinGrams(perKg, weight.kg), "g", 0)} por dia com ${fmtKg(weight.kg)}`
+                  : `Calculada com ${fmtKg(weight.kg)}`}
+                , a média dos 7 dias até {fmtDate(weight.dateKey)}. Os gramas
+                ficam fixos até voltares a guardar a meta.
+              </p>
+            )}
+          </div>
+        )}
+        <p className="text-xs text-zinc-500">
+          Para quem treina força, a referência habitual é de{" "}
+          {fmtNumber(PROTEIN_REFERENCE_PER_KG.min)}–
+          {fmtUnit(PROTEIN_REFERENCE_PER_KG.max, "g")} de proteína por kg de peso
+          por dia
+          {weight
+            ? ` (${fmtNumber(proteinGrams(PROTEIN_REFERENCE_PER_KG.min, weight.kg), 0)}–${fmtUnit(proteinGrams(PROTEIN_REFERENCE_PER_KG.max, weight.kg), "g", 0)} com o teu peso)`
+            : ""}
+          . É informação geral, não aconselhamento médico: a meta é tua.
+        </p>
+        {!weight && (
+          <p className="text-xs text-zinc-500">
+            Para usares gramas por kg, regista primeiro o teu peso em{" "}
+            <Link href="/body" className="underline">
+              Corpo
+            </Link>
+            .
+          </p>
+        )}
+        <button className="btn-primary min-h-11" disabled={pending}>
           Guardar meta
         </button>
       </form>

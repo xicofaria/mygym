@@ -1,8 +1,8 @@
-export const metadata = { title: "Termos — Gym Tracker" };
+export const metadata = { title: "Termos" };
 
 export default function TermsPage() {
   return (
-    <main className="mx-auto w-full max-w-2xl px-6 py-12">
+    <main className="mx-auto w-full max-w-2xl px-6 py-safe-12">
       <h1 className="text-2xl font-bold tracking-tight">Termos de utilização</h1>
       <div className="mt-6 flex flex-col gap-4 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
         <p>
@@ -10,7 +10,7 @@ export default function TermsPage() {
           corporais e calorias. Ao criar uma conta aceitas estes termos.
         </p>
         <p>
-          <strong>1. Conta.</strong> É responsável por manter a tua
+          <strong>1. Conta.</strong> És responsável por manter a tua
           palavra-passe segura. Uma conta por pessoa; os dados são privados da
           tua conta.
         </p>

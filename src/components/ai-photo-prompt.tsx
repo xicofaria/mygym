@@ -1,6 +1,14 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
+import type { AIProvider } from "@/lib/ai-config";
+
+/** Who receives the photo, for the notice shown before every analysis. */
+export function photoRecipient(provider: AIProvider): string {
+  return provider === "openrouter"
+    ? "ao OpenRouter e ao fornecedor que executar o modelo"
+    : "à OpenAI";
+}
 
 /**
  * Entrada única para os fluxos de IA por fotografia (máquinas e alimentos).
@@ -16,6 +24,8 @@ export function AIPhotoPrompt({
   hasPhoto = false,
   disabled = false,
   headingLevel = 2,
+  hideSources = false,
+  libraryRef,
   onFile,
   children,
 }: {
@@ -31,11 +41,16 @@ export function AIPhotoPrompt({
   hasPhoto?: boolean;
   disabled?: boolean;
   headingLevel?: 2 | 3;
+  /** The result below already offers another photo; do not ask twice. */
+  hideSources?: boolean;
+  /** Lets the result reopen the picker (camera or gallery, on phones). */
+  libraryRef?: RefObject<HTMLInputElement | null>;
   onFile: (file: File) => void;
   children?: ReactNode;
 }) {
   const camera = useRef<HTMLInputElement>(null);
-  const library = useRef<HTMLInputElement>(null);
+  const ownLibrary = useRef<HTMLInputElement>(null);
+  const library = libraryRef ?? ownLibrary;
   const Heading = headingLevel === 3 ? "h3" : "h2";
   const accept = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 
@@ -90,7 +105,7 @@ export function AIPhotoPrompt({
           if (file) onFile(file);
         }}
       />
-      <div className="flex flex-wrap gap-2">
+      {!hideSources && <div className="flex flex-wrap gap-2">
         <button
           type="button"
           className="btn-ghost min-h-12 flex-1"
@@ -107,7 +122,7 @@ export function AIPhotoPrompt({
         >
           {hasPhoto ? "Escolher outra imagem" : "Escolher imagem"}
         </button>
-      </div>
+      </div>}
       {children}
     </section>
   );

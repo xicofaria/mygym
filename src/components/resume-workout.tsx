@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { fmtDate, fmtInstant } from "@/lib/format";
 import { listWorkoutDrafts } from "@/lib/workout-draft";
 
 export function ResumeWorkout({ userId }: { userId: number }) {
@@ -20,14 +21,16 @@ export function ResumeWorkout({ userId }: { userId: number }) {
     };
   }, [userId]);
   if (!drafts.length) return null;
-  return <section aria-label="Treinos por guardar" className="card flex flex-col gap-3">
-    <h2 className="font-semibold">Treinos por guardar</h2>
-    <p className="text-xs text-zinc-500">Rascunhos neste dispositivo. Ainda não estão guardados no servidor.</p>
+  return <section aria-label="Treino por guardar" className="card flex flex-col gap-3">
+    <h2 className="font-semibold">{drafts.length === 1 ? "Treino por guardar" : "Treinos por guardar"}</h2>
+    <p className="text-xs text-zinc-500">{drafts.length === 1
+      ? "Rascunho neste dispositivo. Ainda não está guardado no servidor."
+      : "Rascunhos neste dispositivo. Ainda não estão guardados no servidor."}</p>
     {drafts.map(draft => <div key={draft.key}>
-      <Link className="font-medium text-indigo-600 underline dark:text-indigo-400" href={draft.href}>
-        Continuar treino de {draft.date.split("-").reverse().join("/")}
+      <Link className="inline-flex min-h-11 items-center font-medium text-indigo-600 underline dark:text-indigo-400" href={draft.href}>
+        Continuar treino de {fmtDate(draft.date)}
       </Link>
-      <p className="text-xs text-zinc-500">Guardado localmente em {new Date(draft.savedAt).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })}</p>
+      <p className="text-xs text-zinc-500">Guardado localmente em {fmtInstant(new Date(draft.savedAt))}</p>
     </div>)}
   </section>;
 }

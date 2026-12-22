@@ -160,32 +160,85 @@ export type FoodProduct = z.infer<typeof productSchema> & {
   id: number;
   hasPhoto: boolean;
 };
+/**
+ * Provenance follows what the model declared, not the mode that was asked for:
+ * a table read in full is not an estimate just because estimates were allowed.
+ */
+export function analysisSource(
+  details: ProductDetails,
+): "label-ai" | "estimate-ai" {
+  return details.nutrientEstimates.length === 0 &&
+    details.nutritionReference?.origin === "label"
+    ? "label-ai"
+    : "estimate-ai";
+}
+export type PortionMode = "pieces" | "package" | "serving";
+type ProductDetails = z.infer<typeof productDetailsSchema>;
+/** g/ml of one label serving; null when the label was not read per serving. */
+export function servingQuantity(details: ProductDetails): number | null {
+  return details.nutritionReference?.kind === "serving"
+    ? details.nutritionReference.quantity
+    : null;
+}
+/** Grams or millilitres one entry can hold, however it was counted. */
+export const MAX_ENTRY_QUANTITY = 10_000;
 export function portionQuantity(
   amount: number,
-  mode: "weight" | "package" | "pieces",
-  details: z.infer<typeof productDetailsSchema>,
+  mode: "weight" | PortionMode,
+  details: ProductDetails,
 ) {
-  const factor =
-    mode === "weight"
-      ? 1
-      : mode === "package"
-        ? details.packageQuantity
-        : details.pieceQuantity;
+  const factor = {
+    weight: 1,
+    package: details.packageQuantity,
+    pieces: details.pieceQuantity,
+    serving: servingQuantity(details),
+  }[mode];
   const quantity = factor === null ? NaN : amount * factor;
   return Number.isFinite(quantity) &&
     amount > 0 &&
     quantity > 0 &&
-    quantity <= 10000
+    quantity <= MAX_ENTRY_QUANTITY
     ? quantity
     : NaN;
 }
-export const meals = ["Pequeno-almoço", "Almoço", "Jantar", "Lanches"] as const;
-const diaryPortionSchema = z.object({
-  mode: z.enum(["pieces", "package"]),
-  amount: z.number().finite().positive().max(10000),
-  unitQuantity: z.number().finite().positive().max(10000),
-  estimated: z.boolean(),
+/** In the order of the day; the stored value is the name. */
+export const meals = ["Pequeno-almoço", "Almoço", "Lanches", "Jantar"] as const;
+export type Meal = (typeof meals)[number];
+export function mealForHour(hour: number): Meal {
+  if (hour < 11) return "Pequeno-almoço";
+  if (hour < 15) return "Almoço";
+  if (hour < 19) return "Lanches";
+  return "Jantar";
+}
+/** Catching up on a past day goes meal by meal: start at the first empty one. */
+export function firstEmptyMeal(entries: { meal: string }[]): Meal {
+  return (
+    meals.find((meal) => !entries.some((entry) => entry.meal === meal)) ??
+    "Lanches"
+  );
+}
+const count = z.number().finite().positive().max(10000);
+const diaryPortionSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.enum(["pieces", "package"]),
+    amount: count,
+    unitQuantity: count,
+    estimated: z.boolean(),
+  }),
+  // The weight of a serving belongs to the label, so it is never sent.
+  z.object({ mode: z.literal("serving"), amount: count }),
+]);
+/**
+ * A product as it was consumed. `portion` keeps how it was counted, so that
+ * "2 unidades" can be shown, edited and repeated as such; without it the entry
+ * was measured in g/ml or predates the field. `quantity` stays authoritative.
+ */
+export const entrySnapshotSchema = productSchema.extend({
+  portion: z
+    .object({ mode: z.enum(["pieces", "package", "serving"]), amount: count })
+    .optional(),
 });
+export type EntrySnapshot = z.infer<typeof entrySnapshotSchema>;
 export const entryInputSchema = z.object({
   productId: z.number().int().positive(),
   date: z.string().refine(isDateKey),
@@ -193,27 +246,40 @@ export const entryInputSchema = z.object({
   quantity: z.number().finite().positive().max(10000),
   portion: diaryPortionSchema.optional(),
 });
+export type DiaryPortion = z.infer<typeof diaryPortionSchema>;
+/** The reviewed weight of one unit or package, as product details. */
+export function portionDetails(portion: DiaryPortion): Partial<ProductDetails> {
+  if (portion.mode === "serving") return {};
+  return portion.mode === "pieces"
+    ? {
+        pieceQuantity: portion.unitQuantity,
+        pieceEstimated: portion.estimated,
+      }
+    : {
+        packageQuantity: portion.unitQuantity,
+        packageEstimated: portion.estimated,
+      };
+}
 export function applyDiaryPortion(
-  snapshot: z.infer<typeof productSchema>,
+  source: EntrySnapshot,
   quantity: number,
-  portion?: z.infer<typeof diaryPortionSchema>,
-) {
+  portion?: DiaryPortion,
+): { snapshot: EntrySnapshot; quantity: number } {
+  // An edited entry may switch from units to grams: drop its previous count.
+  const { portion: _previous, ...snapshot } = source;
+  void _previous;
   if (!portion) return { snapshot, quantity };
-  const details = {
-    ...snapshot.details,
-    ...(portion.mode === "pieces"
-      ? {
-          pieceQuantity: portion.unitQuantity,
-          pieceEstimated: portion.estimated,
-        }
-      : {
-          packageQuantity: portion.unitQuantity,
-          packageEstimated: portion.estimated,
-        }),
-  };
+  const details = { ...snapshot.details, ...portionDetails(portion) };
   const converted = portionQuantity(portion.amount, portion.mode, details);
   if (!Number.isFinite(converted)) throw new Error("Invalid portion");
-  return { snapshot: { ...snapshot, details }, quantity: converted };
+  return {
+    snapshot: {
+      ...snapshot,
+      details,
+      portion: { mode: portion.mode, amount: portion.amount },
+    },
+    quantity: converted,
+  };
 }
 export type FoodEntry = {
   id: number;
@@ -221,13 +287,37 @@ export type FoodEntry = {
   date: string;
   meal: string;
   quantity: number;
-  snapshot: z.infer<typeof productSchema>;
+  snapshot: EntrySnapshot;
 };
 export type CalorieGoal = {
   effectiveFrom: string;
   kcal: number;
   tolerance: number;
 };
+/** What the diary compares a day with. `proteinPerKg` only records how `proteinG` was chosen. */
+export type DailyGoal = CalorieGoal & {
+  proteinG: number | null;
+  proteinPerKg: number | null;
+};
+export const goalInputSchema = z.object({
+  kcal: z.number().finite().min(100).max(10000),
+  tolerance: z.number().finite().min(0).max(30),
+  // Absent keeps the target in force; "none" removes it from today on.
+  protein: z
+    .discriminatedUnion("mode", [
+      z.object({ mode: z.literal("none") }),
+      z.object({
+        mode: z.literal("grams"),
+        value: z.number().finite().min(10).max(500),
+      }),
+      z.object({
+        mode: z.literal("perKg"),
+        value: z.number().finite().min(0.5).max(4),
+      }),
+    ])
+    .optional(),
+});
+export type GoalInput = z.infer<typeof goalInputSchema>;
 export function scaleNutrition(
   nutrients: Nutrients,
   quantity: number,
@@ -239,6 +329,8 @@ export function scaleNutrition(
     ]),
   ) as Nutrients;
 }
+/** Water or coffee: without energy, an unstated macro can only be zero. */
+const energyKeys: readonly string[] = ["protein", "carbs", "fat"];
 export function nutritionTotal(entries: FoodEntry[]) {
   const totals = {
     ...emptyNutrients,
@@ -254,13 +346,17 @@ export function nutritionTotal(entries: FoodEntry[]) {
   for (const entry of entries) {
     const scaled = scaleNutrition(entry.snapshot.nutrients, entry.quantity);
     for (const key of nutrientKeys) {
-      if (scaled[key] === null) incomplete.add(key);
-      else totals[key] += scaled[key];
+      if (scaled[key] === null) {
+        if (scaled.kcal !== 0 || !energyKeys.includes(key)) incomplete.add(key);
+      } else totals[key] += scaled[key];
     }
   }
   return { totals, incomplete: [...incomplete] };
 }
-export function goalForDate(goals: CalorieGoal[], date: string) {
+export function goalForDate<T extends { effectiveFrom: string }>(
+  goals: T[],
+  date: string,
+): T | null {
   return (
     goals
       .filter((goal) => goal.effectiveFrom <= date)
@@ -271,6 +367,10 @@ export function goalForDate(goals: CalorieGoal[], date: string) {
 export function withinGoal(kcal: number, goal: CalorieGoal): boolean {
   const margin = (goal.kcal * goal.tolerance) / 100;
   return kcal >= goal.kcal - margin && kcal <= goal.kcal + margin;
+}
+/** Past the tolerance band, not merely past the number. */
+export function aboveGoal(kcal: number, goal: CalorieGoal): boolean {
+  return kcal > goal.kcal * (1 + goal.tolerance / 100);
 }
 export function dayResult(
   kcal: number,

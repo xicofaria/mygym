@@ -1,29 +1,63 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { readLocalDraft, writeLocalDraft } from "@/lib/local-draft";
+import {
+  DEFAULT_REST,
+  extendRest,
+  FINISHED_VISIBLE_MS,
+  fmtRest,
+  isRestTimer,
+  pauseRest,
+  resetRest,
+  REST_PRESETS,
+  restView,
+  startRest,
+  type RestTimer as Rest,
+} from "@/lib/rest-timer";
 
-type Timer = { deadline: number | null; remaining: number };
-function isTimer(value: unknown): value is Timer {
-  if (!value || typeof value !== "object") return false;
-  const timer = value as Timer;
-  return (
-    (timer.deadline === null ||
-      (Number.isFinite(timer.deadline) && timer.deadline > 0)) &&
-    Number.isFinite(timer.remaining) &&
-    timer.remaining >= 0 &&
-    timer.remaining <= 3600
-  );
-}
+/** A vibration for a rest that ended with the screen off would come too late. */
+const VIBRATION_WINDOW_MS = 3000;
 
-/** Absolute deadlines keep the countdown correct when the browser sleeps. */
-export function RestTimer({ userId }: { userId: number }) {
+export type RestTimerHandle = {
+  /** A set was finished: starts the rest unless automatic start is off. */
+  setDone: () => void;
+};
+
+/**
+ * Pill of the fixed bar of the workout form. It keeps its own ticks, so the
+ * form does not render every half second.
+ */
+export function RestTimer({
+  userId,
+  ref,
+}: {
+  userId: number;
+  ref: Ref<RestTimerHandle>;
+}) {
   const key = `gym-tracker:rest:user-${userId}`;
-  const [timer, setTimer] = useState<Timer>({ deadline: null, remaining: 90 });
+  const panelId = useId();
+  const [timer, setTimer] = useState(DEFAULT_REST);
   const [now, setNow] = useState(0);
   const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState(false);
+  const pillRef = useRef<HTMLButtonElement>(null);
+  /** The button that closed it goes away with the panel: focus must not. */
+  function close() {
+    setOpen(false);
+    pillRef.current?.focus({ preventScroll: true });
+  }
+
   useEffect(() => {
-    const saved = readLocalDraft(localStorage, key, isTimer);
+    const saved = readLocalDraft(localStorage, key, isRestTimer);
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
@@ -31,85 +65,179 @@ export function RestTimer({ userId }: { userId: number }) {
       setNow(Date.now());
       setReady(true);
     });
-    const interval = setInterval(() => setNow(Date.now()), 500);
     return () => {
       cancelled = true;
-      clearInterval(interval);
     };
   }, [key]);
-  const seconds =
-    timer.deadline === null
-      ? timer.remaining
-      : Math.max(0, Math.ceil((timer.deadline - now) / 1000));
-  const running = timer.deadline !== null && seconds > 0;
+
+  const { deadline } = timer;
+  useEffect(() => {
+    if (deadline === null) return;
+    let ended = false;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      const instant = Date.now();
+      setNow(instant);
+      if (ended || instant < deadline) return;
+      ended = true;
+      // Nothing moves any more: only the end of "finished" is left to show.
+      clearInterval(interval);
+      const visible = deadline + FINISHED_VISIBLE_MS - instant;
+      if (visible > 0) expiry = setTimeout(tick, visible);
+      if (instant - deadline < VIBRATION_WINDOW_MS && "vibrate" in navigator)
+        navigator.vibrate([200, 100, 200]);
+    };
+    const interval = setInterval(tick, 500);
+    // Unlocking the phone must not show the old time until the next tick.
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(expiry);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [deadline]);
+
   const change = useCallback(
-    (next: Timer) => {
+    (next: Rest) => {
       setNow(Date.now());
       setTimer(next);
       writeLocalDraft(localStorage, key, next);
     },
     [key],
   );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      setDone: () => {
+        if (timer.autoStart) change(startRest(timer, Date.now()));
+      },
+    }),
+    [change, timer],
+  );
+
+  const { phase, seconds } = restView(timer, now);
+  const running = phase === "running";
+  const tone =
+    phase === "finished"
+      ? "bg-emerald-700 text-white"
+      : running
+        ? "bg-indigo-600/15 text-indigo-800 dark:bg-indigo-400/20 dark:text-indigo-200"
+        : "bg-black/5 text-zinc-700 dark:bg-white/10 dark:text-zinc-200";
+
   return (
     <section
       aria-label="Temporizador de descanso"
-      className="flex flex-col gap-3 border-y border-black/10 py-4 dark:border-white/10"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) close();
+      }}
     >
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold">Descanso</h2>
-        <output
-          aria-label="Tempo de descanso"
-          className="text-3xl font-semibold tabular-nums"
+      {open && (
+        <div
+          id={panelId}
+          className="card absolute inset-x-4 bottom-full mb-2 flex flex-col gap-3 shadow-lg"
         >
-          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-        </output>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {[60, 90, 120].map((duration) => (
-          <button
-            key={duration}
-            type="button"
-            className="btn-ghost"
-            disabled={!ready}
-            onClick={() => change({ deadline: null, remaining: duration })}
-          >
-            {duration}s
-          </button>
-        ))}
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Descanso</h2>
+            <button
+              type="button"
+              className="-m-2 min-h-11 px-3 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+              onClick={close}
+            >
+              Fechar
+            </button>
+          </div>
+          <div className="grid grid-cols-5 gap-2">
+            {REST_PRESETS.map((duration) => (
+              <button
+                key={duration}
+                type="button"
+                className="btn-ghost min-h-12 px-0 tabular-nums aria-pressed:bg-indigo-600 aria-pressed:text-white"
+                aria-label={`Descansar ${duration} segundos`}
+                aria-pressed={timer.duration === duration}
+                onClick={() => {
+                  change(startRest({ ...timer, duration }, Date.now()));
+                  close();
+                }}
+              >
+                {fmtRest(duration)}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className="btn-ghost min-h-11"
+              onClick={() =>
+                change(
+                  running
+                    ? pauseRest(timer, Date.now())
+                    : startRest(
+                        timer,
+                        Date.now(),
+                        phase === "paused" ? seconds : undefined,
+                      ),
+                )
+              }
+            >
+              {running ? "Pausar" : phase === "paused" ? "Continuar" : "Iniciar"}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost min-h-11"
+              onClick={() => change(resetRest(timer))}
+            >
+              Repor
+            </button>
+          </div>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="h-5 w-5 shrink-0 accent-indigo-600"
+              checked={timer.autoStart}
+              onChange={(event) =>
+                change({ ...timer, autoStart: event.target.checked })
+              }
+            />
+            Iniciar quando marco uma série como feita
+          </label>
+        </div>
+      )}
+      <div className={`flex h-12 items-stretch rounded-xl ${tone}`}>
         <button
           type="button"
-          className="btn-primary"
+          className="w-11 rounded-l-xl text-sm font-medium disabled:opacity-50"
+          aria-label="Menos 15 segundos de descanso"
           disabled={!ready}
-          onClick={() => {
-            const remaining =
-              timer.deadline === null
-                ? timer.remaining
-                : Math.max(0, Math.ceil((timer.deadline - Date.now()) / 1000));
-            change(
-              running
-                ? { deadline: null, remaining }
-                : {
-                    deadline: Date.now() + (remaining || 90) * 1000,
-                    remaining: remaining || 90,
-                  },
-            );
-          }}
+          onClick={() => change(extendRest(timer, Date.now(), -15))}
         >
-          {running ? "Pausar descanso" : "Iniciar descanso"}
+          −15
+        </button>
+        <button
+          ref={pillRef}
+          type="button"
+          className="w-16 leading-tight tabular-nums"
+          aria-label={`Descanso ${fmtRest(seconds)}`}
+          aria-expanded={open}
+          aria-controls={panelId}
+          disabled={!ready}
+          onClick={() => setOpen(!open)}
+        >
+          <span className="block text-[11px] font-medium">Descanso</span>
+          <span className="block font-semibold">{fmtRest(seconds)}</span>
         </button>
         <button
           type="button"
-          className="btn-ghost"
+          className="w-11 rounded-r-xl text-sm font-medium disabled:opacity-50"
+          aria-label="Mais 15 segundos de descanso"
           disabled={!ready}
-          onClick={() => change({ deadline: null, remaining: 90 })}
+          onClick={() => change(extendRest(timer, Date.now(), 15))}
         >
-          Repor
+          +15
         </button>
       </div>
-      <p role="status" className="text-xs text-zinc-500">
-        {ready && timer.deadline !== null && seconds === 0
-          ? "Descanso terminado."
-          : "O temporizador não altera nem guarda as séries."}
+      <p role="status" className="sr-only">
+        {phase === "finished" ? "Descanso terminado." : ""}
       </p>
     </section>
   );

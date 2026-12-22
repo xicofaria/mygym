@@ -1,27 +1,32 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { exercisesHref, readExercisesView } from "@/lib/exercise-list";
 import { getExerciseProgression } from "@/lib/exercise-queries";
-import { PageHeader, StatCard } from "@/components/ui";
-import { ProgressChart } from "@/components/progress-chart";
-import { fmtDate } from "@/lib/format";
+import { AddExercise } from "@/components/add-exercise";
+import { ExerciseProgress } from "@/components/exercise-progress";
+import { PageHeader } from "@/components/ui";
+import { fmtDate, plural } from "@/lib/format";
+import { recordGainText } from "@/lib/weekly-report-text";
+import { workoutsHref } from "@/lib/workouts-href";
+
+export const metadata = { title: "Evolução do exercício" };
 
 export default async function ExerciseDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireUser();
   const { id } = await params;
   const exerciseId = Number(id);
-  const { exercise, points } = await getExerciseProgression(
+  const { exercise, points, history, onlyWarmups } = await getExerciseProgression(
     exerciseId,
     (await requireUser()).id,
   );
   if (!exercise) notFound();
-
-  const bestWeight = points.reduce((m, p) => Math.max(m, p.maxWeight), 0);
-  const best1RM = points.reduce((m, p) => Math.max(m, p.best1RM), 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -29,66 +34,65 @@ export default async function ExerciseDetailPage({
         title={exercise.name}
         subtitle="A tua progressão"
         action={
-          <Link href="/exercises" className="btn-ghost">
+          <Link
+            href={exercisesHref(readExercisesView(await searchParams))}
+            className="btn-ghost"
+          >
             Voltar
           </Link>
         }
       />
 
-      {points.length === 0 ? (
+      {exercise.userId != null && (
+        <div>
+          <AddExercise exercise={exercise} />
+        </div>
+      )}
+
+      {history.length === 0 ? (
         <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          Ainda não há séries registadas para este exercício. Regista um treino
-          que o inclua para veres a tua progressão.
+          {onlyWarmups
+            ? "Até agora só registaste séries de aquecimento, que não contam para a progressão."
+            : "Ainda não há séries registadas para este exercício. Regista um treino que o inclua para veres a tua progressão."}
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-3">
-            <StatCard label="Melhor série" value={`${bestWeight}kg`} />
-            <StatCard label="1RM estimado" value={`${best1RM}kg`} />
-            <StatCard label="Sessões" value={points.length} />
-          </div>
-
-          <div className="card">
-            <div className="stat-label mb-1">Peso máximo e 1RM estimado</div>
-            <ProgressChart
-              data={points}
-              unit="kg"
-              lines={[
-                { key: "maxWeight", name: "Peso máximo" },
-                { key: "best1RM", name: "1RM estimado", color: "#059669" },
-              ]}
-            />
-          </div>
-
-          <div className="card">
-            <div className="stat-label mb-1">Volume por sessão</div>
-            <ProgressChart
-              data={points}
-              unit="kg"
-              lines={[{ key: "volume", name: "Volume", color: "#db2777" }]}
-              height={160}
-            />
-          </div>
+          {points.length > 0 && (
+            <ExerciseProgress measure={exercise.measure} points={points} />
+          )}
 
           <section>
             <h2 className="mb-2 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
               Histórico
             </h2>
             <div className="card divide-y divide-black/5 p-0 dark:divide-white/10">
-              {[...points].reverse().map((p) => (
-                <div
-                  key={p.workoutId}
-                  className="flex items-center justify-between px-4 py-3 text-sm"
-                >
-                  <span className="text-zinc-500 dark:text-zinc-400">
-                    {fmtDate(p.date)}
-                  </span>
-                  <span className="font-medium">{p.topSet}</span>
-                  <span className="text-zinc-500 dark:text-zinc-400">
-                    {p.volume.toLocaleString()}kg vol.
-                  </span>
-                </div>
-              ))}
+              {[...history]
+                .reverse()
+                .map(({ workoutId, date, text, sets, record }) => (
+                  <Link
+                    key={workoutId}
+                    href={workoutsHref({ date })}
+                    className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm hover:bg-black/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 dark:hover:bg-white/5"
+                  >
+                    <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400">
+                      {fmtDate(date)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium">{text}</span>
+                      {record && (
+                        <span className="block text-emerald-700 dark:text-emerald-400">
+                          {recordGainText({ ...record, measure: exercise.measure })}
+                        </span>
+                      )}
+                    </span>
+                    {sets != null && (
+                      <span className="shrink-0 text-zinc-500 dark:text-zinc-400">
+                        {plural(sets, "série", "séries")}
+                      </span>
+                    )}
+                    <span className="sr-only">, abrir o treino</span>
+                  </Link>
+                ))}
             </div>
           </section>
         </>

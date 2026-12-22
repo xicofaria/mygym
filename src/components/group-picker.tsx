@@ -5,11 +5,16 @@ import {
   MAX_GROUPS_PER_DAY,
   MAX_GROUP_NAME_LENGTH,
   MUSCLE_GROUP_SUGGESTIONS,
+  formatMuscleGroup,
+  knownMuscleGroup,
   normalizeGroupName,
 } from "@/lib/muscle-groups";
 
+/** As people read them: a stored "Dorsal" and a typed "Costas" are one group. */
 function sameGroup(a: string, b: string): boolean {
-  return a.toLocaleLowerCase("pt-PT") === b.toLocaleLowerCase("pt-PT");
+  const label = (group: string) =>
+    formatMuscleGroup(group).toLocaleLowerCase("pt-PT");
+  return label(a) === label(b);
 }
 
 /**
@@ -43,8 +48,9 @@ export function GroupPicker({
   }
 
   function addCustom() {
-    const name = normalizeGroupName(custom);
-    if (!name || full) return;
+    const typed = normalizeGroupName(custom);
+    if (!typed || full) return;
+    const name = knownMuscleGroup(typed);
     setCustom("");
     if (value.some((item) => sameGroup(item, name))) return;
     onChange([...value, name]);
@@ -62,13 +68,13 @@ export function GroupPicker({
               onClick={() => toggle(group)}
               aria-pressed={active}
               disabled={disabled || (full && !active)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40 ${
+              className={`min-h-11 min-w-11 rounded-full px-3 text-xs font-semibold transition-colors disabled:opacity-40 ${
                 active
                   ? "bg-indigo-600 text-white dark:bg-indigo-500"
                   : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/20"
               }`}
             >
-              {group}
+              {formatMuscleGroup(group)}
             </button>
           );
         })}

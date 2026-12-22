@@ -11,6 +11,8 @@ Public login, registration and recovery validate input without requiring a sessi
 
 **Routing.** `src/app/(app)/` is the protected area — its `layout.tsx` calls
 `requireUser()` and renders the app shell (header, account link, `BottomNav`).
+Signing out lives in `/conta`. Each page exports its own `metadata.title`; the root
+layout's template adds the app name.
 `/` and `/login` are public. `src/app/page.tsx` redirects based on session.
 
 **Reads vs. writes.** Reads live in per-area `src/lib/*-queries.ts` modules
@@ -21,7 +23,12 @@ in plain JS). Writes are **server actions colocated in each feature's
 `actions.ts`** — they `requireUser()`, validate with Zod, mutate via Drizzle,
 `revalidatePath(...)`, then `redirect(...)`. Client components call actions
 directly with **typed objects** for structured data (e.g. `createWorkout({ date,
-entries })`); public account forms also use `FormData`; inspect their current submit handlers.
+entries })`) through `useAction`; the login, registration, recovery, reset and
+`/conta` forms post `FormData` through `useFormAction`, both in `src/lib/use-action.ts`.
+When a call throws, `src/lib/action-failure.ts` chooses the wording: "no connection"
+only if the request got no answer (`TypeError` from `fetch`, or `navigator.onLine`
+false), otherwise that the operation could not be completed. A `digest` on the error
+proves the server answered. Components never write their own connection message.
 Multi-step writes must use a database transaction. Update and delete actions
 must re-read ownership from the signed-in user instead of trusting client data.
 
@@ -43,13 +50,24 @@ traseira e galeria), e entrega o `File` já escolhido via `onFile`; a preparaç�
 da imagem, a chamada e os estados ficam em quem o usa —
 `machine-photo-picker.tsx` e, nas calorias, `food-product-form.tsx` com
 `calories/use-photo-analysis.ts` e `calories/product-photo-section.tsx`. Um terceiro fluxo de IA
-deve reutilizar este cartão em vez de repetir a marcação, para que a IA se leia
+deve reutilizar este cartão (e `photoRecipient()`, a frase sobre quem recebe a
+imagem conforme `AIProvider`) em vez de repetir a marcação, para que a IA se leia
 sempre como o mesmo atalho opcional. O indicador de espera partilhado é
-`ai-thinking.tsx`.
+`ai-thinking.tsx`. Na identificação de máquinas, a revisão e criação do exercício
+sugerido pela IA é `suggested-exercise-form.tsx`, que chama `createExercise` via `useAction`.
+
+**Numbers, dates and plurals.** Everything shown to people goes through
+`src/lib/format.ts`: `fmtKg`/`fmtVolume`/`fmtKcal`/`fmtUnit`/`fmtNumber`, `fmtSet`
+("62,5 kg × 8"), `fmtDate` and friends, and `plural`. Prefilled decimal fields use
+`decimalInput`, which `parseWeight` reads back exactly. The helpers do not use
+`Intl` for output: pt-PT leaves "1500" ungrouped and separators vary by ICU
+version, which would break hydration. Thousands and units are joined by U+00A0,
+so exact string comparisons in unit tests must use it and E2E regexes need `\s`
+(Playwright normalizes it in string matchers).
 
 **Charts.** `src/components/progress-chart.tsx` is the only Recharts surface
 (`'use client'`); server pages pass plain `{ date, … }[]` arrays into it. Its
-`unit` prop is just the chart's display suffix (e.g. `"kg"`, `" cm"`) — not
+`unit` prop is just the chart's display suffix (e.g. `"kg"`, `"cm"`; `fmtUnit` adds the space) — not
 related to the (removed) per-exercise unit field. For a trend line with no axes
 or interaction, prefer `src/components/sparkline.tsx`: plain SVG, renders on the
 server, ships no JS.
@@ -65,13 +83,30 @@ carries a `goal`** (`down` for waist and body fat, `up` for chest/arm/thigh,
 `deltaTone()` maps a change plus its goal to good/bad/neutral colouring, so
 green never means "the number went down" by itself.
 
+**Weight trend.** The same module never presents the difference between two
+weigh-ins as weight change. `buildWeightTrend` feeds Corpo (selected range) and
+the dashboard (default range, three months): 7-day average as the line, one faded
+dot per weighed day. `weeklyWeightChange(weighIns, fromKey)` compares the seven
+days from `fromKey` with the seven before; pages pass "today minus six", a weekly
+report passes its Monday. Texts and card live in `weight-trend.tsx`; the counting
+rules are in [DOMAIN_RULES](DOMAIN_RULES.md#body-metric-input). In `ProgressChart`,
+`timeScale` spaces points by date and is opt-in: exercise charts stay per session.
+
+**Repeating a workout.** `/workouts/new?repeat=last` or `?repeat=<id>` (the "Repetir"
+link on every `WorkoutCard` and open `WorkoutRow`) suggests its sets, still to be confirmed, through `getWorkoutForRepeat`, scoped
+to the session user; an unknown or foreign ID opens the blank form. Warm-ups are kept
+and RIR is dropped. The draft scope carries the ID (`repeat:<id>`), so drafts of two
+repeated workouts never overwrite each other.
+
 **Workout templates.** `workoutTemplates` + `workoutTemplateExercises` (schema)
 are per-user, ordered lists of exercises with no reps/weight (e.g. "Treino de
-Pernas" → Squat, Leg Press). `getWorkoutTemplates`/`getWorkoutTemplate` in
-`workout-queries.ts` read them; `src/app/(app)/workouts/templates/` has the manage
-page + actions (`createTemplate`, `deleteTemplate`). `/workouts/new` accepts
-`?template=<id>`, fetches it server-side, and passes `initialRows` into
-`WorkoutForm` — the form is keyed on the template id
+Pernas" → Agachamento com barra, Prensa de pernas). `getWorkoutTemplates`/`getWorkoutTemplate` in
+`workout-queries.ts` read them; `src/app/(app)/workouts/templates/` has the list,
+the `new` and `[id]/edit` pages (one `TemplateForm`; `new?workout=<id>` starts from
+one of the user's workouts) and the actions (`createTemplate`, `updateTemplate`,
+`deleteTemplate`). `/workouts/new` accepts
+`?template=<id>`, fetches it server-side, and passes it as `start` to
+`WorkoutForm`, which lays out the last session of each exercise as suggestions — the form is keyed on the template id
 (`key={activeTemplate?.id ?? "blank"}`) so switching templates remounts it and
 actually resets state (a plain prop change would not, since `useState`'s
 initial value only applies on first mount).
@@ -91,47 +126,121 @@ another date clears the link in the update action. `/workouts` accepts
 (both strictly validated); a selected future day offers `PlanWorkoutForm`, and
 "Registar" links to `/workouts/new?date=…&template=…`, which prefills both.
 
+**Workout history.** `/workouts` lists `WorkoutRow`s, two lines each with the sets and
+actions inside a `<details>`, ten at first. The whole view lives in the URL
+(`src/lib/workouts-href.ts`: `month`, `date`, `exercise`, `show`), so going back
+restores it. "Mostrar mais treinos" raises `show` and the server renders the longer list:
+rows added on the client would survive a deletion and vanish on going back. A past
+`month` is an upper bound, which reaches old workouts without listing the newer ones.
+Month totals are counted in SQL. Row texts and records are pure functions in
+`src/lib/workout-summary.ts`. Below 1024 px the calendar folds to one week; above, a page
+marked `data-wide` gets two columns from the app layout. `registerHref` sends
+"+ Registar" to today's pending plan, or to the day when there are several.
+
 **Muscle groups & the weekly routine.** A plan says *what* it trains
 (`plannedWorkoutGroups`) independently of *which exercises* it starts from (the
 optional template). Groups are plain labels, not an entity — `MUSCLE_GROUP_SUGGESTIONS`
 in `src/lib/muscle-groups.ts` is only a shortcut, and any text the user types is
-equally valid, so never validate against the suggestion list.
+equally valid, so never validate against the suggestion list. Stored names are not
+always what is shown: "Dorsal" reads "Costas". Write a group on screen only through
+`formatMuscleGroup()`/`formatGroupNames()`, and never send their result to the server.
 `normalizeGroupNames()` (trim, collapse spaces, drop case-insensitive
 duplicates, cap at 8) is the single funnel every write goes through.
-`routineGroups` stores the recurring weekly split — one row per group per ISO
-weekday (1 = Monday … 7 = Sunday), and a weekday with no rows is a rest day.
-`applyRoutineToMonth` materializes it into planned workouts via the pure
-`planRoutineApplication()` in `src/lib/routine.ts`: **only days from today
-onward that have no plan yet**, so re-running it never duplicates or destroys
-anything. Editing `/workouts/routine` saves per weekday as you toggle chips
-(last write wins); there is no save button.
+The recurring weekly split has, per ISO weekday (1 = Monday … 7 = Sunday), either a
+template (`routineTemplates`, at most one) or loose groups (`routineGroups`, one row
+each); a weekday with neither is a rest day. `saveRoutineDay` replaces both sides,
+so they never coexist. `planRoutine` materializes it for the next 4, 8 or 12 weeks
+via the pure `planRoutineApplication()` in `src/lib/routine.ts`; the rules for what
+it may touch are in [DOMAIN_RULES](DOMAIN_RULES.md#routine-and-templates). Plans
+from a template store only `templateId`, so the calendar shows its name and
+"Registar" starts from its exercises. `RoutineEnding` on `/workouts` offers to plan
+more when the last routine plan is within 7 days. Editing `/workouts/routine` saves
+per weekday on every tap (last write wins); there is no save button.
+
+**Workout write modules.** Each resource has its own `"use server"` file:
+sessions (`createWorkout`, `updateWorkout`, `deleteWorkout`) in
+`workouts/actions.ts`, planned workouts in `workouts/plan-actions.ts`, the
+weekly routine in `workouts/routine/actions.ts` and templates in
+`workouts/templates/actions.ts`. A rollback whose message is the answer to the
+person (a plan already completed, a template removed meanwhile) throws
+`TransactionRollback` from `src/lib/transaction.ts` with that message.
+`groupNamesSchema` in `muscle-group-input.ts` holds the wire limits for groups.
 
 ## Contas e relatórios
 
 **Configuração inicial.** `users.onboarding_completed` (migração 0009) começa a
 `true` para contas existentes; o registo público cria novas contas com `false`.
-O dashboard apresenta `GettingStarted` até a pessoa concluir ou adiar o passo.
-`completeOnboarding` obtém a conta da sessão e altera apenas essa preferência.
-Guardar peso é uma ação independente, com validação/rascunho do formulário de
-medidas; adiar não exige dados corporais. Configurar alimentação abre
+O dashboard apresenta `GettingStarted` a essas contas até existirem peso e meta de
+calorias (guardados aqui, em Corpo ou em Calorias) ou até a pessoa tocar em «Saltar».
+`completeOnboarding` serve só o «Saltar»: obtém a conta da sessão e altera apenas
+essa preferência. O passo do peso pede um único campo, validado pelo schema das
+medidas e sem rascunho local; saltar não exige dados corporais. «Definir meta» abre
 `/calories?setup=goal`, que apenas apresenta/foca o formulário: não escreve uma
 meta nem aceita um dono fornecido no URL. A verificação de email continua intacta.
 
-**Feedback e preservação.** O catálogo reutiliza `getLastPerformanceByExercise`
-para separar a última sessão do máximo histórico. Os nomes em `WorkoutCard`
+**Página Exercícios.** `src/lib/exercise-list.ts` (puro, com testes) decide o que se
+lista: ao abrir, até 5 favoritos e 5 treinados há pouco; sem treinos, sugestões para
+começar; o resto só a pedido. Um filtro junta os grupos que as pessoas veem como um
+(Costas inclui Lombar) e soma-se à pesquisa; «Outros» só existe se algo ficasse fora.
+A vista vive no URL (`q`, `filtro`, `todos`) e segue para `/exercises/<id>`, para que
+«Voltar» devolva a mesma lista. Cada linha mostra a melhor série da última sessão
+(`bestText`). Criar abre `ExerciseForm` numa folha; editar está na página do exercício.
+Com `data-wide`, uma página usa a largura do computador (`(app)/layout.tsx`).
+
+**Feedback e preservação.** Os nomes em `WorkoutCard`
 ligam aos gráficos existentes: a linha do nome é tocável (mínimo 44 px), sem
 sublinhado, com chevron decorativo e foco visível por teclado. As séries ficam
-fora da ligação; o cartão inteiro não é clicável. Peso corporal no dashboard tem variação neutra.
+fora da ligação, com os aquecimentos numa linha própria; o cartão inteiro não é clicável. Peso corporal no dashboard mostra a variação da média semanal, em tom neutro.
 `WorkoutForm` mantém o rascunho durante a submissão e bloqueia os controlos com
 um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
-como exercício persistido. `DeleteButton` aguarda a ação e trata falhas locais.
+como exercício persistido. Campos, séries e estado do rascunho vivem num único
+`useReducer` puro (`src/components/workout/form-state.ts`, com testes unitários);
+as regras de uma série (sugestão, ✓, ajuste) estão em `workout/set-rows.ts` e os campos,
+unidades e limites de cada tipo de registo em `workout/set-fields.ts`.
+Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-row.tsx`;
+`workout/exercise-choice.tsx` escolhe o exercício seguinte antes de existirem séries.
+`latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão; ao mudar
+a data, `useLastPerformance` volta a pedi-la a `GET /api/workouts/last-performance`,
+com espera curta entre mudanças, cancelamento e nova tentativa quando a rede ou a pessoa
+volta. As linhas têm `id` estável: o estado local de um bloco nunca usa o índice. O temporizador (`rest-timer.tsx`, regras
+em `src/lib/rest-timer.ts`) vive na barra fixa e tem os seus próprios ticks. A chave do rascunho e a limpeza
+dos rascunhos anteriores às contas estão em `workout-draft.ts`. `DeleteButton` aguarda a ação, trata falhas locais e, com `doneText`, confirma num toast.
 
-`ResumeWorkout` lista no Início os rascunhos locais da conta autenticada;
+**Gravar uma só vez.** Se a resposta se perder depois de o servidor gravar, repetir não
+duplica: treinos e consumos levam um `submissionId` (`src/lib/submission-id.ts`), único
+por conta na base. O do treino vive no rascunho local; o da comida em memória
+(`calories/use-submission-ids.ts`). `createWorkout` devolve `differsFrom` quando o treino já
+gravado é diferente, e o formulário pergunta antes de o substituir com `updateWorkout`.
+`/workouts/new?plan=…&resume=1` abre mesmo com o plano concluído, porque pode ter sido
+esse rascunho a concluí-lo. Se o plano tiver sido apagado, abre como treino sem plano: a
+chave do rascunho usa os ids pedidos no URL, existam ou não. Regras em [Saving once](DOMAIN_RULES.md#saving-once).
+
+**Folhas.** `BottomSheet` (`src/components/bottom-sheet.tsx`) é um `<dialog>` nativo:
+prende o foco, trata Escape e bloqueia o scroll do fundo. `useSheetHistory` dá-lhe uma
+entrada no histórico para o gesto de voltar a fechar; esperar por `leave()` antes de
+`router.refresh()`. Parâmetros que abrem uma folha (`/calories?add=1`) retiram-se com
+`router.replace`: com `history.replaceState` o refresh seguinte recarrega a página.
+
+**Confirmação de gravação.** `showToast("Treino guardado.")` (`src/lib/toast.ts`)
+mostra 5 s de `role="status"` no `Toaster` do layout protegido: chamar só depois de o
+servidor confirmar; sobrevive à navegação e não reaparece ao recarregar ou recuar.
+Com uma ação opcional (`{ label, run, done }`, ex.: «Anular») fica 10 s; tem de ser um
+atalho para algo que também se faz noutro sítio, porque desaparece sozinha.
+
+No calendário mensal, o ponto marca hoje e o fundo contrastante o dia selecionado;
+o contorno mantém a indicação de treinado ou planeado.
+
+`ResumeWorkout` lista no Início e em Treinos os rascunhos locais da conta autenticada;
 `workout-draft.ts` valida a estrutura e deriva apenas rotas internas conhecidas.
 O contexto original mantém-se na retoma. «Começar um treino hoje» usa `?session=`
 (identificador local, não sessão de autenticação) para não substituir o rascunho
 anterior. As autorizações de planos, exercícios e treinos continuam no servidor.
 Voltar e descartar têm ações distintas em treino e medidas.
+
+Os formulários públicos, `/conta`, medidas e modelos usam `components/form-field.tsx`:
+`useFieldErrors` mostra a mensagem em pt-PT no campo, foca o primeiro inválido e abre o
+`<details>` onde ele esteja. As regras (`lib/field-rules.ts`, `bodyMetricRules`) servem só
+para a mensagem; as actions continuam a validar tudo.
 
 O registo público está em `/registo`; nome, email, palavra-passe, eliminação RGPD
 e preferência de relatório semanal estão em `/conta`. A verificação de email e
@@ -140,6 +249,21 @@ Com email ativo, a alteração de endereço só é aplicada após confirmação 
 `/verificar`; sem esse serviço, é imediata após validar a palavra-passe.
 O email semanal é opt-in: `weekly_report_enabled` começa a `false` (migração 0007).
 O relatório no ecrã continua disponível sem subscrição de email.
+
+**Ícones e áreas seguras.** `public/icon.svg` é a origem. `public/icon-192.png` e
+`icon-512.png` são rasterizações diretas (`rsvg-convert -w N -h N`);
+`icon-maskable-512.png` e `src/app/apple-icon.png` (180 px, opaco) usam o mesmo desenho
+sem cantos arredondados (`rx`), que o sistema recorta. Ícones novos têm de ficar fora do
+matcher de `src/proxy.ts`. Com `viewportFit: "cover"`, tudo o que é fixo no topo ou no
+fundo soma `env(safe-area-inset-*)`.
+
+**Relatório semanal.** `getWeeklyReport` (`report-queries.ts`) lê os dados de uma conta
+e `calculateWeeklyReport` (`weekly-report.ts`, puro) calcula-os. A página, o cartão
+«A tua semana» (`week-card.tsx`, no Início) e o email usam os mesmos cálculos e a
+mesma redação (`weekly-report-text.ts` e `set-text.ts`): alterar um texto ou uma métrica muda os três.
+`?semana=` aceita `atual`, `anterior` ou uma data da semana (usada pelo email).
+A tendência de peso vem de `weeklyWeightChange` (`body-progress.ts`). Regras em
+[DOMAIN_RULES](DOMAIN_RULES.md#training-metrics-and-weekly-report).
 
 ## Convenções técnicas
 
@@ -158,6 +282,8 @@ O relatório no ecrã continua disponível sem subscrição de email.
   O editor distingue a quantidade em edição da referência aplicada: com nutrientes
   vazios aplica entradas válidas diretamente; caso contrário aguarda decisão.
   Propostas novas de IA/importação sincronizam o editor sem remount por tecla.
+  Os campos do produto, a referência, a origem e a confirmação vivem num único
+  `useReducer` puro (`src/components/calories/product-form-state.ts`, com testes).
   A repetição recebe apenas o ID de um consumo e opções revistas; a action lê
   o snapshot da conta autenticada e cria a cópia em transação, reabrindo o dia.
 
@@ -167,7 +293,10 @@ A migração 0008 acrescenta `exercises.user_id` e índices de nome por âmbito.
 Exercícios base e legados (`user_id = null`) são comuns e só de leitura; adições
 manuais/IA são privadas. `exercise-access.ts` concentra o filtro de visibilidade
 usado nas leituras, no catálogo enviado à IA e nas validações de IDs recebidos.
-A migração garante os exercícios base sem exigir contas de seed.
+As migrações são a única fonte dos exercícios base: a 0011 passou-os para os nomes
+usados em Portugal, com o inglês nos sinónimos, e acrescentou o grupo muscular
+secundário. `selectableExercises` esconde das listas um exercício base com o nome
+de um privado da conta, exceto se a conta já o usa.
 
 `body-metric-input.ts` partilha a validação entre formulário e ação: ponto/vírgula,
 limites originais, vazio opcional e rejeição de qualquer campo inválido. Os

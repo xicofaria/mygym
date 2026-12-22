@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { connection } from "next/server";
 
+export const metadata = {
+  // Absolute, because the root template also reaches this page and would
+  // repeat the suffix.
+  title: { absolute: "Página não encontrada — Gym Tracker" },
+};
+
 /**
  * Rendered per request on purpose. A prerendered 404 has no nonce on its
  * script tags, so the CSP in proxy.ts would block every one of them and the

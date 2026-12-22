@@ -1,9 +1,14 @@
 @import "tailwindcss";
 
 :root {
+  /* Native controls (date icon, pickers) follow the theme too. */
+  color-scheme: light dark;
   --chart-tick: #52525b;
+  --chart-trend: #4f46e5;
   --background: #f4f4f5;
   --foreground: #18181b;
+  /* Tailwind's own zinc-500 is 4.4:1 on this background, below the 4.5:1 minimum. */
+  --color-zinc-500: #6b6b74;
 }
 
 @theme inline {
@@ -16,12 +21,33 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --chart-tick: #d4d4d8;
+    --chart-trend: #818cf8;
     --background: #09090b;
     --foreground: #fafafa;
+    /* zinc-500 is this app's secondary text and only reaches ~3.7:1 on dark
+       cards. Raised here so a text-zinc-500 without a dark: variant stays
+       readable. */
+    --color-zinc-500: var(--color-zinc-400);
   }
 }
 
+/* Keyboard focus scrolls just far enough to be visible, which left it behind the
+   sticky header and the navigation plus the button docked above it. */
+html {
+  scroll-padding-top: calc(env(safe-area-inset-top) + 4.5rem);
+  scroll-padding-bottom: calc(env(safe-area-inset-bottom) + 9.5rem);
+}
+
+/* Page padding of the screens without the app header, clear of the iOS clock. */
+@utility py-safe-12 {
+  padding-top: max(3rem, calc(env(safe-area-inset-top) + 1rem));
+  padding-bottom: max(3rem, calc(env(safe-area-inset-bottom) + 1rem));
+}
+
 body {
+  /* Landscape notch. */
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
@@ -47,6 +73,13 @@ body {
   background: #4f46e5;
   border-radius: 999px;
 }
+/* Above the range: stripes, so that it does not depend on telling colours apart. */
+.nutrition-progress-over::-webkit-progress-value {
+  background: repeating-linear-gradient(135deg, #b45309 0 6px, #fbbf24 6px 10px);
+}
+.nutrition-progress-over::-moz-progress-bar {
+  background: repeating-linear-gradient(135deg, #b45309 0 6px, #fbbf24 6px 10px);
+}
 @media (prefers-color-scheme: dark) {
   .nutrition-progress,
   .nutrition-progress::-webkit-progress-bar {
@@ -71,20 +104,20 @@ body {
   }
 
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-indigo-600 text-white hover:bg-indigo-500;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-indigo-600 text-white hover:bg-indigo-500;
   }
   .btn-ghost {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/20;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/20;
   }
   .btn-danger {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-red-500/10 text-red-600 hover:bg-red-500/20 dark:text-red-400;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-400;
   }
 
   .input {
-    @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-zinc-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500;
+    @apply w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-base text-zinc-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-[#7f7f89];
   }
 
   .label {
@@ -96,6 +129,39 @@ body {
   }
   .stat-label {
     @apply text-xs font-medium text-zinc-500 dark:text-zinc-400;
+  }
+}
+
+/* `display` only while open: setting it unconditionally would show a closed
+   dialog. The browser's own size limits for dialogs leave gaps at the edges. */
+.bottom-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 36rem;
+  max-height: calc(100dvh - env(safe-area-inset-top) - 2rem);
+  margin: 0 auto;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  border-radius: 1rem 1rem 0 0;
+  background: var(--background);
+  color: var(--foreground);
+}
+.bottom-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.bottom-sheet::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-sheet[open] {
+    animation: sheet-in 0.2s ease-out;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(2rem);
+    opacity: 0;
   }
 }
 

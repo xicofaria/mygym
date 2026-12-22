@@ -2,145 +2,281 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calculateWeeklyReport,
-  caloriesPerDay,
+  entryIntake,
+  isEmptyWeek,
+  type TrainingSetRow,
   type WeeklyReportInput,
 } from "../../src/lib/weekly-report";
+import { weeklyReportEmail } from "../../src/lib/weekly-report-text";
 
 const base: WeeklyReportInput = {
   fromKey: "2026-08-31",
   toKey: "2026-09-07",
   sets: [],
-  previousBests: {},
-  weights: [],
-  calories: [],
+  weighIns: [],
+  intake: [],
   completedDays: [],
   goals: [],
 };
 
-test("counts distinct workouts (two sessions on the same day are two) and volume", () => {
-  const report = calculateWeeklyReport({
-    ...base,
-    sets: [
-      { workoutId: 1, dateKey: "2026-08-31", exercise: "Bench Press", reps: 10, weight: 50 },
-      { workoutId: 1, dateKey: "2026-08-31", exercise: "Bench Press", reps: 8, weight: 52.5 },
-      { workoutId: 2, dateKey: "2026-08-31", exercise: "Squat", reps: 5, weight: 100 },
-      { workoutId: 3, dateKey: "2026-09-02", exercise: "Squat", reps: 5, weight: 100 },
-      { workoutId: 99, dateKey: "2026-08-30", exercise: "Fora da semana", reps: 1, weight: 999 },
-    ],
-  });
-  // Treinos 1 e 2 no mesmo dia (31/08) contam dois, mais o treino 3 (02/09).
-  assert.equal(report.workouts, 3);
-  assert.equal(report.sets, 4);
-  assert.equal(report.volume, 500 + 420 + 500 + 500);
+const row = (
+  workoutId: number,
+  dateKey: string,
+  weight: number,
+  reps: number,
+  extra: Partial<TrainingSetRow> = {},
+): TrainingSetRow => ({
+  workoutId,
+  dateKey,
+  exerciseId: 1,
+  exercise: "Supino plano",
+  measure: "load",
+  kind: "working",
+  weight,
+  reps,
+  durationS: null,
+  distanceM: null,
+  ...extra,
 });
 
-test("a PR only counts when the week beats previous history", () => {
-  const withHistory = calculateWeeklyReport({
-    ...base,
-    sets: [
-      { workoutId: 1, dateKey: "2026-09-01", exercise: "Bench Press", reps: 5, weight: 80 },
-    ],
-    previousBests: {
-      "Bench Press": { epley: 93.4, weight: 80 },
-    },
-  });
-  assert.equal(withHistory.prs.length, 0);
+const training = (sets: TrainingSetRow[]) =>
+  calculateWeeklyReport({ ...base, sets }).training;
 
-  const beaten = calculateWeeklyReport({
-    ...base,
-    sets: [
-      { workoutId: 1, dateKey: "2026-09-01", exercise: "Bench Press", reps: 5, weight: 85 },
-    ],
-    previousBests: {
-      "Bench Press": { epley: 93.4, weight: 80 },
-    },
-  });
-  assert.deepEqual(beaten.prs, [
-    { exercise: "Bench Press", detail: "85kg × 5" },
+test("counts workouts, not days, and only working sets of the week", () => {
+  const { workouts, sets, volume } = training([
+    row(1, "2026-08-31", 50, 10),
+    row(1, "2026-08-31", 20, 10, { kind: "warmup" }),
+    row(2, "2026-08-31", 100, 5),
+    // Only a warm-up: the person did train.
+    row(3, "2026-09-06", 20, 10, { kind: "warmup" }),
+    row(98, "2026-08-30", 999, 1),
+    row(99, "2026-09-07", 999, 1),
   ]);
-
-  const firstTime = calculateWeeklyReport({
-    ...base,
-    sets: [
-      { workoutId: 1, dateKey: "2026-09-01", exercise: "Pec Deck", reps: 12, weight: 40 },
-    ],
-  });
-  assert.equal(firstTime.prs.length, 0);
+  assert.deepEqual({ workouts, sets, volume }, { workouts: 3, sets: 2, volume: 1000 });
 });
 
-test("calories aggregate per day; within-goal requires an explicitly completed day", () => {
-  const report = calculateWeeklyReport({
-    ...base,
-    calories: [
-      { dateKey: "2026-08-31", kcal: 2000 },
-      { dateKey: "2026-09-01", kcal: 2400 },
-    ],
-    completedDays: ["2026-08-31"],
-    goals: [{ effectiveFrom: "2026-08-01", kcal: 2200, tolerance: 10 }],
-  });
-  assert.equal(report.kcalTotal, 4400);
-  assert.equal(report.kcalRecordedDays, 2);
-  assert.equal(report.kcalAvg, 2200);
-  assert.equal(report.daysWithinGoal, 1);
-  assert.equal(report.daysCompleted, 1);
+/** Three workouts before the week, which is when records start to count. */
+const past = (weight: number, reps: number, extra: Partial<TrainingSetRow> = {}) =>
+  ["2026-08-01", "2026-08-08", "2026-08-15"].map((day, index) =>
+    row(index + 1, day, weight, reps, extra),
+  );
+
+test("records compare each exercise with its own past, by id", () => {
+  const records = training([
+    ...past(80, 5),
+    row(9, "2026-09-01", 85, 5),
+    // A private exercise may share the name of a base one, with heavier sets.
+    ...past(120, 5, { exerciseId: 2 }),
+    row(9, "2026-09-01", 100, 5, { exerciseId: 2 }),
+  ]).records;
+  assert.deepEqual(
+    records.map(({ exerciseId, weight }) => ({ exerciseId, weight })),
+    [{ exerciseId: 1, weight: 85 }],
+  );
 });
 
-test("caloriesPerDay merges multiple entries of the same civil day", () => {
-  const perDay = caloriesPerDay([
-    { dateKey: "2026-09-01", kcal: 1000 },
-    { dateKey: "2026-09-01", kcal: 1000 },
-    { dateKey: "2026-09-02", kcal: 500 },
+test("the week is measured against what came before its Monday", () => {
+  const [record, ...rest] = training([
+    ...past(72.5, 8),
+    row(9, "2026-08-31", 75, 8),
+    row(10, "2026-09-03", 77.5, 6),
+  ]).records;
+  assert.deepEqual(rest, []);
+  assert.ok(record.type === "load");
+  assert.deepEqual([record.weight, record.reps, record.gainKg], [77.5, 6, 5]);
+  // Workouts of the week itself are not part of the past.
+  assert.deepEqual(
+    training([
+      ...past(72.5, 8).slice(1),
+      row(9, "2026-08-31", 72.5, 8),
+      row(10, "2026-09-03", 77.5, 6),
+    ]).records,
+    [],
+  );
+});
+
+test("new loads lead, then the biggest relative gain", () => {
+  const exercise = (exerciseId: number, name: string) => ({ exerciseId, exercise: name });
+  const bodyweight = (exerciseId: number, name: string) =>
+    ({ ...exercise(exerciseId, name), measure: "reps" }) as const;
+  const records = training([
+    ...past(200, 10, exercise(1, "Prensa")),
+    row(9, "2026-09-01", 202.5, 10, exercise(1, "Prensa")),
+    ...past(0, 9, bodyweight(2, "Elevações")),
+    row(9, "2026-09-01", 0, 11, bodyweight(2, "Elevações")),
+    ...past(0, 10, bodyweight(3, "Fundos")),
+    row(9, "2026-09-01", 5, 6, bodyweight(3, "Fundos")), // first load ever
+    ...past(60, 10, exercise(4, "Remada")),
+    row(9, "2026-09-01", 60, 11, exercise(4, "Remada")),
+  ]).records;
+  assert.deepEqual(
+    records.map((record) => record.exercise),
+    ["Fundos", "Prensa", "Elevações", "Remada"],
+  );
+});
+
+const cardio = { exerciseId: 9, exercise: "Passadeira", measure: "cardio" } as const;
+
+test("cardio has its own line and is neither a record, a set nor volume", () => {
+  const week = training([
+    row(1, "2026-08-01", 0, 0, { ...cardio, durationS: 600 }),
+    row(2, "2026-09-01", 0, 0, { ...cardio, durationS: 1800, distanceM: 5000 }),
+    row(2, "2026-09-01", 0, 0, { ...cardio, durationS: 300 }),
+    row(3, "2026-09-02", 0, 0, { ...cardio, durationS: 1200, distanceM: 1400 }),
+    row(3, "2026-09-02", 50, 10),
   ]);
-  assert.deepEqual(perDay, [
-    { dateKey: "2026-09-01", kcal: 2000 },
-    { dateKey: "2026-09-02", kcal: 500 },
+  assert.equal(week.sets, 1);
+  assert.equal(week.volume, 500);
+  assert.equal(week.workouts, 2);
+  assert.deepEqual(week.records, []);
+  assert.deepEqual(week.cardio, { sessions: 2, durationS: 3300, distanceM: 6400 });
+});
+
+test("repetitions typed for cardio count as a workout and are not added up", () => {
+  const week = training([
+    row(1, "2026-08-01", 0, 20, cardio),
+    row(2, "2026-09-01", 0, 35, cardio),
   ]);
-
-  const report = calculateWeeklyReport({
-    ...base,
-    calories: caloriesPerDay([
-      { dateKey: "2026-08-31", kcal: 1000 },
-      { dateKey: "2026-08-31", kcal: 1000 },
-    ]),
-    completedDays: ["2026-08-31"],
-    goals: [{ effectiveFrom: "2026-08-01", kcal: 2000, tolerance: 10 }],
-  });
-  // 1 dia registado, média 2000 e o dia conta como dentro da meta.
-  assert.equal(report.kcalRecordedDays, 1);
-  assert.equal(report.kcalAvg, 2000);
-  assert.equal(report.daysWithinGoal, 1);
+  assert.deepEqual(
+    { ...week, records: week.records.length },
+    { workouts: 1, sets: 0, volume: 0, cardio: null, records: 0 },
+  );
 });
 
-test("the report aggregates raw entries and ignores days without real intake", () => {
-  const report = calculateWeeklyReport({
+test("averages use completed days only and say how many", () => {
+  const { nutrition } = calculateWeeklyReport({
     ...base,
-    // Entradas por consumo, não por dia: o relatório agrega sozinho.
-    calories: [
-      { dateKey: "2026-08-31", kcal: 1500 },
-      { dateKey: "2026-08-31", kcal: 700 },
-      { dateKey: "2026-09-01", kcal: 0 },
-      { dateKey: "2026-09-01", kcal: 0 },
+    intake: [
+      { dateKey: "2026-08-31", kcal: 1500, proteinG: 100 },
+      { dateKey: "2026-08-31", kcal: 700, proteinG: 40 },
+      { dateKey: "2026-09-01", kcal: 2600, proteinG: 90 },
+      // Coffee without a protein value hides nothing.
+      { dateKey: "2026-09-01", kcal: 0, proteinG: null },
+      // Completed, but one food has no protein value.
+      { dateKey: "2026-09-02", kcal: 1800, proteinG: 120 },
+      { dateKey: "2026-09-02", kcal: 300, proteinG: null },
+      // Still open.
+      { dateKey: "2026-09-03", kcal: 400, proteinG: 10 },
+      // Water: no real intake.
+      { dateKey: "2026-09-04", kcal: 0, proteinG: 0 },
+    ],
+    completedDays: ["2026-08-31", "2026-09-01", "2026-09-02", "2026-09-04"],
+    goals: [
+      { effectiveFrom: "2026-08-01", kcal: 2200, tolerance: 10, proteinG: null },
+      { effectiveFrom: "2026-09-02", kcal: 2600, tolerance: 10, proteinG: 150 },
+      { effectiveFrom: "2026-09-08", kcal: 3000, tolerance: 10, proteinG: 170 },
     ],
   });
-  // Só 31/08 tem consumo real; um dia só de produtos de 0 kcal não é registo.
-  assert.equal(report.kcalRecordedDays, 1);
-  assert.equal(report.kcalTotal, 2200);
-  assert.equal(report.kcalAvg, 2200);
+  assert.deepEqual(nutrition, {
+    loggedDays: 4,
+    completedDays: 3,
+    kcalAvg: 2300,
+    proteinAvg: 115,
+    proteinDays: 2,
+    // Each day against the goal of that day: only the first one fits.
+    daysWithinGoal: 1,
+    goalKcal: 2600,
+    goalProteinG: 150,
+  });
 });
 
-test("weight change compares the last in-week reading with the last before it", () => {
-  const report = calculateWeeklyReport({
+test("a damaged food snapshot leaves only its own day out of the averages", () => {
+  const entry = (date: string, snapshot: string) =>
+    entryIntake({ date, quantity: 200, snapshot });
+  const rice = JSON.stringify({ nutrients: { kcal: 350, protein: 8 } });
+  const { nutrition } = calculateWeeklyReport({
     ...base,
-    weights: [
-      { dateKey: "2026-08-20", kg: 80 },
-      { dateKey: "2026-09-01", kg: 79.2 },
-      { dateKey: "2026-09-03", kg: 79.5 },
+    intake: [
+      // Only the figures in use matter: the rest of this snapshot is missing.
+      entry("2026-08-31", rice),
+      entry("2026-09-01", rice),
+      entry("2026-09-01", "{not json"),
+      entry("2026-09-02", JSON.stringify({ nutrients: { kcal: "350" } })),
     ],
+    completedDays: ["2026-08-31", "2026-09-01", "2026-09-02"],
   });
-  assert.equal(report.weightChange, -0.5);
-  const noHistory = calculateWeeklyReport({
+  const { loggedDays, completedDays, kcalAvg, proteinAvg } = nutrition;
+  assert.deepEqual(
+    { loggedDays, completedDays, kcalAvg, proteinAvg },
+    { loggedDays: 3, completedDays: 1, kcalAvg: 700, proteinAvg: 16 },
+  );
+});
+
+test("a goal is reported even when no day was completed", () => {
+  const { nutrition } = calculateWeeklyReport({
     ...base,
-    weights: [{ dateKey: "2026-09-01", kg: 79.2 }],
+    intake: [{ dateKey: "2026-08-31", kcal: 900, proteinG: 30 }],
+    goals: [{ effectiveFrom: "2026-08-31", kcal: 2000, tolerance: 10, proteinG: null }],
   });
-  assert.equal(noHistory.weightChange, null);
+  assert.equal(nutrition.goalKcal, 2000);
+  assert.equal(nutrition.kcalAvg, null);
+});
+
+test("a week with only a weigh-in is not empty", () => {
+  assert.equal(isEmptyWeek(calculateWeeklyReport(base)), true);
+  assert.equal(
+    isEmptyWeek(
+      calculateWeeklyReport({ ...base, weighIns: [{ dateKey: "2026-09-01", kg: 80 }] }),
+    ),
+    false,
+  );
+});
+
+test("the email carries the same figures as the page and skips what is missing", () => {
+  const { text } = weeklyReportEmail(
+    calculateWeeklyReport({
+      ...base,
+      sets: [...past(70, 8), row(9, "2026-09-01", 70, 9)],
+      weighIns: [
+        { dateKey: "2026-08-25", kg: 82 },
+        { dateKey: "2026-08-27", kg: 82 },
+        { dateKey: "2026-09-01", kg: 81.6 },
+        { dateKey: "2026-09-03", kg: 81.4 },
+      ],
+    }),
+    "Ana",
+    "https://example.com/relatorios",
+  );
+  assert.equal(
+    text.replaceAll("\u00a0", " "),
+    [
+      "Olá Ana, o teu resumo da semana passada (31 ago. – 6 set.):",
+      "",
+      "- Treinos: 1 (1 série)",
+      "- Volume: 630 kg (peso × repetições, sem aquecimentos)",
+      "- Peso: média de 81,5 kg, menos 0,5 kg do que na semana anterior (−0,6 %)",
+      "",
+      "Recordes:",
+      "- Supino plano: 70 kg × 9 (mais 1 repetição)",
+      "",
+      "Relatório completo: https://example.com/relatorios",
+    ].join("\n"),
+  );
+});
+
+test("the email leads with three records and never says how many there are", () => {
+  const sets = [1, 2, 3, 4].flatMap((exerciseId) => {
+    const extra = { exerciseId, exercise: `Exercício ${exerciseId}` };
+    return [...past(50, 8, extra), row(9, "2026-09-01", 50 + exerciseId, 8, extra)];
+  });
+  const { text } = weeklyReportEmail(calculateWeeklyReport({ ...base, sets }), "Ana", "x");
+  assert.equal(text.match(/carga nova, /g)?.length, 3);
+  assert.ok(!text.includes("Exercício 1"));
+  assert.match(text, /\nOs outros recordes estão no relatório\.\n/);
+});
+
+test("the email of a cardio week says what was done and never 0 kg", () => {
+  const { text } = weeklyReportEmail(
+    calculateWeeklyReport({
+      ...base,
+      sets: [row(1, "2026-09-01", 0, 0, { ...cardio, durationS: 1500, distanceM: 3200 })],
+    }),
+    "Ana",
+    "https://example.com/relatorios",
+  );
+  assert.match(
+    text.replaceAll("\u00a0", " "),
+    /- Treinos: 1\n- Cardio: 1 sessão · 25 min · 3,2 km\n/,
+  );
+  assert.ok(!text.includes("0\u00a0kg"));
 });

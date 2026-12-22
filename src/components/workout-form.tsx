@@ -1,208 +1,231 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import type { AIProvider } from "@/lib/ai-config";
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { flushSync } from "react-dom";
 import { useRouter, unstable_rethrow } from "next/navigation";
 import { createWorkout, updateWorkout } from "@/app/(app)/workouts/actions";
-import { toDateInputValue } from "@/lib/format";
+import { fmtDate, toDateInputValue } from "@/lib/format";
+import {
+  DRAFT_RESTORED,
+  draftFailureMessage,
+} from "@/lib/draft-messages";
 import {
   readLocalDraft,
   removeLocalDraft,
   writeLocalDraft,
 } from "@/lib/local-draft";
-import type { LastPerformance } from "@/lib/exercise-queries";
-import { parseWeight } from "@/lib/decimal";
+import type { Measure } from "@/lib/exercise-measure";
+import type { LastPerformance } from "@/lib/last-performance";
+import { isSubmissionId, newSubmissionId } from "@/lib/submission-id";
+import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
-import { ExercisePicker } from "@/components/exercise-picker";
-import { RestTimer } from "@/components/rest-timer";
-import type { SearchableExercise } from "@/lib/exercise-catalog";
-import { isWorkoutDraft } from "@/lib/workout-draft";
+import { SuggestedExerciseForm } from "@/components/suggested-exercise-form";
+import { RestTimer, type RestTimerHandle } from "@/components/rest-timer";
+import {
+  labelOwnDuplicates,
+  type SearchableExercise,
+} from "@/lib/exercise-catalog";
+import {
+  isWorkoutDraft,
+  removeLegacyWorkoutDrafts,
+  workoutDraftKey,
+} from "@/lib/workout-draft";
+import { isTrainingDay } from "@/lib/rest-timer";
+import { isPlausibleDate } from "@/lib/workout-calendar";
+import {
+  initialWorkoutFormState,
+  workoutFormReducer,
+  type WorkoutStart,
+} from "./workout/form-state";
+import { ExerciseChoice } from "./workout/exercise-choice";
+import { SetGroup } from "./workout/set-group";
+import { pendingText } from "./workout/pending-text";
+import {
+  confirmRow,
+  groupRows,
+  isComplete,
+  labelRows,
+  losesSets,
+  measureOf,
+  readRow,
+  readRows,
+} from "./workout/set-rows";
+import { WorkoutDate } from "./workout/workout-date";
+import { useLastPerformance } from "./workout/use-last-performance";
 
 type Ex = SearchableExercise;
-type Row = { exerciseId: number; reps: string; weight: string };
-type InitialRow = { exerciseId: number; reps?: number; weight?: number };
-
-const WORKOUT_DRAFT_PREFIX = "gym-tracker:workout-draft:";
-const NAMESPACED_WORKOUT_DRAFT = /^gym-tracker:workout-draft:user-\d+:/;
-
-function removeLegacyWorkoutDrafts(storage: Storage, currentLegacyKey: string) {
-  try {
-    // Snapshot first: mutating Storage while walking its numeric indexes is
-    // inconsistent across browsers and could leave every second key behind.
-    for (const key of Object.keys(storage)) {
-      if (
-        key.startsWith(WORKOUT_DRAFT_PREFIX) &&
-        !NAMESPACED_WORKOUT_DRAFT.test(key)
-      ) {
-        removeLocalDraft(storage, key);
-      }
-    }
-  } catch {
-    // Some privacy modes block enumeration.
-  } finally {
-    // A direct removal still works in some modes that block enumeration.
-    removeLocalDraft(storage, currentLegacyKey);
-  }
-}
 
 export function WorkoutForm({
   userId,
   exercises,
-  initialRows,
+  start: initialSets,
   initialDate,
   initialNotes,
   draftScope = "",
-  lastPerformance = {},
+  lastPerformance: initialPerformance,
+  lastPerformanceDate,
   workoutId,
   plannedWorkoutId,
+  resuming = false,
   favoriteIds = [],
   aiProvider = "openai",
 }: {
   userId: number;
   exercises: Ex[];
-  initialRows?: InitialRow[];
+  start: WorkoutStart;
   initialDate?: string;
   initialNotes?: string;
   /** Distinguishes drafts of forms opened with different prefills, so a draft
    * left on the blank form never overwrites an explicit date or template. */
   draftScope?: string;
-  lastPerformance?: LastPerformance;
+  /** What came before `lastPerformanceDate`; asked again if the date changes. */
+  lastPerformance: LastPerformance;
+  lastPerformanceDate: string;
   workoutId?: number;
   /** Exact plan this new session completes. Never accepted when editing. */
   plannedWorkoutId?: number;
+  /** Came from a "Continuar treino" link: the choice is already made. */
+  resuming?: boolean;
   favoriteIds?: number[];
-  aiProvider?: "openai" | "openrouter";
+  aiProvider?: AIProvider;
 }) {
   const router = useRouter();
-  // Zero is a placeholder, never a catalogue choice or a valid persisted ID.
-  const firstId = 0;
   const [extraExercises, setExtraExercises] = useState<Ex[]>([]);
   const allExercises = useMemo(() => {
     const known = new Set(exercises.map((ex) => ex.id));
-    return [...exercises, ...extraExercises.filter((ex) => !known.has(ex.id))];
+    return labelOwnDuplicates([
+      ...exercises,
+      ...extraExercises.filter((ex) => !known.has(ex.id)),
+    ]);
   }, [exercises, extraExercises]);
-  const [date, setDate] = useState(initialDate ?? toDateInputValue());
-  const [notes, setNotes] = useState(initialNotes ?? "");
-  const [rows, setRows] = useState<Row[]>(
-    initialRows && initialRows.length > 0
-      ? initialRows.map((row) => ({
-          exerciseId: row.exerciseId,
-          reps: row.reps == null ? "" : String(row.reps),
-          weight: row.weight == null ? "" : String(row.weight),
-        }))
-      : [{ exerciseId: firstId, reps: "", weight: "" }],
+  const [state, dispatch] = useReducer(
+    workoutFormReducer,
+    {
+      start: initialSets,
+      date: initialDate ?? toDateInputValue(),
+      notes: initialNotes,
+      performance: initialPerformance,
+      measures: new Map(exercises.map((ex) => [ex.id, ex.measure])),
+    },
+    initialWorkoutFormState,
   );
-  const [error, setError] = useState<string | null>(null);
+  const {
+    date,
+    notes,
+    rows,
+    suggestionsDate,
+    dirty,
+    draftReady,
+    restoredDraft,
+    draftSaved,
+    needsResumeChoice,
+    rowError,
+    error,
+    choosing,
+  } = state;
+  const exerciseNames = useMemo(
+    () => new Map(allExercises.map((ex) => [ex.id, ex.name])),
+    [allExercises],
+  );
+  const lastPerformance = useLastPerformance(
+    { date: lastPerformanceDate, performance: initialPerformance },
+    date,
+    workoutId,
+  );
+  useEffect(() => {
+    if (lastPerformance)
+      dispatch({ type: "performance", date, performance: lastPerformance });
+    // A draft restored on the same date may still be missing its suggestions.
+  }, [date, lastPerformance, suggestionsDate]);
   const [pending, start] = useTransition();
-  const [draftReady, setDraftReady] = useState(false);
-  const [restoredDraft, setRestoredDraft] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [draftSaved, setDraftSaved] = useState(false);
-  const [needsResumeChoice, setNeedsResumeChoice] = useState(false);
+  /** Open below the sets, for whoever does not find the exercise. */
+  const [helper, setHelper] = useState<"photo" | "create" | null>(null);
   const submittingRef = useRef(false);
-  const legacyDraftKey =
-    `${WORKOUT_DRAFT_PREFIX}${workoutId ?? "new"}` +
-    (draftScope ? `:${draftScope}` : "");
-  const draftKey =
-    `${WORKOUT_DRAFT_PREFIX}user-${userId}:${workoutId ?? "new"}` +
-    (draftScope ? `:${draftScope}` : "");
+  /** Kept in the draft: a reload, or another tab with it, saves the same workout. */
+  const submissionIdRef = useRef("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const restRef = useRef<RestTimerHandle>(null);
+  const addExerciseRef = useRef<HTMLButtonElement>(null);
+  const draftKey = workoutDraftKey(userId, workoutId, draftScope);
+  const setError = (message: string | null) =>
+    dispatch({ type: "error", message });
+  const setDraftSaved = (saved: boolean) =>
+    dispatch({ type: "draftSaved", saved });
 
   useEffect(() => {
-    // Drafts written before they were scoped to an authenticated account must
-    // never be restored: the next person using this browser may be another
-    // user. Purge legacy workout drafts without touching account-scoped data.
-    removeLegacyWorkoutDrafts(localStorage, legacyDraftKey);
+    removeLegacyWorkoutDrafts(localStorage, workoutId, draftScope);
     const draft = readLocalDraft(localStorage, draftKey, isWorkoutDraft);
+    submissionIdRef.current = isSubmissionId(draft?.submissionId)
+      ? draft.submissionId
+      : newSubmissionId();
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      if (draft) {
-        setDate(draft.date);
-        setNotes(draft.notes);
-        setRows(draft.rows);
-        setRestoredDraft(true);
-        setDirty(true);
-        setDraftSaved(true);
-        setNeedsResumeChoice(workoutId == null && draft.date !== toDateInputValue());
-      }
-      setDraftReady(true);
+      dispatch({
+        type: "loaded",
+        draft,
+        needsResumeChoice:
+          draft != null &&
+          workoutId == null &&
+          !resuming &&
+          draft.date !== toDateInputValue(),
+      });
     });
     return () => {
       cancelled = true;
     };
-  }, [draftKey, legacyDraftKey, workoutId]);
+  }, [draftKey, draftScope, resuming, workoutId]);
 
   useEffect(() => {
     if (!draftReady || !dirty || needsResumeChoice || submittingRef.current) return;
-    const saved = writeLocalDraft(localStorage, draftKey, { date, notes, rows });
-    queueMicrotask(() => setDraftSaved(saved));
-  }, [date, dirty, draftKey, draftReady, needsResumeChoice, notes, rows]);
+    const saved = writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate, submissionId: submissionIdRef.current });
+    queueMicrotask(() => dispatch({ type: "draftSaved", saved }));
+  }, [date, dirty, draftKey, draftReady, needsResumeChoice, notes, rows, suggestionsDate]);
 
-  function update(i: number, patch: Partial<Row>) {
-    setDirty(true);
-    setRows((rs) => rs.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
-  }
-  function addSet() {
-    setDirty(true);
-    setRows((rs) => {
-      const last = rs[rs.length - 1];
-      return [
-        ...rs,
-        last ? { ...last } : { exerciseId: firstId, reps: "", weight: "" },
-      ];
-    });
-  }
-  function duplicateRow(i: number) {
-    setDirty(true);
-    setRows((current) => [
-      ...current.slice(0, i + 1),
-      { ...current[i] },
-      ...current.slice(i + 1),
-    ]);
-  }
-  function removeRow(i: number) {
-    setDirty(true);
-    setRows((rs) => (rs.length > 1 ? rs.filter((_, idx) => idx !== i) : rs));
-  }
+  // A new object on every attempt, so saving again goes back to the field.
+  useEffect(() => {
+    if (!rowError) return;
+    const field = formRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+  }, [rowError]);
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function save() {
     if (submittingRef.current || needsResumeChoice) return;
     setError(null);
-    const entries = rows.map((r) => ({
-      exerciseId: Number(r.exerciseId),
-      reps: r.reps.trim() === "" ? Number.NaN : Number(r.reps),
-      // `Number("")` is zero; keep an empty weight invalid while still
-      // allowing an explicitly entered 0 kg for bodyweight movements.
-      weight: parseWeight(r.weight),
-    }));
-
-    if (
-      entries.length === 0 ||
-      entries.every((r) => !Number.isFinite(r.weight))
-    ) {
-      setError("Adiciona pelo menos uma série com repetições e peso.");
+    if (!isPlausibleDate(date)) {
+      setError(
+        date
+          ? "Confirma o ano na data do treino."
+          : "Indica a data do treino.",
+      );
       return;
     }
-    const invalidIndex = entries.findIndex(
-      (r) =>
-        !allExercises.some((ex) => ex.id === r.exerciseId) ||
-        !Number.isInteger(r.reps) ||
-        r.reps < 1 ||
-        r.reps > 1000 ||
-        !Number.isFinite(r.weight) ||
-        r.weight < 0 ||
-        r.weight > 2000,
-    );
-    if (invalidIndex !== -1) {
+    const read = readRows(rows, exerciseNames);
+    if ("error" in read) {
+      dispatch({ type: "invalid", error: read.error });
+      return;
+    }
+    const { entries } = read;
+    if (entries.length === 0) {
       setError(
-        !allExercises.some((ex) => ex.id === entries[invalidIndex].exerciseId)
-          ? `Escolhe o exercício da série ${invalidIndex + 1}.`
-          : `Verifica a série ${invalidIndex + 1}: indica 1 a 1000 repetições e um peso entre 0 e 2000 kg.`,
+        "Ainda não há séries feitas. Toca em ✓ no que fizeste ou escreve os valores.",
       );
       return;
     }
 
-    const draft = { date, notes, rows };
+    const submissionId = submissionIdRef.current;
+    const draft = { date, notes, rows, suggestionsDate, submissionId };
     submittingRef.current = true;
     setDraftSaved(writeLocalDraft(localStorage, draftKey, draft));
 
@@ -213,17 +236,30 @@ export function WorkoutForm({
           notes: notes || undefined,
           entries,
         };
-        const res =
+        let res =
           workoutId == null
             ? await createWorkout({
                 ...input,
+                submissionId,
                 plannedWorkoutId:
                   plannedWorkoutId != null && date === initialDate
                     ? plannedWorkoutId
                     : undefined,
               })
             : await updateWorkout(workoutId, input);
-        if (res?.error) {
+        if ("differsFrom" in res && res.differsFrom != null) {
+          if (
+            !window.confirm(
+              "Este treino já estava guardado, mas com dados diferentes. Substituir o treino guardado pelo que está neste ecrã?",
+            )
+          ) {
+            submittingRef.current = false;
+            showToast("O treino guardado não mudou. Este rascunho mantém-se.");
+            return;
+          }
+          res = await updateWorkout(res.differsFrom, input);
+        }
+        if (res.error) {
           submittingRef.current = false;
           setDraftSaved(writeLocalDraft(localStorage, draftKey, draft));
           setError(res.error);
@@ -231,9 +267,9 @@ export function WorkoutForm({
         }
         // Clear only after the server confirms the write.
         removeLocalDraft(localStorage, draftKey);
-        setDirty(false);
-        setDraftSaved(false);
+        dispatch({ type: "saved" });
         submittingRef.current = false;
+        showToast(workoutId == null ? "Treino guardado." : "Alterações guardadas.");
         router.push("/workouts");
       } catch (cause) {
         // Not `useAction`: the message depends on whether the draft survived.
@@ -241,11 +277,7 @@ export function WorkoutForm({
         submittingRef.current = false;
         const saved = writeLocalDraft(localStorage, draftKey, draft);
         setDraftSaved(saved);
-        setError(
-          saved
-            ? "Sem ligação ao servidor. O rascunho ficou guardado neste dispositivo."
-            : "Sem ligação ao servidor. Não foi possível guardar o rascunho neste dispositivo. Mantém este formulário aberto e tenta novamente.",
-        );
+        setError(draftFailureMessage(cause, saved));
       }
     });
   }
@@ -259,268 +291,330 @@ export function WorkoutForm({
     );
   }
 
-  const addExerciseRow = (exerciseId: number) => {
-    setDirty(true);
-    setRows((current) => {
-      const empty = current.findIndex(
-        (row) => !row.reps.trim() && !row.weight.trim(),
-      );
-      return empty === -1
-        ? [...current, { exerciseId, reps: "", weight: "" }]
-        : current.map((row, index) =>
-            index === empty ? { ...row, exerciseId } : row,
-          );
+  const measureById = (exerciseId: number) =>
+    allExercises.find((ex) => ex.id === exerciseId)?.measure ?? "load";
+
+  /** One just created is not in the list yet: its measure comes with it. */
+  function addExercise(
+    exerciseId: number,
+    measure: Measure = measureById(exerciseId),
+  ) {
+    const at = rows.length;
+    // The choice, or the photo card below the sets, gives way to the new ones.
+    flushSync(() => {
+      setHelper(null);
+      dispatch({
+        type: "useExercise",
+        exerciseId,
+        measure,
+        session: lastPerformance?.[exerciseId]?.sets,
+      });
     });
-  };
+    const field = document.getElementById(`done-${at}`);
+    field?.scrollIntoView({ block: "center" });
+    // The block, not the field: a phone would open its keyboard over the sets.
+    field?.closest("section")?.focus({ preventScroll: true });
+  }
+  function changeExercise(indices: number[], exerciseId: number) {
+    const measure = measureById(exerciseId);
+    const group = indices.map((index) => rows[index]);
+    if (
+      losesSets(group, measure) &&
+      !window.confirm(
+        `${exerciseNames.get(exerciseId)} regista-se de outra forma. O que escreveste em ${exerciseNames.get(group[0].exerciseId)} sai deste treino. Trocar de exercício?`,
+      )
+    )
+      return;
+    dispatch({
+      type: "setGroupExercise",
+      indices,
+      exerciseId,
+      measure,
+      session: lastPerformance?.[exerciseId]?.sets,
+    });
+  }
+  function addCreated(exercise: {
+    id: number;
+    name: string;
+    measure: Measure;
+  }) {
+    setExtraExercises((current) =>
+      current.some((ex) => ex.id === exercise.id)
+        ? current
+        : [...current, { ...exercise, userId }],
+    );
+    addExercise(exercise.id, exercise.measure);
+    showToast(`«${exercise.name}» criado e adicionado ao treino.`);
+  }
+  function togglePhoto() {
+    if (helper === "photo") return setHelper(null);
+    flushSync(() => setHelper("photo"));
+    const camera = formRef.current?.querySelector<HTMLButtonElement>(
+      '[aria-label="Identificação por fotografia"] button',
+    );
+    camera?.scrollIntoView({ block: "center" });
+    camera?.focus({ preventScroll: true });
+  }
+  function chooseExercise() {
+    // Render first, always: the photo card collapses and would move the target.
+    flushSync(() => dispatch({ type: "choosing", open: true }));
+    focusSearch();
+  }
+  function focusSearch() {
+    const search = formRef.current?.querySelector<HTMLInputElement>(
+      '[data-exercise-search="0"]',
+    );
+    search?.scrollIntoView({ block: "center" });
+    search?.focus({ preventScroll: true });
+  }
+  function cancelChoice() {
+    flushSync(() => dispatch({ type: "choosing", open: false }));
+    addExerciseRef.current?.focus();
+  }
+  const recentIds = Object.entries(lastPerformance ?? initialPerformance)
+    .sort((a, b) => b[1].date.localeCompare(a[1].date))
+    .map(([id]) => Number(id));
+
+  const groups = groupRows(rows);
+  const labels = labelRows(rows, exerciseNames);
+  const unsaved = pendingText(rows);
+
+  function confirmSets(indices: number[]) {
+    for (const index of indices) {
+      const read = readRow(
+        confirmRow(rows[index]),
+        labels[index],
+        exerciseNames.get(rows[index].exerciseId),
+      );
+      if ("error" in read) {
+        dispatch({ type: "invalid", error: { ...read.error, index } });
+        return;
+      }
+    }
+    dispatch({ type: "confirm", indices });
+    // Nobody rests between sets of a treadmill.
+    if (indices.some((index) => measureOf(rows[index]) !== "cardio"))
+      startRest();
+  }
+
+  // Typing up a session from another day is not training: nobody is resting.
+  function startRest() {
+    if (isTrainingDay(date, Date.now())) restRef.current?.setDone();
+  }
+
+  function discard() {
+    const question =
+      workoutId == null
+        ? "Descartar este treino? O que escreveste é apagado deste dispositivo."
+        : "Descartar as alterações deste treino? O treino guardado não muda.";
+    if (!window.confirm(question)) return;
+    removeLocalDraft(localStorage, draftKey);
+    dispatch({ type: "discarded" });
+    router.push("/workouts");
+  }
+
+  function addSet(after: number) {
+    if (!rows[after].done && isComplete(rows[after])) startRest();
+    dispatch({ type: "addSet", after });
+  }
 
   return (
-    <form onSubmit={submit} aria-busy={pending} className="flex flex-col gap-4">
+    // Nothing here submits the form: Enter ("Ir" on a phone keyboard) in the
+    // middle of a session used to save the workout and leave the page.
+    <form
+      ref={formRef}
+      onSubmit={(event) => event.preventDefault()}
+      aria-busy={pending}
+      // Focused controls stop clear of the app header and of the fixed bars.
+      className="flex flex-col gap-4 [&_:is(a,button,input,select)]:scroll-mt-20 [&_:is(a,button,input,select)]:scroll-mb-48"
+    >
       {needsResumeChoice && <section aria-label="Retomar rascunho" className="card flex flex-col gap-3">
-        <h2 className="font-semibold">Tens um treino de {date.split("-").reverse().join("/")} por guardar</h2>
-        <p className="text-sm">Continuar mantém a data original. Começar hoje conserva este rascunho para retomares no Início.</p>
-        <button type="button" className="btn-primary" onClick={() => setNeedsResumeChoice(false)}>Continuar este treino</button>
+        <h2 className="font-semibold">Tens um treino de {fmtDate(date)} por guardar</h2>
+        <p className="text-sm">Continuar mantém a data original. Começar hoje conserva este rascunho para o retomares em Treinos.</p>
+        <button type="button" className="btn-primary" onClick={() => dispatch({ type: "resume" })}>Continuar este treino</button>
         <button type="button" className="btn-ghost" onClick={() => router.push(`/workouts/new?session=${crypto.randomUUID()}`)}>Começar um treino hoje</button>
       </section>}
       <fieldset disabled={pending || needsResumeChoice || !draftReady} className="contents">
-      <div className="card grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
-          <label className="label" htmlFor="workout-date">
-            Data
-          </label>
-          <input
-            id="workout-date"
-            type="date"
-            className="input"
-            value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
-              setDirty(true);
-            }}
-            required
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="workout-notes">
-            Notas (opcional)
-          </label>
-          <input
-            id="workout-notes"
-            className="input"
-            value={notes}
-            onChange={(e) => {
-              setNotes(e.target.value);
-              setDirty(true);
-            }}
-            placeholder="Como correu?"
-          />
-        </div>
-      </div>
-
-      <MachinePhotoPicker
-        provider={aiProvider}
-        exercises={allExercises}
-        disabled={pending}
-        onSelect={addExerciseRow}
-        onCreated={(exercise) => {
-          setExtraExercises((current) =>
-            current.some((ex) => ex.id === exercise.id)
-              ? current
-              : [...current, exercise],
-          );
-          addExerciseRow(exercise.id);
-        }}
+      {restoredDraft && (
+        <p
+          role="status"
+          className="text-sm font-medium text-amber-700 dark:text-amber-300"
+        >
+          {DRAFT_RESTORED}
+        </p>
+      )}
+      <WorkoutDate
+        value={date}
+        onChange={(value) => dispatch({ type: "date", value })}
       />
 
-      <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">Exercícios e séries</h2>
-        <span className="text-xs text-zinc-500">
-          {rows.length} {rows.length === 1 ? "série" : "séries"}
-        </span>
-      </div>
-      <div className="flex flex-col gap-5">
-        {rows
-          .reduce<{ exerciseId: number; indices: number[] }[]>(
-            (groups, row, index) => {
-              const last = groups.at(-1);
-              if (last?.exerciseId === row.exerciseId) last.indices.push(index);
-              else
-                groups.push({ exerciseId: row.exerciseId, indices: [index] });
-              return groups;
-            },
-            [],
-          )
-          .map((group) => (
-            <section
-              key={group.indices[0]}
-              aria-label={`Grupo de séries ${group.indices[0] + 1}`}
-              className="border-t border-black/10 pt-4 dark:border-white/10"
-            >
-              <ExercisePicker
-                exercises={allExercises}
-                value={group.exerciseId}
-                label={`Exercício da série ${group.indices[0] + 1}`}
-                favoriteIds={favoriteIds}
-                recentIds={Object.entries(lastPerformance)
-                  .sort((a, b) => b[1].date.localeCompare(a[1].date))
-                  .map(([id]) => Number(id))}
-                onChange={(exerciseId) => {
-                  setDirty(true);
-                  setRows((current) =>
-                    current.map((row, index) =>
-                      group.indices.includes(index)
-                        ? { ...row, exerciseId }
-                        : row,
-                    ),
-                  );
-                }}
-              />
-              {lastPerformance[group.exerciseId] && (
-                <p className="my-2 text-xs text-zinc-500">
-                  Última: {lastPerformance[group.exerciseId].summary}
-                </p>
-              )}
-              <div
-                className="mt-3 grid grid-cols-[1.75rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2 text-xs text-zinc-500"
-                aria-hidden="true"
-              >
-                <span>#</span>
-                <span>Repetições</span>
-                <span>Peso (kg)</span>
-                <span />
-                <span />
-              </div>
-              {group.indices.map((i) => (
-                <div
-                  key={i}
-                  className="mt-2 grid grid-cols-[1.75rem_1fr_1fr_2.75rem_2.75rem] items-center gap-2"
-                >
-                  <span className="text-sm tabular-nums text-zinc-500">
-                    {i + 1}
-                  </span>
-                  <input
-                    id={`reps-${i}`}
-                    aria-label={`Repetições da série ${i + 1}`}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={1000}
-                    className="input min-w-0"
-                    value={rows[i].reps}
-                    onChange={(e) => update(i, { reps: e.target.value })}
-                    placeholder="12"
-                  />
-                  <input
-                    id={`weight-${i}`}
-                    aria-label={`Peso (kg) da série ${i + 1}`}
-                    type="text"
-                    inputMode="decimal"
-                    maxLength={16}
-                    className="input min-w-0"
-                    value={rows[i].weight}
-                    onChange={(e) => update(i, { weight: e.target.value })}
-                    placeholder="2,8"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => duplicateRow(i)}
-                    aria-label="Duplicar série"
-                    title="Duplicar série"
-                    className="min-h-11 rounded-lg text-lg text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-white/5"
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeRow(i)}
-                    aria-label="Remover série"
-                    disabled={rows.length === 1}
-                    className="min-h-11 rounded-lg text-lg text-zinc-500 hover:text-red-600 disabled:opacity-30"
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                className="btn-ghost mt-2"
-                onClick={() => duplicateRow(group.indices.at(-1)!)}
-              >
-                + Série neste exercício
-              </button>
-            </section>
-          ))}
+      <h2 className="sr-only">Exercícios e séries</h2>
+      <div className="flex flex-col gap-4">
+        {groups.map((group, position) => (
+          <SetGroup
+            // Not the first row's ID: removing that set would remount the block.
+            key={position}
+            position={position + 1}
+            exerciseId={group.exerciseId}
+            exerciseName={exerciseNames.get(group.exerciseId)}
+            indices={group.indices}
+            rows={rows}
+            labels={labels}
+            error={rowError}
+            exercises={allExercises}
+            favoriteIds={favoriteIds}
+            recentIds={recentIds}
+            lastPerformance={lastPerformance}
+            onConfirm={confirmSets}
+            onAddSet={addSet}
+            onChangeExercise={changeExercise}
+            onEmpty={focusSearch}
+            dispatch={dispatch}
+          />
+        ))}
+        {choosing && (
+          <ExerciseChoice
+            position={groups.length + 1}
+            exercises={allExercises}
+            favoriteIds={favoriteIds}
+            recentIds={recentIds}
+            onChoose={(exerciseId) => addExercise(exerciseId)}
+            onCancel={rows.length > 0 ? cancelChoice : undefined}
+          />
+        )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={addSet} className="btn-ghost flex-1">
-          + Adicionar série
+      {rows.length > 0 && (
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          Só fica guardado o que escreves ou marcas com ✓. Os valores a cinzento
+          são sugestões.
+        </p>
+      )}
+
+      {!choosing && (
+        <button
+          ref={addExerciseRef}
+          type="button"
+          className="btn-ghost min-h-12"
+          onClick={chooseExercise}
+        >
+          + Adicionar outro exercício
         </button>
+      )}
+
+      <section aria-labelledby="missing-exercise">
+        <p
+          id="missing-exercise"
+          className="text-sm text-zinc-600 dark:text-zinc-400"
+        >
+          Não encontras o exercício?
+        </p>
+        <div className="flex flex-wrap gap-x-6">
+          <button
+            type="button"
+            aria-expanded={helper === "photo"}
+            className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+            onClick={togglePhoto}
+          >
+            Fotografar máquina
+          </button>
+          {/* The photo card has its own, filled in with what the photo shows. */}
+          {helper !== "photo" && (
+            <button
+              type="button"
+              aria-expanded={helper === "create"}
+              className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+              onClick={() => setHelper(helper === "create" ? null : "create")}
+            >
+              Criar exercício
+            </button>
+          )}
+        </div>
+        {helper === "create" && (
+          <SuggestedExerciseForm
+            suggestion={{ name: "", muscleGroup: "", aliases: "", equipment: "" }}
+            disabled={pending}
+            onCreated={addCreated}
+            onCancel={() => setHelper(null)}
+          />
+        )}
+        {helper === "photo" && (
+          <MachinePhotoPicker
+            provider={aiProvider}
+            exercises={allExercises}
+            disabled={pending}
+            onSelect={(exerciseId) => addExercise(exerciseId)}
+            onChooseFromList={chooseExercise}
+            onCreated={addCreated}
+          />
+        )}
+      </section>
+
+      <div>
+        <label className="label" htmlFor="workout-notes">
+          Notas (opcional)
+        </label>
+        <input
+          id="workout-notes"
+          className="input"
+          value={notes}
+          onChange={(e) => dispatch({ type: "notes", value: e.target.value })}
+          placeholder="Como correu?"
+          enterKeyHint="done"
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+        />
+        {dirty && (
+          <div className="mt-1 flex items-center justify-between gap-4">
+            <p role="status" className="text-xs text-zinc-600 dark:text-zinc-400">
+              {pending || error
+                ? ""
+                : draftSaved
+                  ? "Rascunho guardado neste dispositivo"
+                  : "Não foi possível guardar o rascunho neste dispositivo. Mantém o formulário aberto até guardar o treino."}
+            </p>
+            <button
+              type="button"
+              className="min-h-11 shrink-0 text-sm font-semibold text-red-700 dark:text-red-400"
+              onClick={discard}
+            >
+              {workoutId == null ? "Descartar treino" : "Descartar alterações"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-10 -mx-4 border-t border-black/10 bg-background px-4 pt-3 pb-4 dark:border-white/10">
+        {error && (
+          <p
+            role="alert"
+            className="mb-2 text-sm font-medium text-red-600 dark:text-red-400"
+          >
+            {error}
+          </p>
+        )}
+        {unsaved && !error && (
+          <p className="mb-2 text-xs text-zinc-600 dark:text-zinc-400">
+            {unsaved}
+          </p>
+        )}
+        <div className="flex gap-2">
+        <RestTimer ref={restRef} userId={userId} />
         <button
           type="button"
-          className="btn-ghost flex-1"
-          onClick={() => {
-            setDirty(true);
-            // Start a new block without altering any existing set.
-            const exerciseId = 0;
-            setRows((current) => [
-              ...current,
-              { exerciseId, reps: "", weight: "" },
-            ]);
-          }}
+          className="btn-primary min-h-12 flex-1 px-2"
+          disabled={pending}
+          onClick={save}
         >
-          + Outro exercício
+          {pending
+            ? "A guardar…"
+            : workoutId == null
+              ? "Guardar treino"
+              : "Guardar alterações"}
         </button>
+        </div>
       </div>
-
-      <RestTimer userId={userId} />
-
-      {error && (
-        <p
-          role="alert"
-          className="text-sm font-medium text-red-600 dark:text-red-400"
-        >
-          {error}
-        </p>
-      )}
-
-      {restoredDraft && !error && (
-        <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-          Recuperámos o rascunho guardado neste dispositivo.
-        </p>
-      )}
-
-      {dirty && !pending && !error && (
-        <p role="status" className="text-xs text-zinc-500 dark:text-zinc-400">
-          {draftSaved
-            ? "Rascunho guardado neste dispositivo. Falta guardar o treino no servidor."
-            : "Não foi possível guardar o rascunho neste dispositivo. Mantém o formulário aberto até guardar o treino."}
-        </p>
-      )}
-
-      <button
-        type="submit"
-        className="btn-primary sticky bottom-24 w-full shadow-lg"
-        disabled={pending}
-      >
-        {pending
-          ? "A guardar…"
-          : workoutId == null
-            ? "Guardar treino"
-            : "Guardar alterações"}
-      </button>
-      <button type="button" className="btn-ghost" onClick={() => {
-        if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, rows })) {
-          setError("Não foi possível guardar o rascunho. Mantém o formulário aberto ou escolhe descartar alterações.");
-          return;
-        }
-        router.push("/workouts");
-      }}>Voltar — manter rascunho</button>
-      <button type="button" className="btn-ghost" onClick={() => {
-        if (dirty && !window.confirm("Descartar as alterações deste treino? O rascunho será removido deste dispositivo.")) return;
-        removeLocalDraft(localStorage, draftKey);
-        setDirty(false);
-        router.push("/workouts");
-      }}>Descartar alterações</button>
       </fieldset>
     </form>
   );

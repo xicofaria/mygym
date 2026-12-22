@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { unstable_rethrow } from "next/navigation";
+import { FormField, FormError, useFieldErrors } from "@/components/form-field";
+import { emailRule } from "@/lib/field-rules";
+import { useFormAction } from "@/lib/use-action";
 import { requestReset, type RecoverState } from "./actions";
 
 const initialState: RecoverState = {
@@ -10,58 +11,32 @@ const initialState: RecoverState = {
   unavailable: false,
 };
 
-export function RecoverForm({ unavailable }: { unavailable: boolean }) {
-  const [state, setState] = useState<RecoverState>(initialState);
-  const [pending, setPending] = useState(false);
+const rules = { email: emailRule };
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    setPending(true);
-    try {
-      const result = await requestReset(state, new FormData(event.currentTarget));
-      if (result) setState(result);
-    } catch (error) {
-      // `redirect()` numa server action lança um erro de controlo que o Next
-      // usa para navegar. Engoli-lo aqui pintava «sem ligação ao servidor» por
-      // cima de uma operação bem-sucedida, um instante antes da navegação.
-      unstable_rethrow(error);
-      setState({
-        error: "Sem ligação ao servidor. Tenta novamente.",
-        notice: null,
-        unavailable,
-      });
-    }
-    // Não corre num redirect: o botão fica desativado durante a navegação.
-    setPending(false);
-  }
+export function RecoverForm({ unavailable }: { unavailable: boolean }) {
+  const { state, submit: handleSubmit, pending } = useFormAction(
+    requestReset,
+    initialState,
+    (error) => ({ error, notice: null, unavailable }),
+  );
+  const fields = useFieldErrors(rules);
 
   return (
-    <form onSubmit={handleSubmit} className="card flex flex-col gap-4">
-      <div>
-        <label className="label" htmlFor="email">
-          Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          maxLength={254}
-          required
-          className="input"
-          placeholder="tu@exemplo.com"
-          disabled={unavailable || pending}
-        />
-      </div>
+    <form {...fields.formProps(handleSubmit)} className="card flex flex-col gap-4">
+      <FormField
+        name="email"
+        label="Email"
+        type="email"
+        autoComplete="username"
+        maxLength={254}
+        placeholder="tu@exemplo.com"
+        disabled={unavailable || pending}
+        error={fields.errors.email}
+      />
 
-      {state.error && (
-        <p className="text-sm font-medium text-red-600 dark:text-red-400">
-          {state.error}
-        </p>
-      )}
+      <FormError message={state.error} />
 
-      <button type="submit" className="btn-primary" disabled={unavailable || pending}>
+      <button type="submit" className="btn-primary min-h-11" disabled={unavailable || pending}>
         {unavailable
           ? "Indisponível sem envio de email"
           : pending
@@ -69,7 +44,7 @@ export function RecoverForm({ unavailable }: { unavailable: boolean }) {
             : "Enviar link de reposição"}
       </button>
       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-        <a href="/login" className="underline">
+        <a href="/login" className="inline-flex min-h-11 items-center underline">
           Voltar ao início de sessão
         </a>
       </p>

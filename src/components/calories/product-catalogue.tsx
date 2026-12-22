@@ -2,8 +2,9 @@
 /* eslint-disable @next/next/no-img-element -- private endpoints and attributed product photos */
 import { useState, type RefObject } from "react";
 import type { FoodProduct } from "@/lib/nutrition";
-import { fmt } from "./format";
+import { fmtKcal } from "@/lib/format";
 import { OpenFoodFactsLookup } from "./open-food-facts";
+import { matchesProduct } from "./product-search";
 import type { CalorieData } from "./entry-draft";
 
 export function ProductCatalogue({
@@ -30,11 +31,7 @@ export function ProductCatalogue({
   onError: (message: string) => void;
 }) {
   const [search, setSearch] = useState("");
-  const filtered = products.filter((p) =>
-    (p.name + " " + p.brand)
-      .toLocaleLowerCase("pt")
-      .includes(search.toLocaleLowerCase("pt")),
-  );
+  const filtered = products.filter((p) => matchesProduct(p, search));
   return (
     <>
       <button
@@ -71,7 +68,9 @@ export function ProductCatalogue({
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{p.name}</p>
               <p className="text-xs text-zinc-500">
-                {p.brand} · {fmt(p.nutrients.kcal)} kcal / 100 {p.unit}
+                {[p.brand, `${fmtKcal(p.nutrients.kcal)} / 100 ${p.unit}`]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
               {p.sourceUrl && (
                 <a

@@ -1,0 +1,219 @@
+"use client";
+
+import type { ComponentProps, Dispatch } from "react";
+import { setText } from "@/lib/set-text";
+import type { WorkoutFormAction } from "./form-state";
+import { SetDetails } from "./set-details";
+import type { SetField } from "./exercise-hints";
+import { isOptional, mainField } from "./set-fields";
+import {
+  isOld,
+  isPending,
+  measureOf,
+  type OldSet,
+  type RowError,
+  type SetLabel,
+  type WorkoutRow,
+} from "./set-rows";
+
+function effortText(rir: number): string {
+  if (rir === 0) return "até ao limite";
+  return rir === 1 ? "sobra 1" : `sobram ${rir}`;
+}
+
+const WHAT = {
+  load: "as repetições",
+  reps: "as repetições",
+  time: "o tempo",
+  cardio: "a duração",
+};
+
+/** Says what the old set was and what happens to it. */
+function oldText(old: OldSet, row: WorkoutRow): string {
+  const text = setText(old, measureOf(row));
+  if (!isOld(row)) return `Substitui o que estava: ${text}.`;
+  const missing = WHAT[measureOf(row)];
+  if (!old.kept) return `Neste rascunho estava ${text}. Escreve ${missing}.`;
+  return row.done
+    ? `Guardado como ${text}. Fica assim enquanto não escreveres ${missing}.`
+    : `Guardado como ${text}. Desmarcado, vai ser removido.`;
+}
+
+const FIELD =
+  "input min-w-0 px-1 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-zinc-500 aria-invalid:border-red-500 dark:placeholder:text-zinc-400";
+
+export function SetRow({
+  index,
+  label,
+  fields,
+  columns,
+  row,
+  last,
+  current,
+  expanded,
+  error,
+  onTouch,
+  onToggleDetails,
+  onConfirm,
+  onRemove,
+  dispatch,
+}: {
+  index: number;
+  label: SetLabel;
+  fields: SetField[];
+  /** Of the grid, shared with the titles above. */
+  columns: string;
+  row: WorkoutRow;
+  /** Last of its exercise: the keyboard closes instead of going on. */
+  last: boolean;
+  /** Last one used: the ± buttons below act on it. */
+  current: boolean;
+  expanded: boolean;
+  error: RowError | null;
+  onTouch: () => void;
+  onToggleDetails: () => void;
+  onConfirm: () => void;
+  onRemove: () => void;
+  dispatch: Dispatch<WorkoutFormAction>;
+}) {
+  const { name, of } = label;
+  const measure = measureOf(row);
+  const cardio = measure === "cardio";
+  const done =
+    Boolean(row.done) && !isPending(row) && (!isOld(row) || row.old.kept);
+  const warmup = !cardio && row.kind === "warmup";
+  const effort =
+    warmup || row.rir == null || mainField(measure) !== "reps"
+      ? null
+      : effortText(row.rir);
+  const detailsId = `set-details-${index}`;
+  const errorId = `set-error-${index}`;
+
+  function field({ name, label: text, placeholder, ...input }: SetField) {
+    const invalid = error?.field === name;
+    // Left empty in a set already done, it is empty: nothing in grey counts.
+    const suggested =
+      !(done && isOptional(name, measure)) && row.suggestion?.[name];
+    return {
+      ...input,
+      id: `${name}-${index}`,
+      "data-set-field": name,
+      "aria-label": `${text} ${of}`,
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": invalid ? errorId : undefined,
+      // Next to three columns, on a narrow phone, the word needs less.
+      className: suggested ? FIELD : `${FIELD} placeholder:text-xs`,
+      // Text, not number: a number field reports what it cannot parse as empty.
+      type: "text",
+      enterKeyHint: last && name === fields.at(-1)?.name ? "done" : "next",
+      autoComplete: "off",
+      placeholder: suggested || placeholder,
+      value: row[name] ?? "",
+      onFocus: (event) => {
+        event.currentTarget.select();
+        onTouch();
+      },
+      onChange: (event) =>
+        dispatch({
+          type: "updateRow",
+          index,
+          patch: { [name]: event.target.value },
+        }),
+    } satisfies ComponentProps<"input"> & { "data-set-field": string };
+  }
+
+  return (
+    <div className="mt-2">
+      {/* Side columns in px: with larger text they would take the fields' room. */}
+      <div
+        className="grid items-center gap-1.5"
+        style={{ gridTemplateColumns: columns }}
+      >
+        {!cardio && (
+          <span
+            aria-hidden="true"
+            className={`flex h-11 items-center justify-center rounded-xl font-semibold tabular-nums ${
+              warmup
+                ? "bg-amber-200 text-[11px] text-amber-950 dark:bg-amber-300"
+                : "bg-black/5 text-sm text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
+            } ${current ? "ring-2 ring-indigo-500" : ""}`}
+          >
+            {label.text}
+          </span>
+        )}
+        {fields.map((setField) => (
+          <input key={setField.name} {...field(setField)} />
+        ))}
+        <button
+          id={`done-${index}`}
+          type="button"
+          aria-label={`${cardio ? "Feito" : "Feita"}: ${name}`}
+          aria-pressed={done}
+          onClick={() => {
+            onTouch();
+            if (done) dispatch({ type: "unconfirm", index });
+            else onConfirm();
+          }}
+          className={`flex h-11 items-center justify-center rounded-xl border-2 transition-colors motion-reduce:transition-none ${
+            done
+              ? "border-emerald-600 bg-emerald-600 text-white"
+              : "border-indigo-600/40 text-indigo-600 dark:border-indigo-400/50 dark:text-indigo-400"
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+          </svg>
+        </button>
+        <button
+          id={`options-${index}`}
+          type="button"
+          aria-label={`Mais opções: ${name}${effort ? `, ${effort}` : ""}`}
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={onToggleDetails}
+          className="h-11 rounded-xl text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
+        >
+          {effort ? (
+            <span className="block text-[11px] leading-tight font-medium">
+              {effort}
+            </span>
+          ) : (
+            <span className="text-xl leading-none">⋯</span>
+          )}
+        </button>
+      </div>
+      {row.old && (
+        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+          {oldText(row.old, row)}
+        </p>
+      )}
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="mt-1 text-sm font-medium text-red-600 dark:text-red-400"
+        >
+          {error.message}
+        </p>
+      )}
+      {expanded && (
+        <SetDetails
+          id={detailsId}
+          row={row}
+          name={name}
+          onChange={(patch) => dispatch({ type: "updateRow", index, patch })}
+          onRemove={onRemove}
+        />
+      )}
+    </div>
+  );
+}

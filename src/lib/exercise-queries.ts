@@ -1,22 +1,30 @@
 import "server-only";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, lt, max, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { exercises, exerciseFavorites, sets, workouts } from "@/db/schema";
 import { requireUser } from "./auth";
-import { visibleExercises } from "./exercise-access";
-import { epley1RM, round } from "./format";
-import { chooseTopSet } from "./workout";
-import { enrichExercise } from "./exercise-catalog";
+import { selectableExercises, visibleExercises } from "./exercise-access";
+import type { Measure } from "./exercise-measure";
+import { fmtDuration, round } from "./format";
+import {
+  countsForProgress,
+  NOT_TIMED,
+  summarizeSets,
+  type LoggedSet,
+} from "./set-metrics";
+import { recordsByWorkout, type SetRecord } from "./records";
+import { bestText, cardioText, setsText, setText } from "./set-text";
+import { dateKey } from "./workout-calendar";
+import { latestPerformance, type LastPerformance } from "./last-performance";
 
 export async function getExerciseCatalog() {
   const user = await requireUser();
-  const catalog = await db
+  return db
     .select()
     .from(exercises)
-    .where(visibleExercises(user.id))
+    .where(selectableExercises(user.id))
     .orderBy(asc(exercises.name))
     .all();
-  return catalog.map(enrichExercise);
 }
 
 /** Private preferences: callers cannot choose another account. */
@@ -30,65 +38,42 @@ export async function getFavoriteExerciseIds() {
   return favorites.map((favorite) => favorite.exerciseId);
 }
 
-export type LastPerformance = Record<
-  number,
-  { workoutId: number; date: string; summary: string }
->;
-
-/** Most recent complete set summary for every exercise performed by a user. */
+/**
+ * What was done the last time for every exercise. A form passes its own date
+ * and workout: logging a past session must compare with what came before it,
+ * and a workout being edited must never be compared with itself.
+ */
 export async function getLastPerformanceByExercise(
   userId: number,
+  { before, excludeWorkoutId }: { before?: Date; excludeWorkoutId?: number } = {},
 ): Promise<LastPerformance> {
   const rows = await db
     .select({
       workoutId: workouts.id,
       exerciseId: sets.exerciseId,
+      measure: exercises.measure,
       date: workouts.date,
-      setNumber: sets.setNumber,
       reps: sets.reps,
       weight: sets.weight,
+      durationS: sets.durationS,
+      distanceM: sets.distanceM,
+      kind: sets.kind,
     })
     .from(sets)
     .innerJoin(workouts, eq(sets.workoutId, workouts.id))
-    .where(eq(workouts.userId, userId))
+    .innerJoin(exercises, eq(sets.exerciseId, exercises.id))
+    .where(
+      and(
+        eq(workouts.userId, userId),
+        before && lt(workouts.date, before),
+        excludeWorkoutId == null
+          ? undefined
+          : ne(workouts.id, excludeWorkoutId),
+      ),
+    )
     .orderBy(desc(workouts.date), desc(workouts.id), asc(sets.setNumber))
     .all();
-
-  const latestWorkoutByExercise = new Map<number, number>();
-  const grouped = new Map<
-    number,
-    { workoutId: number; date: Date; sets: { reps: number; weight: number }[] }
-  >();
-
-  for (const row of rows) {
-    const latestWorkoutId = latestWorkoutByExercise.get(row.exerciseId);
-    if (latestWorkoutId != null && latestWorkoutId !== row.workoutId) continue;
-    latestWorkoutByExercise.set(row.exerciseId, row.workoutId);
-
-    const current = grouped.get(row.exerciseId);
-    if (current) {
-      current.sets.push({ reps: row.reps, weight: row.weight });
-    } else {
-      grouped.set(row.exerciseId, {
-        workoutId: row.workoutId,
-        date: row.date,
-        sets: [{ reps: row.reps, weight: row.weight }],
-      });
-    }
-  }
-
-  return Object.fromEntries(
-    [...grouped.entries()].map(([exerciseId, value]) => [
-      exerciseId,
-      {
-        workoutId: value.workoutId,
-        date: value.date.toISOString().slice(0, 10),
-        summary: value.sets
-          .map((set) => `${round(set.weight)}kg × ${set.reps}`)
-          .join(" · "),
-      },
-    ]),
-  );
+  return latestPerformance(rows);
 }
 
 export type ExerciseStat = {
@@ -98,55 +83,31 @@ export type ExerciseStat = {
   muscleGroup: string | null;
   aliases: string;
   equipment: string;
-  totalSets: number;
-  bestWeight: number | null;
-  best1RM: number | null;
+  measure: Measure;
   lastPerformed: Date | null;
-  lastPerformance: string | null;
+  /** Best set of that session; null when it has none to compare. */
+  lastBest: string | null;
 };
 
-/** The full catalog, annotated with this user's stats for each movement. */
+/** The full catalog, annotated with what this user last did in each movement. */
 export async function getExercisesWithStats(
   userId: number,
 ): Promise<ExerciseStat[]> {
-  const catalog = await getExerciseCatalog();
-  const lastPerformance = await getLastPerformanceByExercise(userId);
-  const userSets = await db
-    .select({
-      exerciseId: sets.exerciseId,
-      weight: sets.weight,
-      reps: sets.reps,
-      date: workouts.date,
-    })
-    .from(sets)
-    .innerJoin(workouts, eq(sets.workoutId, workouts.id))
-    .where(eq(workouts.userId, userId))
-    .all();
-
-  const stats = new Map<
-    number,
-    { total: number; bestWeight: number; best1RM: number; last: Date }
-  >();
-  for (const s of userSets) {
-    const cur = stats.get(s.exerciseId);
-    const oneRm = epley1RM(s.weight, s.reps);
-    if (!cur) {
-      stats.set(s.exerciseId, {
-        total: 1,
-        bestWeight: s.weight,
-        best1RM: oneRm,
-        last: s.date,
-      });
-    } else {
-      cur.total += 1;
-      cur.bestWeight = Math.max(cur.bestWeight, s.weight);
-      cur.best1RM = Math.max(cur.best1RM, oneRm);
-      if (s.date > cur.last) cur.last = s.date;
-    }
-  }
+  const [catalog, lastPerformance, lastDates] = await Promise.all([
+    getExerciseCatalog(),
+    getLastPerformanceByExercise(userId),
+    db
+      .select({ exerciseId: sets.exerciseId, date: max(workouts.date) })
+      .from(sets)
+      .innerJoin(workouts, eq(sets.workoutId, workouts.id))
+      .where(eq(workouts.userId, userId))
+      .groupBy(sets.exerciseId)
+      .all(),
+  ]);
+  const anyDate = new Map(lastDates.map((row) => [row.exerciseId, row.date]));
 
   return catalog.map((e) => {
-    const st = stats.get(e.id);
+    const last = lastPerformance[e.id];
     return {
       id: e.id,
       userId: e.userId,
@@ -154,24 +115,41 @@ export async function getExercisesWithStats(
       muscleGroup: e.muscleGroup,
       aliases: e.aliases,
       equipment: e.equipment,
-      totalSets: st?.total ?? 0,
-      bestWeight: st ? round(st.bestWeight) : null,
-      best1RM: st ? round(st.best1RM) : null,
-      lastPerformed: st?.last ?? null,
-      lastPerformance: lastPerformance[e.id]?.summary ?? null,
+      measure: e.measure,
+      // Date and set of the same session, even if a later one only warmed up.
+      lastPerformed: last ? new Date(last.date) : (anyDate.get(e.id) ?? null),
+      lastBest: last ? bestText(last.sets, e.measure) : null,
     };
   });
 }
 
-type ProgressionPoint = {
+export type ProgressionPoint = {
   /** The session this point came from. Two workouts can share a date, so this
    * — not `date` — is what uniquely identifies a point. */
   workoutId: number;
   date: string; // ISO day
   maxWeight: number;
-  best1RM: number;
+  /** Reps of the heaviest set, which is not always the longest one. */
+  topReps: number;
+  maxReps: number;
+  best1RM: number | null;
   volume: number;
-  topSet: string; // e.g. "24kg × 12"
+  /** Longest set, for holds. */
+  longestS: number;
+  /** The whole session, for cardio; minutes are the charted form. */
+  durationS: number;
+  minutes: number;
+  km: number | null;
+};
+
+type HistoryEntry = {
+  workoutId: number;
+  date: string;
+  text: string;
+  /** Working sets; null for cardio, which is one effort. */
+  sets: number | null;
+  /** What this session beat, against every one before it. */
+  record: SetRecord | null;
 };
 
 /** Per-session progression for one exercise + user (oldest → newest). */
@@ -179,77 +157,86 @@ export async function getExerciseProgression(
   exerciseId: number,
   userId: number,
 ): Promise<{
-  exercise: { id: number; name: string } | null;
+  exercise: typeof exercises.$inferSelect | null;
   points: ProgressionPoint[];
+  /** Every session with working sets, including the ones written in a form the
+   * exercise no longer uses, which have no point. */
+  history: HistoryEntry[];
+  /** Sets exist, but none of them counts. */
+  onlyWarmups: boolean;
 }> {
   const exercise = await db
-    .select({ id: exercises.id, name: exercises.name })
+    .select()
     .from(exercises)
     .where(and(eq(exercises.id, exerciseId), visibleExercises(userId)))
     .get();
-  if (!exercise) return { exercise: null, points: [] };
+  if (!exercise) return { exercise: null, points: [], history: [], onlyWarmups: false };
 
   const rows = await db
     .select({
       workoutId: workouts.id,
       date: workouts.date,
+      kind: sets.kind,
       reps: sets.reps,
       weight: sets.weight,
+      durationS: sets.durationS,
+      distanceM: sets.distanceM,
     })
     .from(sets)
     .innerJoin(workouts, eq(sets.workoutId, workouts.id))
     .where(and(eq(sets.exerciseId, exerciseId), eq(workouts.userId, userId)))
-    .orderBy(asc(workouts.date))
+    .orderBy(asc(workouts.date), asc(workouts.id))
     .all();
 
-  const bySession = new Map<
-    number,
-    {
-      date: Date;
-      maxWeight: number;
-      best1RM: number;
-      volume: number;
-      topReps: number;
-    }
-  >();
-  for (const r of rows) {
-    const oneRm = epley1RM(r.weight, r.reps);
-    const cur = bySession.get(r.workoutId);
-    if (!cur) {
-      bySession.set(r.workoutId, {
-        date: r.date,
-        maxWeight: r.weight,
-        best1RM: oneRm,
-        volume: r.weight * r.reps,
-        topReps: r.reps,
-      });
-    } else {
-      cur.volume += r.weight * r.reps;
-      cur.best1RM = Math.max(cur.best1RM, oneRm);
-      const top = chooseTopSet(
-        { weight: cur.maxWeight, reps: cur.topReps },
-        { weight: r.weight, reps: r.reps },
-      );
-      cur.maxWeight = top.weight;
-      cur.topReps = top.reps;
-    }
+  const sessions = new Map<number, { date: Date; sets: LoggedSet[] }>();
+  for (const row of rows) {
+    const session = sessions.get(row.workoutId);
+    if (session) session.sets.push(row);
+    else sessions.set(row.workoutId, { date: row.date, sets: [row] });
   }
 
-  const points: ProgressionPoint[] = [...bySession.entries()]
-    .map(([workoutId, session]) => ({ workoutId, ...session }))
-    .sort(
-      (a, b) =>
-        a.date.getTime() - b.date.getTime() || a.workoutId - b.workoutId,
-    )
-    .map((s) => ({
-      workoutId: s.workoutId,
-      date: s.date.toISOString().slice(0, 10),
-      maxWeight: round(s.maxWeight),
-      best1RM: round(s.best1RM),
-      volume: round(s.volume),
-      topSet: `${round(s.maxWeight)}kg × ${s.topReps}`,
-    }));
+  const { measure } = exercise;
+  const points: ProgressionPoint[] = [];
+  const history: HistoryEntry[] = [];
+  const records = recordsByWorkout(
+    rows.map((row) => ({ ...row, exerciseId, measure })),
+  );
+  for (const [workoutId, session] of sessions) {
+    const working = session.sets.filter(countsForProgress);
+    if (working.length === 0) continue;
+    const entry = { workoutId, date: dateKey(session.date) };
+    const details = {
+      sets: measure === "cardio" ? null : working.length,
+      record: records.get(workoutId)?.get(exerciseId) ?? null,
+    };
+    const summary = summarizeSets(working, measure);
+    if (!summary) {
+      history.push({ ...entry, ...details, text: setsText(working, measure) });
+      continue;
+    }
+    const { top, distanceM } = summary;
+    points.push({
+      ...entry,
+      maxWeight: top.weight,
+      topReps: top.reps,
+      maxReps: summary.maxReps,
+      best1RM: summary.best1RM,
+      volume: summary.volume,
+      longestS: summary.longestS,
+      durationS: summary.durationS,
+      minutes: round(summary.durationS / 60),
+      km: distanceM > 0 ? round(distanceM / 1000, 2) : null,
+    });
+    let text = setText({ ...top, ...NOT_TIMED }, measure);
+    if (measure === "time") text = fmtDuration(summary.longestS);
+    if (measure === "cardio") text = cardioText(summary);
+    history.push({ ...entry, ...details, text });
+  }
 
-  return { exercise, points };
+  return {
+    exercise,
+    points,
+    history,
+    onlyWarmups: rows.length > 0 && history.length === 0,
+  };
 }
-

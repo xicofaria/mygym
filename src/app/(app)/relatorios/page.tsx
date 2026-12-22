@@ -1,31 +1,58 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import {
-  getWeeklyReportData,
-  previousLisbonWeekRange,
-} from "@/lib/report-queries";
+import { getWeeklyReport, previousLisbonWeekRange } from "@/lib/report-queries";
 import { currentLisbonWeekRange } from "@/lib/dashboard-metrics";
-import { calculateWeeklyReport } from "@/lib/weekly-report";
-import { fmtDate } from "@/lib/format";
-import { BODY_FIELDS, deltaTone } from "@/lib/body-progress";
+import { isEmptyWeek, type WeeklyReport } from "@/lib/weekly-report";
+import {
+  averageBasis,
+  cardioWeekText,
+  fmtProtein,
+  recordGainText,
+  TOP_RECORDS,
+  VOLUME_NOTE,
+  weekLabel,
+  weightChangeText,
+} from "@/lib/weekly-report-text";
+import { setText } from "@/lib/set-text";
+import { fmtKcal, fmtVolume, plural } from "@/lib/format";
+import {
+  dateFromKey,
+  dateKey,
+  isDateKey,
+  startOfUtcWeek,
+  addUtcDays,
+} from "@/lib/workout-calendar";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
 
-export const metadata = { title: "Relatório semanal — Gym Tracker" };
+export const metadata = { title: "Relatório semanal" };
 
-const WEIGHT_GOAL =
-  BODY_FIELDS.find((field) => field.key === "weightKg")?.goal ?? "neutral";
+const WEEKS = [
+  { key: "anterior", label: "Semana passada", range: previousLisbonWeekRange },
+  { key: "atual", label: "Esta semana", range: currentLisbonWeekRange },
+] as const;
 
-const WEIGHT_TONE: Record<ReturnType<typeof deltaTone>, string> = {
-  good: "text-emerald-600 dark:text-emerald-400",
-  bad: "text-amber-600 dark:text-amber-400",
-  neutral: "text-zinc-700 dark:text-zinc-200",
-};
-
-function weekRange(week: "atual" | "anterior") {
-  return week === "atual"
-    ? currentLisbonWeekRange()
-    : previousLisbonWeekRange();
+/** `semana` is one of the two tabs or, in the emailed link, a date in the week. */
+function selectWeek(semana: string | undefined) {
+  if (isDateKey(semana)) {
+    const from = startOfUtcWeek(dateFromKey(semana));
+    const tab = WEEKS.find(({ range }) => dateKey(range().from) === dateKey(from));
+    if (!tab && from < previousLisbonWeekRange().from) {
+      return { key: null, label: "Semana", from, to: addUtcDays(from, 7) };
+    }
+    return withRange(tab ?? WEEKS[0]);
+  }
+  return withRange(WEEKS.find(({ key }) => key === semana) ?? WEEKS[0]);
 }
+
+const withRange = ({ key, label, range }: (typeof WEEKS)[number]) => ({
+  key,
+  label,
+  ...range(),
+});
+
+const SECTION_TITLE =
+  "mb-2 text-sm font-semibold text-zinc-500 dark:text-zinc-400";
+const NOTE = "text-sm text-zinc-500 dark:text-zinc-400";
 
 export default async function ReportsPage({
   searchParams,
@@ -33,109 +60,224 @@ export default async function ReportsPage({
   searchParams: Promise<{ semana?: string | string[] }>;
 }) {
   const me = await requireUser();
-  const params = await searchParams;
-  const week = (Array.isArray(params.semana) ? params.semana[0] : params.semana) === "atual"
-    ? "atual"
-    : "anterior";
-  const { from, to } = weekRange(week);
-  const report = calculateWeeklyReport(
-    await getWeeklyReportData(me.id, from, to),
-  );
-
-  const fromLabel = fmtDate(from);
-  const toLabel = fmtDate(new Date(to.getTime() - 24 * 60 * 60 * 1000));
-  const otherHref = `/relatorios?semana=${week === "atual" ? "anterior" : "atual"}`;
-  // Weight is a `neutral` measure — losing it is only "good" if you are cutting
-  // — so the colour comes from deltaTone, not from the sign of the change.
-  const weightTone = deltaTone(report.weightChange, WEIGHT_GOAL);
+  const { semana } = await searchParams;
+  const week = selectWeek([semana].flat()[0]);
+  const report = await getWeeklyReport(me.id, week.from, week.to);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Relatório semanal"
-        subtitle={`${fromLabel} — ${toLabel}`}
-        action={
-          <Link href={otherHref} className="btn-ghost">
-            {week === "atual" ? "Semana passada" : "Esta semana"}
-          </Link>
-        }
+        subtitle={`${week.label} (${weekLabel(report.fromKey)})`}
       />
 
-      {report.workouts === 0 && report.kcalRecordedDays === 0 ? (
+      <nav
+        aria-label="Semana do relatório"
+        className="-mt-2 grid grid-cols-2 gap-1 rounded-xl bg-black/5 p-1 dark:bg-white/10"
+      >
+        {WEEKS.map(({ key, label }) => (
+          <Link
+            key={key}
+            href={`/relatorios?semana=${key}`}
+            aria-current={key === week.key ? "page" : undefined}
+            className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
+              key === week.key
+                ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white"
+                : "text-zinc-600 dark:text-zinc-300"
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      {isEmptyWeek(report) ? (
         <EmptyState
           title="Sem registos nesta semana"
-          hint="Regista treinos ou calorias para veres o teu resumo semanal."
-          href={week === "anterior" ? undefined : "/workouts/new"}
-          cta={week === "anterior" ? undefined : "Registar treino"}
+          hint="Regista treinos, refeições ou o teu peso para veres aqui o resumo."
+          href={week.key === "atual" ? "/workouts/new" : undefined}
+          cta="Registar treino"
         />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3">
-            <StatCard label="Treinos" value={report.workouts} />
-            <StatCard
-              label="Volume"
-              value={`${report.volume.toLocaleString()} kg`}
-              sub={`${report.sets} séries`}
-            />
-            <StatCard
-              label="Calorias/dia"
-              value={
-                report.kcalAvg != null ? `${report.kcalAvg} kcal` : "—"
-              }
-              sub={
-                report.goalKcal != null
-                  ? `meta ${report.goalKcal} kcal`
-                  : "sem meta definida"
-              }
-            />
-            <StatCard
-              label="Dias na meta"
-              value={`${report.daysWithinGoal}`}
-              sub={`${report.daysCompleted} concluídos`}
-            />
-          </div>
-
-          <section className="mt-6">
-            <h2 className="mb-2 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
-              Recordes batidos
-            </h2>
-            {report.prs.length === 0 ? (
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                Nenhum recorde esta semana. Continua!
+          <TrainingSection training={report.training} />
+          <NutritionSection nutrition={report.nutrition} />
+          {report.weighInDays > 0 && (
+            <section className="mt-2">
+              <h2 className={SECTION_TITLE}>Peso</h2>
+              <p className="card text-sm">
+                {capitalize(weightChangeText(report.weight))}
               </p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {report.prs.map((pr) => (
-                  <li
-                    key={pr.exercise}
-                    className="card flex items-center justify-between px-4 py-3 text-sm"
-                  >
-                    <span className="font-medium">{pr.exercise}</span>
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      {pr.detail}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {report.weightChange != null && (
-            <p className="mt-6 text-sm text-zinc-500 dark:text-zinc-400">
-              Peso:{" "}
-              <span className={WEIGHT_TONE[weightTone]}>
-                {report.weightChange > 0 ? "+" : ""}
-                {report.weightChange} kg na semana
-              </span>
-            </p>
+            </section>
           )}
-
-          <p className="mt-6 text-xs text-zinc-500 dark:text-zinc-400">
-            Semana de {fromLabel} a {toLabel} (fuso de Lisboa). Um dia conta
-            como «na meta» só quando foi explicitamente concluído.
-          </p>
         </>
       )}
     </div>
+  );
+}
+
+const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+function TrainingSection({ training }: { training: WeeklyReport["training"] }) {
+  return (
+    <section>
+      <h2 className={SECTION_TITLE}>Treino</h2>
+      {training.workouts === 0 ? (
+        <p className={NOTE}>Sem treinos registados nesta semana.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <StatCard label="Treinos" value={training.workouts} />
+            {training.sets > 0 && (
+              <StatCard
+                label="Séries"
+                value={training.sets}
+                sub="sem aquecimentos"
+              />
+            )}
+          </div>
+          {training.cardio && (
+            <p className="card mt-3 text-sm">
+              <span className="font-medium">Cardio:</span>{" "}
+              {cardioWeekText(training.cardio)}
+            </p>
+          )}
+          {training.volume > 0 && (
+            <p className={`${NOTE} mt-3`}>
+              Volume: {fmtVolume(training.volume)} ({VOLUME_NOTE})
+            </p>
+          )}
+          <h3 className={`${SECTION_TITLE} mt-4`}>Recordes</h3>
+          {training.records.length === 0 ? (
+            <p className={NOTE}>
+              Sem recordes esta semana. É normal: nem todas as semanas são para
+              bater marcas.
+            </p>
+          ) : (
+            <div className="card p-0">
+              <RecordList records={training.records.slice(0, TOP_RECORDS)} />
+              {training.records.length > TOP_RECORDS && (
+                <details className="group border-t border-black/5 dark:border-white/10">
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-4 text-sm font-medium text-indigo-600 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 dark:text-indigo-400 dark:focus-visible:outline-indigo-400 [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">
+                      {training.records.length === TOP_RECORDS + 1
+                        ? "Ver o outro"
+                        : `Ver os outros ${training.records.length - TOP_RECORDS}`}
+                    </span>
+                    <span className="hidden group-open:inline">Ver menos</span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                    >
+                      <path d="m5 9 7 7 7-7" />
+                    </svg>
+                  </summary>
+                  <div className="border-t border-black/5 dark:border-white/10">
+                    <RecordList records={training.records.slice(TOP_RECORDS)} />
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function RecordList({
+  records,
+}: {
+  records: WeeklyReport["training"]["records"];
+}) {
+  return (
+    <ul className="divide-y divide-black/5 dark:divide-white/10">
+      {records.map((record) => (
+        <li key={record.exerciseId} className="px-4 py-3 text-sm">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 font-medium">{record.exercise}</span>
+            <span className="shrink-0 font-semibold">{setText(record, record.measure)}</span>
+          </div>
+          <p className="mt-0.5 text-emerald-700 dark:text-emerald-400">
+            {recordGainText(record)}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function NutritionSection({
+  nutrition,
+}: {
+  nutrition: WeeklyReport["nutrition"];
+}) {
+  const { loggedDays, completedDays, goalKcal, goalProteinG } = nutrition;
+  return (
+    <section className="mt-2">
+      <h2 className={SECTION_TITLE}>Alimentação</h2>
+      {loggedDays === 0 ? (
+        <p className={NOTE}>Sem refeições registadas nesta semana.</p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <StatCard
+              label="Calorias por dia"
+              value={
+                nutrition.kcalAvg == null ? "—" : fmtKcal(nutrition.kcalAvg)
+              }
+              sub={
+                <>
+                  <span className="block">{averageBasis(completedDays)}</span>
+                  <span className="block">
+                    {goalKcal == null
+                      ? "sem meta nesta semana"
+                      : `meta ${fmtKcal(goalKcal)}`}
+                  </span>
+                </>
+              }
+            />
+            <StatCard
+              label="Proteína por dia"
+              value={
+                nutrition.proteinAvg == null
+                  ? "—"
+                  : fmtProtein(nutrition.proteinAvg)
+              }
+              sub={
+                <>
+                  <span className="block">
+                    {completedDays > 0 && nutrition.proteinDays === 0
+                      ? "há alimentos sem valor de proteína"
+                      : averageBasis(nutrition.proteinDays)}
+                  </span>
+                  {goalProteinG != null && (
+                    <span className="block">meta {fmtProtein(goalProteinG)}</span>
+                  )}
+                </>
+              }
+            />
+            <StatCard label="Dias registados" value={`${loggedDays} de 7`} />
+            {goalKcal != null && completedDays > 0 && (
+              <StatCard
+                label="Dias na meta"
+                value={nutrition.daysWithinGoal}
+                sub={`de ${plural(completedDays, "concluído", "concluídos")}`}
+              />
+            )}
+          </div>
+          <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+            As médias usam só os dias que concluíste no diário, para um dia a
+            meio não as baixar.
+          </p>
+        </>
+      )}
+    </section>
   );
 }

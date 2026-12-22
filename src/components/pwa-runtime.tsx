@@ -93,7 +93,7 @@ export function PwaRuntime() {
   return (
     <>
     {updateAvailable && (
-      <section aria-label="Atualização da aplicação" className={`fixed z-50 rounded-xl border border-indigo-200 bg-white p-3 shadow-lg dark:border-indigo-800 dark:bg-zinc-900 ${deferred ? "right-3 top-16 max-w-[calc(100vw-1.5rem)]" : "inset-x-3 bottom-24 mx-auto max-w-md"}`}>
+      <section aria-label="Atualização da aplicação" className={`fixed z-50 rounded-xl border border-indigo-200 bg-white p-3 shadow-lg dark:border-indigo-800 dark:bg-zinc-900 ${deferred ? "right-3 top-[calc(env(safe-area-inset-top)+4rem)] max-w-[calc(100vw-1.5rem)]" : "inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6rem)] mx-auto max-w-md"}`}>
         <p role="status" className="text-sm font-semibold">Atualização disponível</p>
         {!deferred && <p className="my-2 text-xs">Atualiza quando terminares o registo. Esta ação recarrega a página.</p>}
         <div className="flex flex-wrap gap-2">
@@ -117,7 +117,7 @@ export function PwaRuntime() {
     {connection === "offline" && <div
       aria-live="polite"
       aria-atomic="true"
-      className="pointer-events-none fixed right-3 top-3 z-50 max-w-[calc(100vw-1.5rem)] rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900 shadow-sm dark:bg-amber-950 dark:text-amber-100"
+      className="pointer-events-none fixed right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] z-50 max-w-[calc(100vw-1.5rem)] rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900 shadow-sm dark:bg-amber-950 dark:text-amber-100"
       role="status"
     >
       Sem ligação ao servidor.

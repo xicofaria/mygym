@@ -1,9 +1,16 @@
 import { requireUser } from "@/lib/auth";
-import { getCalorieData } from "@/lib/calorie-queries";
+import {
+  getCalorieData,
+  getFrequentFoods,
+  getReferenceWeight,
+} from "@/lib/calorie-queries";
 import { lisbonDateKey } from "@/lib/format";
 import { isDateKey } from "@/lib/workout-calendar";
 import { periodDates } from "@/lib/nutrition";
 import { CaloriesTracker } from "@/components/calories-tracker";
+
+export const metadata = { title: "Calorias" };
+
 export default async function CaloriesPage({
   searchParams,
 }: {
@@ -19,13 +26,20 @@ export default async function CaloriesPage({
       ? params.period
       : "day";
   const dates = periodDates(date, period);
-  const data = await getCalorieData(user.id, dates[0], dates.at(-1)!);
+  const [data, weight, frequent] = await Promise.all([
+    getCalorieData(user.id, dates[0], dates.at(-1)!),
+    getReferenceWeight(user.id),
+    getFrequentFoods(user.id),
+  ]);
   return (
     <CaloriesTracker
+      userId={user.id}
       data={data}
+      frequent={frequent}
       date={date}
       today={today}
       period={period}
+      weight={weight}
       openGoal={params.setup === "goal"}
       provider={
         process.env.AI_PROVIDER === "openrouter" ? "openrouter" : "openai"

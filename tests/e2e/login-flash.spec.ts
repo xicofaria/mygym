@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const SEM_LIGACAO = "Sem ligação ao servidor. Tenta novamente.";
+// Um redirect engolido traz um digest, por isso leria «não foi possível concluir».
+const MENSAGEM_DE_FALHA = /Sem ligação ao servidor|Não foi possível concluir/;
 
 /**
  * Um `redirect()` numa server action chega ao cliente como um erro de controlo.
- * Quando o `catch` do formulário o engolia, o utilizador via «sem ligação ao
- * servidor» a piscar por cima de uma operação bem-sucedida. Estes testes vigiam
+ * Quando o `catch` do formulário o engolia, o utilizador via um erro
+ * a piscar por cima de uma operação bem-sucedida. Estes testes vigiam
  * o formulário enquanto a ação corre, porque a mensagem desaparece com a
  * navegação e uma asserção no fim não a apanha.
  */
@@ -15,7 +16,7 @@ async function semErroDeLigacao(
   esperado: RegExp,
 ) {
   const aparicoes: string[] = [];
-  const alvo = page.getByText(SEM_LIGACAO);
+  const alvo = page.getByText(MENSAGEM_DE_FALHA);
   const vigia = setInterval(async () => {
     if (await alvo.count().catch(() => 0)) aparicoes.push("visível");
   }, 50);
@@ -25,7 +26,7 @@ async function semErroDeLigacao(
   } finally {
     clearInterval(vigia);
   }
-  expect(aparicoes, `«${SEM_LIGACAO}» apareceu num fluxo bem-sucedido`).toEqual(
+  expect(aparicoes, `Mensagem de falha num fluxo bem-sucedido`).toEqual(
     [],
   );
 }

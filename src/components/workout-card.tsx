@@ -1,37 +1,44 @@
 import Link from "next/link";
+import type { Measure, SetValues } from "@/lib/exercise-measure";
 import { fmtDate } from "@/lib/format";
+import { countsForProgress } from "@/lib/set-metrics";
+import { setText } from "@/lib/set-text";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
-import { deleteWorkout } from "@/app/(app)/workouts/actions";
-import { DeleteButton } from "./delete-button";
 
-export function WorkoutCard({
-  workout,
-  deletable = false,
-}: {
-  workout: WorkoutWithSets;
-  deletable?: boolean;
-}) {
+export const WORKOUT_ACTION =
+  "inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30";
+
+export function RepeatLink({ workout }: { workout: WorkoutWithSets }) {
+  return (
+    <Link href={`/workouts/new?repeat=${workout.id}`} className={WORKOUT_ACTION}>
+      Repetir
+      <span className="sr-only"> treino de {fmtDate(workout.date)}</span>
+    </Link>
+  );
+}
+
+export function WorkoutCard({ workout }: { workout: WorkoutWithSets }) {
   return (
     <div className="card">
-      <div className="mb-2.5 flex items-center justify-between">
+      <div className="-mt-2 -mr-2 mb-1 flex items-center justify-between gap-2">
         <span className="font-semibold">{fmtDate(workout.date)}</span>
-        {deletable && (
-          <div className="flex items-center gap-1">
-            <Link
-              href={`/workouts/${workout.id}/edit`}
-              className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
-            >
-              Editar
-            </Link>
-            <DeleteButton
-              action={deleteWorkout}
-              id={workout.id}
-              confirmText="Eliminar este treino?"
-            />
-          </div>
-        )}
+        <RepeatLink workout={workout} />
       </div>
+      <WorkoutSets workout={workout} />
+    </div>
+  );
+}
 
+/** Every set of a workout by exercise, and its notes. */
+export function WorkoutSets({
+  workout,
+  newLoads,
+}: {
+  workout: WorkoutWithSets;
+  newLoads?: ReadonlySet<number>;
+}) {
+  return (
+    <>
       <ul className="flex flex-col gap-2.5">
         {workout.groups.map((g) => (
           <li key={g.exerciseId}>
@@ -40,7 +47,14 @@ export function WorkoutCard({
               className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg py-2 text-sm font-medium text-indigo-600 no-underline transition-colors hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 active:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-indigo-950/30 dark:focus-visible:outline-indigo-400 dark:active:bg-indigo-950/50"
             >
               <span className="min-w-0 break-words">
-                {g.exerciseName}<span className="sr-only"> — ver evolução</span>
+                {g.exerciseName}
+                {newLoads?.has(g.exerciseId) && (
+                  <span className="font-normal text-amber-800 dark:text-amber-300">
+                    {" "}
+                    · carga nova
+                  </span>
+                )}
+                <span className="sr-only"> — ver evolução</span>
               </span>
               <svg
                 aria-hidden="true"
@@ -56,15 +70,15 @@ export function WorkoutCard({
                 <path d="m9 5 7 7-7 7" />
               </svg>
             </Link>
-            <div className="mt-0.5 flex flex-wrap gap-x-2 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
-              {g.sets.map((s, i) => (
-                <span key={i}>
-                  {s.reps}
-                  <span className="text-zinc-400 dark:text-zinc-500">×</span>
-                  {s.weight}kg
-                </span>
-              ))}
-            </div>
+            <SetLine
+              label="Aquecimento"
+              measure={g.measure}
+              sets={g.sets.filter((s) => !countsForProgress(s))}
+            />
+            <SetLine
+              measure={g.measure}
+              sets={g.sets.filter(countsForProgress)}
+            />
           </li>
         ))}
       </ul>
@@ -74,6 +88,26 @@ export function WorkoutCard({
           {workout.notes}
         </p>
       )}
+    </>
+  );
+}
+
+function SetLine({
+  sets,
+  measure,
+  label,
+}: {
+  sets: SetValues[];
+  measure: Measure;
+  label?: string;
+}) {
+  if (sets.length === 0) return null;
+  return (
+    <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
+      {label && <span className="italic">{label}:</span>}
+      {sets.map((s, i) => (
+        <span key={i}>{setText(s, measure)}</span>
+      ))}
     </div>
   );
 }

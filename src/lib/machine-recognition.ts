@@ -1,4 +1,4 @@
-import type { MaxPrice } from "./ai-config";
+import type { AIProvider, MaxPrice } from "./ai-config";
 import { openRouterFormat } from "./openrouter-format";
 import { EQUIPMENT } from "./exercise-catalog";
 import { bestCatalogMatch } from "./text-match";
@@ -38,7 +38,7 @@ export async function recognizeMachine({
   model: string;
   signal?: AbortSignal;
   fetcher?: typeof fetch;
-  provider?: "openai" | "openrouter";
+  provider?: AIProvider;
   maxPrice?: MaxPrice | null;
 }): Promise<Recognition> {
   if (!catalog.length)

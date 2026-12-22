@@ -1,21 +1,21 @@
 import "server-only";
-import { and, eq, gte, lt } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { sets, workouts } from "@/db/schema";
-import { round } from "./format";
-import { calculateDashboardWeightMetrics, calculateDashboardWeekMetrics, currentLisbonWeekRange } from "./dashboard-metrics";
-import { buildWorkoutCalendar } from "./workout-calendar";
+import { workouts } from "@/db/schema";
+import type { WeightTrend } from "./body-progress";
+import { calculateDashboardWeightMetrics, currentLisbonWeekRange } from "./dashboard-metrics";
+import { getTrainingSets } from "./report-queries";
+import { summarizeTrainingWeek, type TrainingWeek } from "./weekly-report";
+import { buildWorkoutCalendar, dateKey } from "./workout-calendar";
 import type { WorkoutCalendarData } from "./workout-calendar";
 import { getWorkouts, type WorkoutWithSets } from "./workout-queries";
 import { getBodyMetrics } from "./body-queries";
 
 type Dashboard = {
-  workoutsThisWeek: number;
-  volumeThisWeek: number;
+  week: TrainingWeek & { fromKey: string };
   totalWorkouts: number;
   latestWeight: number | null;
-  weightChange: number | null; // vs. previous entry
-  weightSeries: { date: string; weightKg: number }[];
+  weightTrend: WeightTrend;
   calendar: WorkoutCalendarData;
   recent: WorkoutWithSets[];
 };
@@ -24,43 +24,32 @@ export async function getDashboard(userId: number): Promise<Dashboard> {
   const now = new Date();
   const weekRange = currentLisbonWeekRange(now);
   const [recent, workoutDates, weekRows, bodyMetricRows] = await Promise.all([
-    getWorkouts(userId, 5),
+    // Two: each one lists every exercise, and five made a four-screen page.
+    getWorkouts(userId, 2),
     db
       .select({ date: workouts.date })
       .from(workouts)
       .where(eq(workouts.userId, userId))
       .all(),
-    db
-      .select({
-        workoutId: workouts.id,
-        date: workouts.date,
-        reps: sets.reps,
-        weight: sets.weight,
-      })
-      .from(workouts)
-      .leftJoin(sets, eq(sets.workoutId, workouts.id))
-      .where(
-        and(
-          eq(workouts.userId, userId),
-          gte(workouts.date, weekRange.from),
-          lt(workouts.date, weekRange.to),
-        ),
-      )
-      .all(),
+    getTrainingSets(userId, weekRange.from, weekRange.to),
     getBodyMetrics(userId),
   ]);
-  const weekMetrics = calculateDashboardWeekMetrics(weekRows, now);
+  const fromKey = dateKey(weekRange.from);
   const weightMetrics = calculateDashboardWeightMetrics(bodyMetricRows, now);
 
   const totalWorkouts = workoutDates.length;
 
   return {
-    workoutsThisWeek: weekMetrics.workouts,
-    volumeThisWeek: round(weekMetrics.volume),
+    week: {
+      ...summarizeTrainingWeek(weekRows, {
+        fromKey,
+        toKey: dateKey(weekRange.to),
+      }),
+      fromKey,
+    },
     totalWorkouts,
     latestWeight: weightMetrics.latestWeight,
-    weightChange: weightMetrics.weightChange,
-    weightSeries: weightMetrics.weightSeries,
+    weightTrend: weightMetrics.weightTrend,
     calendar: buildWorkoutCalendar(workoutDates.map((workout) => workout.date)),
     recent,
   };

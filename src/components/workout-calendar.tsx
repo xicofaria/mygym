@@ -6,7 +6,7 @@ import type {
   WorkoutCalendarData,
   WorkoutCalendarDay,
 } from "@/lib/workout-calendar";
-import { dateFromKey } from "@/lib/workout-calendar";
+import { fmtLongDate, fmtShortMonth, plural } from "@/lib/format";
 
 const DAY_LABELS = ["Seg", "", "Qua", "", "Sex", "", ""];
 const INTENSITY_CLASSES = [
@@ -17,24 +17,13 @@ const INTENSITY_CLASSES = [
   "bg-indigo-800 dark:bg-indigo-300",
 ] as const;
 
-const dayFormatter = new Intl.DateTimeFormat("pt-PT", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const monthFormatter = new Intl.DateTimeFormat("pt-PT", {
-  month: "short",
-  timeZone: "UTC",
-});
 
 function workoutCountLabel(count: number): string {
-  return `${count} ${count === 1 ? "treino" : "treinos"}`;
+  return plural(count, "treino", "treinos");
 }
 
 function dayLabel(day: WorkoutCalendarDay): string {
-  return `${dayFormatter.format(dateFromKey(day.date))}: ${workoutCountLabel(day.count)}`;
+  return `${fmtLongDate(day.date)}: ${workoutCountLabel(day.count)}`;
 }
 
 function workoutHref(date: string, viewedUserId?: number): string {
@@ -72,7 +61,7 @@ export function WorkoutCalendar({
           <strong className="block text-sm text-zinc-900 dark:text-zinc-100">
             {workoutCountLabel(calendar.totalWorkouts)}
           </strong>
-          {calendar.activeDays} {calendar.activeDays === 1 ? "dia ativo" : "dias ativos"}
+          {plural(calendar.activeDays, "dia ativo", "dias ativos")}
         </p>
       </div>
 
@@ -88,8 +77,8 @@ export function WorkoutCalendar({
             {calendar.weeks.map((week) => (
               <div key={week.startDate} className="relative w-3 shrink-0">
                 {week.monthStart && (
-                  <span className="absolute left-0 whitespace-nowrap text-[10px] capitalize text-zinc-400 dark:text-zinc-500">
-                    {monthFormatter.format(dateFromKey(week.monthStart))}
+                  <span className="absolute left-0 whitespace-nowrap text-[10px] capitalize text-zinc-500 dark:text-zinc-400">
+                    {fmtShortMonth(week.monthStart)}
                   </span>
                 )}
               </div>
@@ -98,7 +87,7 @@ export function WorkoutCalendar({
 
           <div className="flex items-start">
             <div
-              className="sticky left-0 z-10 mr-2 grid grid-rows-7 gap-1 bg-white text-[9px] leading-3 text-zinc-400 dark:bg-zinc-900 dark:text-zinc-500"
+              className="sticky left-0 z-10 mr-2 grid grid-rows-7 gap-1 bg-white text-[9px] leading-3 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400"
               aria-hidden="true"
             >
               {DAY_LABELS.map((label, index) => (
@@ -144,7 +133,7 @@ export function WorkoutCalendar({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-zinc-400 dark:text-zinc-500">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
         <span>Seleciona um dia colorido para ver os treinos.</span>
         <div className="flex items-center gap-1.5" aria-label="Escala de intensidade">
           <span>Menos</span>

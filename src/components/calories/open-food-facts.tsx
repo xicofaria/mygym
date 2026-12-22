@@ -1,8 +1,9 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- attributed external product photos */
 import { useState, type RefObject } from "react";
+import { readApiResponse, requestErrorMessage } from "@/lib/action-failure";
 import { foodStores, productSchema, type FoodProduct } from "@/lib/nutrition";
-import { fmt } from "./format";
+import { fmtKcal } from "@/lib/format";
 
 export function OpenFoodFactsLookup({
   barcodeFieldRef,
@@ -27,8 +28,7 @@ export function OpenFoodFactsLookup({
         ? "store=" + store
         : "barcode=" + encodeURIComponent(barcode.trim());
       const response = await fetch("/api/calories/products?" + params);
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error);
+      const body = await readApiResponse(response);
       const rows = (Array.isArray(body.products) ? body.products : []).flatMap(
         (p: unknown) => {
           const parsed = productSchema.safeParse(p);
@@ -41,7 +41,7 @@ export function OpenFoodFactsLookup({
           "Sem resultados com calorias disponíveis. Fotografa o rótulo ou adiciona manualmente.",
         );
     } catch (e) {
-      onError(e instanceof Error ? e.message : "Pesquisa indisponível.");
+      onError(requestErrorMessage(e));
     } finally {
       setSearching(false);
     }
@@ -115,7 +115,9 @@ export function OpenFoodFactsLookup({
           <div className="flex-1">
             <p className="font-medium">{p.name}</p>
             <p className="text-xs text-zinc-500">
-              {p.brand} · {fmt(p.nutrients!.kcal)} kcal / 100 {p.unit}
+              {[p.brand, `${fmtKcal(p.nutrients!.kcal)} / 100 ${p.unit}`]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
             <a
               href={p.sourceUrl}

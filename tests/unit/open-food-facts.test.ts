@@ -159,7 +159,56 @@ test("text search retries transient failures once and then returns empty instead
   });
   assert.equal(recovered, 2);
   assert.equal(back.length, 1);
-  assert.ok(Math.abs(back[0].nutrients.kcal - 711.9742) < 0.001);
+  assert.equal(back[0].nutrients.kcal, 712);
+});
+
+test("imported rows are rounded, unique per barcode and measured by volume when the source says so", async () => {
+  const row = (code: string, extra = {}) => ({
+    code,
+    product_name: "Cola",
+    nutriments: { "energy-kcal_100g": 535.71428571429, salt_100g: 0.10714285 },
+    ...extra,
+  });
+  const rows = await searchFoodByText({
+    term: "cola",
+    fetcher: async () =>
+      Response.json({
+        products: [
+          row("012345678905", { nutrition_data_per: "100ml" }),
+          row("0012345678905"),
+          row("5449000000996", { nutrition_data_per: "100g", serving_quantity_unit: "ml" }),
+          row("5449000000439", { product_quantity_unit: "g", serving_quantity_unit: "ml" }),
+        ],
+      }),
+  });
+  assert.deepEqual(rows.map((product) => product.unit), ["ml", "ml", "g"]);
+  assert.equal(rows[0].nutrients.kcal, 536);
+  assert.equal(rows[0].nutrients.salt, 0.11);
+});
+
+test("null fields are accepted and a trace of energy never becomes exactly zero", async () => {
+  const [tea] = await searchFoodByText({
+    term: "chá",
+    fetcher: async () =>
+      Response.json({
+        products: [
+          {
+            code: "5601234567890",
+            product_name: "Chá",
+            brands: null,
+            product_quantity: null,
+            product_quantity_unit: null,
+            serving_quantity_unit: null,
+            nutrition_data_per: null,
+            image_front_small_url: null,
+            nutriments: { "energy-kcal_100g": 0.4 },
+          },
+        ],
+      }),
+  });
+  assert.equal(tea.unit, "g");
+  assert.equal(tea.nutrients.kcal, 0.4);
+  assert.equal(tea.nutrients.protein, null);
 });
 
 test("ranking tolerates typos and other languages and caps at three", () => {

@@ -1,52 +1,57 @@
 "use client";
 
+import type { AIProvider } from "@/lib/ai-config";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  ReadableError,
+  readApiResponse,
+  requestErrorMessage,
+} from "@/lib/action-failure";
+import type { Measure } from "@/lib/exercise-measure";
 import { preparePhoto } from "@/lib/prepare-photo";
 import { AIThinking } from "./ai-thinking";
-import { AIPhotoPrompt } from "./ai-photo-prompt";
+import { AIPhotoPrompt, photoRecipient } from "./ai-photo-prompt";
 import {
   recognitionSchema,
   type ExerciseSuggestion,
   type Recognition,
 } from "@/lib/recognition-contract";
-import { createExercise } from "@/app/(app)/exercises/actions";
-import { EQUIPMENT } from "@/lib/exercise-catalog";
-import { MUSCLE_GROUP_SUGGESTIONS } from "@/lib/muscle-groups";
+import { SuggestedExerciseForm } from "./suggested-exercise-form";
 
 export function MachinePhotoPicker({
   exercises,
   onSelect,
   onCreated,
+  onChooseFromList,
   disabled = false,
   provider = "openai",
 }: {
   exercises: { id: number; name: string }[];
   onSelect: (exerciseId: number) => void;
-  onCreated?: (exercise: { id: number; name: string }) => void;
+  onCreated?: (exercise: { id: number; name: string; measure: Measure }) => void;
+  /** Takes the person to the manual picker of a set without an exercise. */
+  onChooseFromList: () => void;
   disabled?: boolean;
-  provider?: "openai" | "openrouter";
+  provider?: AIProvider;
 }) {
-  const router = useRouter();
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Recognition | null>(null);
   const [notice, setNotice] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState("");
-  const [form, setForm] = useState<ExerciseSuggestion>({
-    name: "",
-    muscleGroup: "",
-    aliases: "",
-    equipment: "",
-  });
+  const [creating, setCreating] = useState<ExerciseSuggestion | null>(null);
   const request = useRef<AbortController | null>(null);
   const generation = useRef(0);
   const previewUrl = useRef("");
+  const libraryInput = useRef<HTMLInputElement>(null);
+  const noMatch = result != null && result.candidates.length === 0;
 
+  const actionsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The next step is below the fold, under the fixed bars.
+    if (preview) actionsRef.current?.scrollIntoView({ block: "end" });
+  }, [preview]);
   useEffect(
     () => () => {
       generation.current++;
@@ -75,8 +80,7 @@ export function MachinePhotoPicker({
     setResult(null);
     setError("");
     setBusy(false);
-    setCreating(false);
-    setFormError("");
+    setCreating(null);
   }
 
   async function choose(file?: File) {
@@ -116,8 +120,7 @@ export function MachinePhotoPicker({
     setError("");
     setResult(null);
     setNotice("");
-    setCreating(false);
-    setFormError("");
+    setCreating(null);
     const current = ++generation.current;
     const controller = new AbortController();
     request.current = controller;
@@ -129,20 +132,13 @@ export function MachinePhotoPicker({
         body: photo,
         signal: controller.signal,
       });
-      const data = await response.json();
-      if (!response.ok)
-        throw new Error(
-          typeof data.error === "string"
-            ? data.error
-            : "Não foi possível analisar a fotografia.",
-        );
-      const parsed = recognitionSchema.parse(data);
+      const parsed = recognitionSchema.parse(await readApiResponse(response));
       if (
         parsed.candidates.some(
           (c) => !exercises.some((ex) => ex.id === c.exerciseId),
         )
       ) {
-        throw new Error(
+        throw new ReadableError(
           "O catálogo mudou. Reabre o treino ou escolhe o exercício na lista.",
         );
       }
@@ -152,9 +148,7 @@ export function MachinePhotoPicker({
         setError(
           controller.signal.aborted
             ? "A análise demorou demasiado. Tenta novamente ou escolhe na lista."
-            : e instanceof Error
-              ? e.message
-              : "Sem ligação ao servidor. Tenta novamente.",
+            : requestErrorMessage(e),
         );
     } finally {
       clearTimeout(timeout);
@@ -162,50 +156,13 @@ export function MachinePhotoPicker({
     }
   }
 
-  function startCreating(suggestion: ExerciseSuggestion) {
-    setForm({
-      name: suggestion.name,
-      muscleGroup: suggestion.muscleGroup,
-      aliases: suggestion.aliases,
-      equipment: suggestion.equipment,
-    });
-    setFormError("");
-    setCreating(true);
+  function created(exercise: { id: number; name: string; measure: Measure }) {
+    if (onCreated) onCreated(exercise);
+    else onSelect(exercise.id);
+    clear();
+    setNotice(`«${exercise.name}» criado e adicionado à série.`);
   }
-  async function createSuggestion() {
-    if (saving || disabled) return;
-    setSaving(true);
-    setFormError("");
-    try {
-      const res = await createExercise({
-        name: form.name,
-        muscleGroup: form.muscleGroup,
-        aliases: form.aliases,
-        equipment: form.equipment,
-      });
-      if (res.error) {
-        setFormError(res.error);
-        return;
-      }
-      if (typeof res.id !== "number") {
-        setFormError("Criado, mas não foi possível adicionar à série.");
-        setCreating(false);
-        router.refresh();
-        return;
-      }
-      const name = form.name;
-      if (onCreated) onCreated({ id: res.id, name });
-      else onSelect(res.id);
-      router.refresh();
-      setCreating(false);
-      clear();
-      setNotice(`«${name}» criado e adicionado à série.`);
-    } catch {
-      setFormError("Sem ligação. Tenta novamente.");
-    } finally {
-      setSaving(false);
-    }
-  }
+
   return (
     <AIPhotoPrompt
       regionLabel="Identificação por fotografia"
@@ -215,6 +172,8 @@ export function MachinePhotoPicker({
       libraryLabel="Escolher fotografia da máquina"
       hasPhoto={Boolean(photo && preview)}
       disabled={busy || disabled}
+      hideSources={noMatch}
+      libraryRef={libraryInput}
       onFile={(file) => void choose(file)}
     >
       {photo && preview && (
@@ -225,17 +184,15 @@ export function MachinePhotoPicker({
           <img
             src={preview}
             alt="Fotografia da máquina a identificar"
-            className="max-h-56 w-full rounded-xl bg-black/5 object-contain"
+            className="h-40 w-full rounded-xl bg-black/5 object-contain"
           />
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          {!noMatch && <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Ao analisar, envias esta imagem{" "}
-            {provider === "openrouter"
-              ? "ao OpenRouter e ao fornecedor que executar o modelo"
-              : "à OpenAI"}
+            {photoRecipient(provider)}
             , com os nomes do teu catálogo de exercícios para a IA escolher.
             Evita incluir pessoas. A aplicação não guarda a fotografia.
-          </p>
-          <div className="flex flex-wrap gap-2">
+          </p>}
+          {!noMatch && <div ref={actionsRef} className="flex scroll-mb-48 flex-wrap gap-2">
             <button
               type="button"
               className="btn-primary min-h-12"
@@ -253,7 +210,7 @@ export function MachinePhotoPicker({
                 Remover fotografia
               </button>
             )}
-          </div>
+          </div>}
         </div>
       )}
       <div aria-live="polite" aria-atomic="true">
@@ -320,21 +277,37 @@ export function MachinePhotoPicker({
               );
             })}
           </div>
+          {noMatch && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={disabled}
+                className="btn-primary min-h-12"
+                onClick={() => {
+                  clear();
+                  onChooseFromList();
+                }}
+              >
+                Escolher da lista
+              </button>
+              <button
+                type="button"
+                disabled={disabled}
+                className="btn-primary min-h-12"
+                onClick={() => libraryInput.current?.click()}
+              >
+                Tentar outra foto
+              </button>
+            </div>
+          )}
           {result.suggestion && !creating && (
             <button
               type="button"
-              disabled={disabled || saving}
-              className="btn-ghost mt-2 min-h-12 justify-between text-left"
-              onClick={() => {
-                if (result.suggestion) startCreating(result.suggestion);
-              }}
+              disabled={disabled}
+              className="btn-ghost mt-2 min-h-12 w-full"
+              onClick={() => setCreating(result.suggestion)}
             >
-              <span>Criar «{result.suggestion.name}»</span>
-              <span className="text-xs font-normal">
-                {[result.suggestion.muscleGroup, result.suggestion.equipment]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
+              Criar exercício
             </button>
           )}
           <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
@@ -344,90 +317,12 @@ export function MachinePhotoPicker({
         </div>
       )}
       {creating && (
-        <div className="mt-4 border-t border-indigo-200 pt-3 dark:border-indigo-900">
-          <p className="text-sm font-semibold">Criar exercício</p>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Fica disponível apenas na tua conta. Revê os valores.
-          </p>
-          <label className="label mt-2">
-            Nome do exercício
-            <input
-              className="input"
-              required
-              maxLength={80}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-            />
-          </label>
-          <label className="label">
-            Grupo muscular
-            <input
-              className="input"
-              maxLength={40}
-              list="suggestion-muscle-groups"
-              value={form.muscleGroup}
-              onChange={(e) =>
-                setForm({ ...form, muscleGroup: e.target.value })
-              }
-            />
-            <datalist id="suggestion-muscle-groups">
-              {MUSCLE_GROUP_SUGGESTIONS.map((group) => (
-                <option key={group} value={group} />
-              ))}
-            </datalist>
-          </label>
-          <label className="label">
-            Equipamento
-            <select
-              className="input"
-              value={form.equipment}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  equipment: e.target.value as ExerciseSuggestion["equipment"],
-                })
-              }
-            >
-              {["", ...EQUIPMENT].map((item) => (
-                <option key={item} value={item}>
-                  {item || "Desconhecido"}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="label">
-            Nomes alternativos (separados por vírgulas)
-            <input
-              className="input"
-              maxLength={300}
-              value={form.aliases}
-              onChange={(e) => setForm({ ...form, aliases: e.target.value })}
-            />
-          </label>
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              className="btn-primary flex-1"
-              disabled={saving}
-              onClick={() => void createSuggestion()}
-            >
-              {saving ? "A criar…" : "Criar e adicionar à série"}
-            </button>
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={saving}
-              onClick={() => setCreating(false)}
-            >
-              Cancelar
-            </button>
-          </div>
-          {formError && (
-            <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
-              {formError}
-            </p>
-          )}
-        </div>
+        <SuggestedExerciseForm
+          suggestion={creating}
+          disabled={disabled}
+          onCreated={created}
+          onCancel={() => setCreating(null)}
+        />
       )}
     </AIPhotoPrompt>
   );

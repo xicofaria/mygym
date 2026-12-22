@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import type { BodyFieldDef, BodyHistoryRow } from "@/lib/body-progress";
-import { fmtDate } from "@/lib/format";
+import { ENTERED_DIGITS, fmtDate, fmtNumber } from "@/lib/format";
 import { deltaClasses } from "./body-delta";
 import { DeleteButton } from "./delete-button";
 
@@ -64,7 +64,7 @@ export function BodyHistoryTable({
                     >
                       {cell ? (
                         <>
-                          {cell.value}
+                          {fmtNumber(cell.value, ENTERED_DIGITS)}
                           {cell.delta != null && cell.delta !== 0 && (
                             <span
                               className={`ml-1.5 text-[10px] ${deltaClasses(
@@ -73,12 +73,12 @@ export function BodyHistoryTable({
                               )}`}
                             >
                               {cell.delta > 0 ? "▲" : "▼"}&nbsp;
-                              {Math.abs(cell.delta)}
+                              {fmtNumber(Math.abs(cell.delta), ENTERED_DIGITS)}
                             </span>
                           )}
                         </>
                       ) : (
-                        <span className="text-zinc-300 dark:text-zinc-700">
+                        <span className="text-zinc-500 dark:text-zinc-400">
                           —
                         </span>
                       )}
@@ -91,6 +91,7 @@ export function BodyHistoryTable({
                       action={deleteAction}
                       id={row.id}
                       confirmText="Eliminar esta medição?"
+                      doneText="Medição eliminada."
                     />
                   </td>
                 )}

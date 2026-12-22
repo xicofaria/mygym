@@ -17,11 +17,12 @@ A nova tab **Calorias** tem três áreas:
   criação/edição/arquivo, pesquisa local e consulta externa por código de barras
   ou amostras de produtos associados ao Continente, Lidl, Pingo Doce, Mercadona e Aldi em Portugal.
 - **Evolução:** dia, semana (segunda–domingo) e mês civil; kcal registadas,
-  média dos dias com registos, dias concluídos, dias dentro da meta e dias em falta.
+  média dos dias concluídos (com o número de dias), dias dentro da meta e dias em falta.
 
 Nutrientes: kcal, proteína, hidratos de carbono, lípidos, saturados, açúcares,
 fibra e sal. Campos desconhecidos mantêm-se desconhecidos; totais parciais são
-identificados. Não confundir zero com ausência de informação.
+identificados. Não confundir zero com ausência de informação. Num alimento com 0 kcal
+(água, café), proteína, hidratos ou gorduras por indicar contam como 0 g.
 
 ## Metas e cálculos
 
@@ -29,10 +30,22 @@ identificados. Não confundir zero com ausência de informação.
   A app não calcula necessidades energéticas nem recomenda uma dieta.
 - Uma meta alterada entra em vigor no dia atual em Lisboa. Não reescreve dias
   anteriores. Antes da primeira meta, os dias apresentam “Sem meta”.
+- A meta pode guardar também um alvo opcional de proteína, versionado na mesma
+  linha (`calorie_goals`, migração 0010). `protein_g` são sempre os gramas a
+  comparar com o dia; se o alvo foi escolhido em g/kg, `protein_per_kg` guarda o
+  rácio e `protein_g` o resultado com o peso conhecido ao gravar. Uma variação
+  de peso posterior não altera dias passados: só uma nova gravação cria outra
+  versão. Em «Definir meta diária» escolhe-se gramas por dia ou g por kg. O peso
+  usado é o último ponto da tendência de 7 dias de Corpo (a última pesagem, se só
+  houver uma nesses dias) e aparece junto do resultado, com a data. A referência de
+  1,6–2,2 g/kg é informação geral: não é aplicada nem recomendada.
+- Um dia passado mostra a meta que vigorava nesse dia. O formulário edita sempre a
+  meta atual e avisa que guardar só muda de hoje em diante.
 - Só dias explicitamente concluídos e dentro do intervalo contam como cumpridos.
   Um dia sem refeições não é um sucesso; ingerir abaixo da margem também não.
 - Alterar/eliminar um consumo reabre o respetivo dia. Dias futuros não entram
-  nas estatísticas. A média informa que pode incluir registos parciais.
+  nas estatísticas. A média usa só dias concluídos com energia
+  registada, como o relatório semanal, e diz quantos são.
 - Valores guardados por 100 g **ou** 100 ml. Consumo = valor × quantidade / 100.
   Não se faz conversão implícita entre g e ml. Aceita vírgula ou ponto decimal.
 - Cada consumo contém uma cópia dos valores do produto. Alterar o catálogo
@@ -49,7 +62,8 @@ partilhada com identificação de máquinas. Não requer outra chave.
    nutricionais?**, o mesmo componente (`AIPhotoPrompt`) usado na identificação
    de máquinas, com os botões Tirar fotografia e Escolher imagem.
 2. Usar **Preencher com IA (permite estimativas)** (predefinido) ou **Só valores legíveis do rótulo**.
-3. Rever o aviso do fornecedor e carregar em Analisar alimento.
+3. Na primeira fotografia, rever o aviso do fornecedor e carregar em **Analisar
+   alimento**. A partir daí, cada fotografia nova é enviada logo que é escolhida.
 4. Se surgirem correspondências do Open Food Facts, escolher **Usar** numa da
    lista ou **Nenhum destes — manter a análise IA**.
 5. Rever os campos sugeridos, corrigir se necessário e confirmar a caixa de revisão.
@@ -59,9 +73,20 @@ Depois de analisar, o cartão recolhe para uma miniatura com **Ver ou analisar**
 para que a tabela nutricional fique visível sem passar pela imagem. Ignorar o
 cartão e preencher os campos à mão é sempre um caminho válido.
 
+O consentimento fica neste dispositivo (`localStorage`, `src/lib/photo-consent.ts`),
+por conta e por fornecedor: mudar de fornecedor, de conta ou de telemóvel volta a
+perguntar. O destinatário continua sempre escrito junto dos botões, com o aviso
+completo em **Saber mais** e **Perguntar antes de enviar** para voltar atrás. Não
+há envio automático ao editar um produto nem depois de a pessoa preencher campos.
+O consentimento lê-se no momento do envio: retirá-lo enquanto a fotografia é
+preparada impede-o. O pedido leva o fornecedor mostrado no ecrã e o servidor recusa
+(409) se já for outro. Se a resposta chegar depois de se ter escrito algo, os campos
+ficam como estão e aparece **Usar valores da IA**.
+
 Escolher uma fotografia nova descarta a análise anterior — correspondências,
 proveniência e a caixa de revisão — para que nunca se guarde a tabela de uma
-imagem com a fotografia de outra. O aviso antes de analisar identifica o
+imagem com a fotografia de outra. Escolher a fotografia leva o ecrã até ao aviso e ao
+botão de analisar; um erro da análise aparece junto dele, não no fim do formulário. O aviso antes de analisar identifica o
 fornecedor de IA e diz que nome, marca e código de barras seguem para o
 Open Food Facts.
 
@@ -69,7 +94,9 @@ O modo rótulo pede apenas dados legíveis e admite ausência de correspondênci
 Se a foto só mostrar a frente da embalagem, pode pedir uma foto da tabela.
 O modo estimativa é explicitamente aproximado: a imagem não revela, de forma
 fiável, quantidade, receita, óleos adicionados ou preparação. As estimativas
-permanecem identificadas no diário. Nunca guardar automaticamente sugestões.
+permanecem identificadas no diário. A proveniência segue o que o modelo declarou, não
+o modo pedido: sem nutrientes estimados e com base lida do rótulo fica «Lido do
+rótulo»; caso contrário, «Estimativa IA». Nunca guardar automaticamente sugestões.
 
 ### Correspondência com produtos reais
 
@@ -98,7 +125,7 @@ correspondem ao rótulo atual, por isso a revisão na embalagem continua
 obrigatória. O backend de pesquisa do Open Food Facts devolveu HTTP 503 em
 cerca de metade das consultas, com ordenações instáveis e entradas repetidas;
 por isso a pesquisa tem tentativas curtas, falha em silêncio e deduplicação
-apenas por código de produto — embalagens diferentes do mesmo nome (ex.: 200 g
+apenas por código de produto (ignorando zeros à esquerda, UPC-12 e EAN-13) — embalagens diferentes do mesmo nome (ex.: 200 g
 e 300 g) ficam todas visíveis, porque o peso distingue o diário. A lista é
 sempre decidida pela pessoa: uma correspondência errada no topo não se torna
 produto guardado sem revisão.
@@ -140,15 +167,18 @@ produto guardado sem revisão.
   sempre disponíveis, mesmo nos produtos antigos sem esses pesos.
   A IA pode sugerir valores com indícios suficientes, sempre marcados se estimados;
   uma embalagem sem escala/peso/formato identificável fica com peso desconhecido.
-- No diário pode-se indicar g/ml, unidades (ex.: 20 amendoins) ou embalagens (ex.:
-  0,5). A conversão usa os pesos revistos do produto e mostra kcal e nutrientes
+- No diário pode-se indicar g/ml, unidades (ex.: 20 amendoins), embalagens (ex.:
+  0,5) ou, se o rótulo foi lido por porção, **porções**: o peso é o do rótulo e não
+  se edita ali. Um produto com porção abre em porções; senão, com embalagem, abre em
+  embalagens. A conversão usa os pesos revistos do produto e mostra kcal e nutrientes
   antes de guardar. Pesar é mais preciso do que usar um peso médio por unidade.
 - Quando falta peso de uma unidade, a ação explícita **Estimar peso por unidade
   com IA** usa apenas nome, marca e tabela desse produto, obtidos no servidor
   para a conta autenticada. Não envia fotografia nem refeições do diário.
   Respeita fornecedor/modelo/quota existentes e pode devolver desconhecido.
 - É possível ajustar o peso diretamente no diário, distinguindo pesado de
-  aproximado. Só ao registar o consumo se guarda a conversão para reutilizar.
+  aproximado. Uma quantidade que não se pode guardar diz porquê junto do campo, com o
+  máximo que cabe (10 000 g/ml por registo). Só ao registar o consumo se guarda a conversão para reutilizar.
   Cancelar/simular uma quantidade não altera produtos. O servidor recalcula a
   quantidade efetiva; editar um consumo não reescreve outros nem o catálogo.
 - O histórico mantém os pesos e nutrientes originais. A indicação aproximada de
@@ -208,7 +238,8 @@ integral: o código de barras é a identificação mais específica implementada
 
 Dados Open Food Facts: ODbL; fotografias: CC BY-SA, com links de origem na UI.
 O adaptador descarta produtos sem kcal válidas, conserva nutrientes em falta,
-converte kJ em kcal quando necessário e admite que os resultados possam estar
+converte kJ em kcal quando necessário, arredonda (kcal sem decimais, restantes a
+duas; menos de 0,5 kcal mantém as décimas, porque 0 kcal significa macros a zero), usa ml quando a tabela, a embalagem ou a porção o indicam, e admite que os resultados possam estar
 desatualizados. Consulta apenas hosts fixos, com User-Agent identificável e timeout.
 Limite local: 4 consultas por minuto/conta. Não há chamadas externas a cada tecla.
 
@@ -255,7 +286,7 @@ persistentes depois de fechar/navegar: não confundir com os rascunhos de treino
 
 A validação de produtos identifica cada nutriente inválido junto do campo,
 explica os limites do schema e foca o primeiro erro, sem limpar os outros valores.
-Editar um consumo foca o título «Editar consumo: [alimento]»; guardar ou cancelar
+Editar um consumo abre a folha com o foco no título «Editar consumo»; guardar ou fechar
 devolve o foco ao consumo de origem. Falhar a gravação mantém o formulário aberto.
 
 ## Continuidade e repetição
@@ -273,9 +304,28 @@ Open Food Facts» e os botões das lojas indicam que mostram exemplos, não o
 catálogo completo dessa loja.
 
 «Concluir registo do dia» fica junto do resumo, com estado aberto/concluído.
-«Repetir um consumo recente» lista até dez consumos privados anteriores ao fim
-do período consultado. Abre os valores históricos, quantidade e refeição para
-confirmação na data selecionada. Funciona com produtos arquivados, sem reativá-los,
-e não troca silenciosamente os nutrientes pelo catálogo atual. Cancelar não grava;
-confirmar cria um consumo e reabre o dia. Os testes de IA usam respostas simuladas,
+Se a energia ficar abaixo de metade da meta, a confirmação pergunta se faltam
+refeições; não bloqueia nada.
+
+**+ Adicionar comida** (no diário e no cartão «Hoje» do painel, `/calories?add=1`)
+abre uma folha com a refeição já escolhida: hoje pela hora de Lisboa (até às 11 h,
+15 h e 19 h; depois, jantar), num dia passado a primeira refeição vazia. A escolha da
+pessoa mantém-se enquanto a sugestão não mudar.
+
+- **Frequentes:** até seis hábitos (alimento + quantidade), ordenados por uso e
+  proximidade no tempo, iguais em qualquer dia consultado. Um toque regista e mostra
+  «Anular» durante 10 s. Usa os valores atuais do produto; se estiver arquivado, os
+  do último consumo. Anular apaga só esse registo e volta a concluir o dia, se o
+  registo o tinha reaberto.
+- **Os teus produtos:** escolher abre a quantidade. Escape, o gesto de voltar e o X
+  fecham a folha e, se já se escreveu algo, pedem confirmação.
+
+Uma app deixada aberta de um dia para o outro passa para o dia novo ao voltar a ela ou
+ao abrir a folha. Se havia um consumo a meio, fica no dia em que começou; a folha e o
+aviso indicam a data sempre que não é a de hoje. Editar nunca muda o dia do consumo.
+Um registo que não se consegue ler fica fora dos totais e o ecrã diz quantos são.
+
+As setas junto da data mudam de dia; não se avança para além de hoje. Se a ligação
+cair depois de o servidor gravar, repetir o toque pode duplicar o registo: não há
+chave de idempotência. Os testes de IA usam respostas simuladas,
 não demonstram precisão de leitura de rótulos reais.

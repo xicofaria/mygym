@@ -1,5 +1,6 @@
 import { chooseExercise } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
+import { openWorkout, workoutRow } from "./workouts-page";
 
 const OWNER = {
   email: "e2e@example.com",
@@ -30,7 +31,7 @@ async function createWorkout(page: Page, notes: string) {
   await page.getByPlaceholder("Como correu?").fill(notes);
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  return page.locator(".card").filter({ hasText: notes });
+  return openWorkout(page, notes);
 }
 
 async function confirmDeletion(
@@ -58,13 +59,19 @@ test("uma medição corporal pode ser criada, isolada e eliminada", async ({
   await form.getByLabel("Peso (kg)").fill("81.4");
   await form.getByLabel("Cintura (cm)").fill("88.5");
   await form.getByLabel("Notas (opcional)").fill(notes);
+  await form.getByLabel("Altura (cm)").fill("17,8");
   await form.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(form.getByRole("alert")).toContainText("altura em centímetros");
+  // Metres are the common slip and are unambiguous.
+  await form.getByLabel("Altura (cm)").fill("1,78");
+  await form.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText(/altura 178\scm/)).toBeVisible();
 
   // The fixture is backdated, so the full range is where its row shows up.
   await page.goto("/body?range=all");
   const row = page.locator("tr").filter({ hasText: formattedDate });
-  await expect(row).toContainText("81.4");
-  await expect(row).toContainText("88.5");
+  await expect(row).toContainText("81,4");
+  await expect(row).toContainText("88,5");
   await expect(page.getByText(notes)).toBeVisible();
 
   // Sem seletor: ?user é ignorado e a medição continua visível só para a conta.
@@ -83,6 +90,7 @@ test("uma medição corporal pode ser criada, isolada e eliminada", async ({
     page,
     ownedRow.getByRole("button", { name: "Eliminar" }),
   );
+  await expect(page.getByText("Medição eliminada.")).toBeVisible();
   await expect(page.getByText(notes)).toHaveCount(0);
 });
 
@@ -97,26 +105,30 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
     .slice(0, 10);
   await login(page, OWNER);
   await page.goto("/workouts/templates");
-  await page.getByRole("button", { name: "+ Novo modelo" }).click();
+  await page.getByRole("link", { name: "+ Novo modelo" }).click();
 
   const form = page.locator("form").filter({ hasText: "Nome do modelo" });
-  await form.locator("input").fill(name);
-  await form.getByRole("button", { name: "Bench Press", exact: true }).click();
-  await form.getByRole("button", { name: "Squat", exact: true }).click();
+  await form.getByLabel("Nome do modelo").fill(name);
+  await form.getByRole("button", { name: "+ Adicionar exercício" }).click();
+  const sheet = page.getByRole("dialog", { name: "Escolher exercícios" });
+  await sheet.getByRole("button", { name: "Supino com barra", exact: true }).click();
+  await sheet.getByLabel("Pesquisar exercício").fill("squat");
+  await sheet.getByRole("button", { name: "Agachamento com barra", exact: true }).click();
+  await sheet.getByRole("button", { name: "Concluir (2)" }).click();
   await form.getByRole("button", { name: "Guardar modelo" }).click();
   await expect(page).toHaveURL(/\/workouts\/templates$/);
 
   const template = page.locator(".card").filter({ hasText: name });
-  await expect(template).toContainText("Bench Press, Squat");
+  await expect(template).toContainText("Supino com barra, Agachamento com barra");
   await template.getByRole("link", { name: "Usar" }).click();
   await expect(page).toHaveURL(/\/workouts\/new\?template=\d+$/);
-  await expect(page.getByLabel("Exercício da série 1")).toHaveValue(/\d+/);
+  await expect(page.getByLabel("Exercício 1")).toHaveValue(/\d+/);
   await expect(
-    page.getByLabel("Exercício da série 1").locator("option:checked"),
-  ).toHaveText("Bench Press");
+    page.getByLabel("Exercício 1").locator("option:checked"),
+  ).toHaveText("Supino com barra");
   await expect(
-    page.getByLabel("Exercício da série 2").locator("option:checked"),
-  ).toHaveText("Squat");
+    page.getByLabel("Exercício 2").locator("option:checked"),
+  ).toHaveText("Agachamento com barra");
 
   // A plan can keep using the model while switching prefills without losing
   // either its date or its identity in the URL.
@@ -153,6 +165,7 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
     page,
     ownedTemplate.getByRole("button", { name: "Eliminar" }),
   );
+  await expect(page.getByText("Modelo eliminado.")).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
 
   // Removing the template clears only the optional FK: the plan, its notes
@@ -188,7 +201,7 @@ test("treinos ficam isolados e só o proprietário os pode editar ou eliminar", 
   // proprietário nunca aparecem noutra conta.
   await page.goto(`/workouts?user=${Number(editPath!.match(/\d+/)![0])}`);
   await expect(page.getByText("O teu registo de treinos")).toBeVisible();
-  await expect(page.getByText(notes)).toBeVisible();
+  await expect(workoutRow(page, notes)).toBeVisible();
   await expect(
     page.getByText("Registo de treinos de E2E Partner"),
   ).toHaveCount(0);
@@ -196,6 +209,7 @@ test("treinos ficam isolados e só o proprietário os pode editar ou eliminar", 
 
   // Authenticating as the second user also prevents a direct edit URL from
   // revealing or modifying the first user's workout.
+  await page.goto("/conta");
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await login(page, PARTNER);
@@ -208,12 +222,13 @@ test("treinos ficam isolados e só o proprietário os pode editar ou eliminar", 
   await page.context().clearCookies();
   await login(page, OWNER);
   await page.goto("/workouts");
-  const ownedWorkout = page.locator(".card").filter({ hasText: notes });
+  const ownedWorkout = await openWorkout(page, notes);
   await expect(ownedWorkout).toBeVisible();
   await confirmDeletion(
     page,
     ownedWorkout.getByRole("button", { name: "Eliminar" }),
   );
+  await expect(page.getByText("Treino eliminado.")).toBeVisible();
   await expect(page.getByText(notes)).toHaveCount(0);
 });
 
@@ -278,7 +293,7 @@ test("o rascunho de treino sobrevive a uma perda de ligação", async ({
   await page.goto("/workouts");
   await page.goto("/workouts/new");
   await expect(
-    page.getByText("Recuperámos o rascunho guardado neste dispositivo."),
+    page.getByText("Rascunho recuperado."),
   ).toBeVisible();
   await expect(page.getByLabel("Repetições da série 1")).toHaveValue("11");
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("35");
@@ -330,7 +345,7 @@ test("um rascunho do formulário em branco não substitui uma data pedida no URL
   await page.goto(`/workouts/new?date=${planned}`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel("Data")).toHaveValue(planned);
-  await expect(page.getByLabel("Repetições da série 1")).toHaveValue("");
+  await expect(page.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
 
   // That form keeps its own draft, so offline recovery still works per URL.
   await chooseExercise(page);

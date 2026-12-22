@@ -1,7 +1,9 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- private JPEG endpoints and attributed external product images */
+import { useEffect, useRef } from "react";
+import type { AIProvider } from "@/lib/ai-config";
 import { AIThinking } from "../ai-thinking";
-import { AIPhotoPrompt } from "../ai-photo-prompt";
+import { AIPhotoPrompt, photoRecipient } from "../ai-photo-prompt";
 
 export function ProductPhotoSection({
   preview,
@@ -12,6 +14,9 @@ export function ProductPhotoSection({
   photoExpanded,
   mode,
   provider,
+  consented,
+  error,
+  onAskAgain,
   onMode,
   onExpand,
   onFile,
@@ -26,7 +31,12 @@ export function ProductPhotoSection({
   pending: boolean;
   photoExpanded: boolean;
   mode: string;
-  provider: "openai" | "openrouter";
+  provider: AIProvider;
+  /** The person already read the notice: new photos are analysed at once. */
+  consented: boolean;
+  /** Preparing or analysing failed; saving errors belong to the form. */
+  error: string;
+  onAskAgain: () => void;
   onMode: (mode: string) => void;
   onExpand: () => void;
   onFile: (file?: File) => void;
@@ -34,6 +44,28 @@ export function ProductPhotoSection({
   onRemove: () => void;
   onCancel: () => void;
 }) {
+  // Each step is lower than the phone's screen: bring it into view, clear of the
+  // fixed navigation, or choosing a photo and failing both look like nothing.
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const progressRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (blob) actionsRef.current?.scrollIntoView({ block: "end" });
+  }, [blob]);
+  useEffect(() => {
+    if (analyzing) progressRef.current?.scrollIntoView({ block: "nearest" });
+  }, [analyzing]);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "center" });
+  }, [error]);
+  const privacy = (
+    <>
+      Ao analisar, envias esta imagem {photoRecipient(provider)}, e o nome,
+      marca e código de barras identificados seguem para o Open Food Facts à
+      procura de correspondências. Evita incluir pessoas. A foto reduzida só
+      fica no teu catálogo quando guardares o produto.
+    </>
+  );
   return (
     <>
       <AIPhotoPrompt
@@ -51,6 +83,22 @@ export function ProductPhotoSection({
           O rótulo dá os valores mais fiáveis. Podes ignorar a IA e preencher a
           tabela à mão nos campos abaixo.
         </p>
+        {consented && (
+          <details className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+            <summary className="cursor-pointer py-2">
+              A fotografia é enviada {photoRecipient(provider)} logo que a
+              escolheres. <span className="underline">Saber mais</span>
+            </summary>
+            <p>{privacy}</p>
+            <button
+              type="button"
+              className="btn-ghost mt-2 min-h-11"
+              onClick={onAskAgain}
+            >
+              Perguntar antes de enviar
+            </button>
+          </details>
+        )}
         {preview && !photoExpanded && (
           <div className="mt-3 flex items-center gap-3">
             <img
@@ -76,7 +124,7 @@ export function ProductPhotoSection({
           <img
             src={preview}
             alt="Fotografia do produto"
-            className="mt-3 max-h-56 w-full rounded-xl bg-black/5 object-contain dark:bg-white/5"
+            className="mt-3 h-40 w-full rounded-xl bg-black/5 object-contain dark:bg-white/5"
             referrerPolicy="no-referrer"
           />
         )}
@@ -91,7 +139,10 @@ export function ProductPhotoSection({
           </button>
         )}
         {blob && photoExpanded && (
-          <div className="mt-3 border-t border-indigo-200 pt-3 dark:border-indigo-900">
+          <div
+            ref={actionsRef}
+            className="mt-3 scroll-mb-28 border-t border-indigo-200 pt-3 dark:border-indigo-900"
+          >
             <label className="label">
               Tipo de análise
               <select
@@ -106,25 +157,30 @@ export function ProductPhotoSection({
                 <option value="label">Só valores legíveis do rótulo</option>
               </select>
             </label>
-            <p className="my-2 text-xs text-zinc-600 dark:text-zinc-400">
-              Ao analisar, envias esta imagem{" "}
-              {provider === "openrouter"
-                ? "ao OpenRouter e ao fornecedor que executar o modelo"
-                : "à OpenAI"}
-              , e o nome, marca e código de barras identificados seguem para o
-              Open Food Facts à procura de correspondências. Evita incluir
-              pessoas. A foto reduzida só fica no teu catálogo quando guardares
-              o produto.
-            </p>
+            {!consented && (
+              <p className="my-2 text-xs text-zinc-600 dark:text-zinc-400">
+                {privacy} Só perguntamos na primeira vez: depois, cada foto é
+                analisada logo que a escolheres.
+              </p>
+            )}
             <button
               type="button"
-              className="btn-primary min-h-12 w-full"
+              className="btn-primary mt-2 min-h-12 w-full"
               disabled={busy || pending}
               onClick={onAnalyze}
             >
               {busy ? "A analisar…" : "Analisar alimento"}
             </button>
           </div>
+        )}
+        {error && (
+          <p
+            ref={errorRef}
+            role="alert"
+            className="mt-3 text-sm text-red-700 dark:text-red-400"
+          >
+            {error}
+          </p>
         )}
         <div aria-live="polite" aria-atomic="true">
           {busy && !analyzing && (
@@ -134,7 +190,11 @@ export function ProductPhotoSection({
           )}
         </div>
       </AIPhotoPrompt>
-      {analyzing && <AIThinking food onCancel={onCancel} />}
+      {analyzing && (
+        <div ref={progressRef} className="scroll-mb-28">
+          <AIThinking food onCancel={onCancel} />
+        </div>
+      )}
     </>
   );
 }

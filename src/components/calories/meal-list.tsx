@@ -6,7 +6,8 @@ import {
   scaleNutrition,
   type FoodEntry,
 } from "@/lib/nutrition";
-import { fmt } from "./format";
+import { consumedLabel } from "./portion-label";
+import { fmtKcal, fmtUnit, plural } from "@/lib/format";
 
 export function MealList({
   entries,
@@ -33,7 +34,7 @@ export function MealList({
           <div key={m}>
             <h2 className="mb-2 flex justify-between font-semibold">
               {m}
-              <span>{fmt(nutritionTotal(rows).totals.kcal)} kcal</span>
+              <span>{fmtKcal(nutritionTotal(rows).totals.kcal)}</span>
             </h2>
             {rows.map((entry) => (
               <article
@@ -45,20 +46,34 @@ export function MealList({
                   <div>
                     <p className="font-medium">{entry.snapshot.name}</p>
                     <p className="text-xs text-zinc-500">
-                      {fmt(entry.quantity)} {entry.snapshot.unit} ·{" "}
-                      {entry.snapshot.brand}{" "}
-                      {entry.snapshot.source === "estimate-ai"
-                        ? "· Estimativa IA"
-                        : ""}
+                      {[
+                        consumedLabel(entry.snapshot, entry.quantity),
+                        entry.snapshot.brand,
+                        entry.snapshot.source === "estimate-ai"
+                          ? "Estimativa IA"
+                          : entry.snapshot.source === "label-ai"
+                            ? "Lido do rótulo"
+                            : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
-                    {entry.snapshot.details.pieceQuantity && (
+                    {entry.snapshot.portion?.mode === "pieces"
+                      ? entry.snapshot.details.pieceEstimated && (
+                          <p className="text-xs text-zinc-500">
+                            Peso por unidade estimado
+                          </p>
+                        )
+                      : !entry.snapshot.portion &&
+                        entry.snapshot.details.pieceQuantity && (
                       <p className="text-xs text-zinc-500">
                         ≈{" "}
-                        {fmt(
+                        {plural(
                           entry.quantity /
                             entry.snapshot.details.pieceQuantity,
-                        )}{" "}
-                        unidades
+                          "unidade",
+                          "unidades",
+                        )}
                         {entry.snapshot.details.pieceEstimated
                           ? " (peso médio estimado)"
                           : ""}
@@ -66,11 +81,10 @@ export function MealList({
                     )}
                   </div>
                   <span className="shrink-0 font-medium">
-                    {fmt(
+                    {fmtKcal(
                       scaleNutrition(entry.snapshot.nutrients, entry.quantity)
                         .kcal,
-                    )}{" "}
-                    kcal
+                    )}
                   </span>
                 </div>
                 <details className="mt-2 text-xs text-zinc-500">
@@ -83,7 +97,7 @@ export function MealList({
                     )
                       .map(
                         ([k, v]) =>
-                          `${nutrientLabels[k as keyof typeof nutrientLabels]}: ${v === null ? "desconhecido" : fmt(v) + (k === "kcal" ? "" : " g")}`,
+                          `${nutrientLabels[k as keyof typeof nutrientLabels]}: ${v === null ? "desconhecido" : k === "kcal" ? fmtKcal(v) : fmtUnit(v, "g")}`,
                       )
                       .join(" · ")}
                   </p>

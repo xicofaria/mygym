@@ -818,9 +818,9 @@ test("upgrades the previous release with and without a ledger, preserving decima
           2.8,
         );
         assert.equal(
-          (await client.execute("SELECT aliases FROM exercises WHERE id = 7"))
-            .rows[0].aliases,
-          "Prensa de pernas, Prensa",
+          (await client.execute("SELECT name FROM exercises WHERE id = 7"))
+            .rows[0].name,
+          "Prensa de pernas",
         );
         assert.equal(
           (await client.execute("SELECT count(*) AS n FROM exercise_favorites"))
@@ -836,6 +836,158 @@ test("upgrades the previous release with and without a ledger, preserving decima
       }
     });
   }
+});
+
+test("imports a database without a ledger from just before the index migration", async () => {
+  await withTemporaryDatabase(async ({ url }) => {
+    const client = createClient({ url });
+    try {
+      for (let index = 0; index < 12; index += 1)
+        await client.migrate(migrationStatements(index));
+      await client.batch(
+        [
+          "INSERT INTO users (id, email, name, password_hash) VALUES (1, 'test@example.test', 'Test', 'hash')",
+          "INSERT INTO workouts (id, user_id, date) VALUES (1, 1, 1700100000)",
+          "INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight) VALUES (1, 1, 1, 10, 2.8)",
+        ],
+        "write",
+      );
+      const result = await migrateDatabase({
+        url,
+        migrationsFolder: MIGRATIONS_FOLDER,
+      });
+      assert.deepEqual(result, {
+        initialState: "known-without-ledger",
+        migrationsApplied: MIGRATION_COUNT - 12,
+        ledgerImported: true,
+      });
+      // EXPLAIN never refreshes a connection's cached schema: open a new one.
+      const reader = createClient({ url });
+      const plan = await reader.execute(
+        "EXPLAIN QUERY PLAN SELECT sets.weight FROM sets JOIN workouts ON workouts.id = sets.workout_id WHERE workouts.user_id = 1",
+      );
+      reader.close();
+      assert.doesNotMatch(
+        plan.rows.map((row) => String(row.detail)).join("; "),
+        /SCAN/,
+      );
+      assert.equal(
+        (await client.execute("SELECT weight FROM sets")).rows[0].weight,
+        2.8,
+      );
+    } finally {
+      client.close();
+    }
+  });
+});
+
+test("submission ids arrive empty on existing rows and are unique per account", async () => {
+  await withTemporaryDatabase(async ({ url }) => {
+    const client = createClient({ url });
+    try {
+      for (let index = 0; index < 13; index += 1)
+        await client.migrate(migrationStatements(index));
+      // Two rows per account: the new unique index must accept them all.
+      await client.batch(
+        [1, 2].flatMap((user) => [
+          `INSERT INTO users (id, email, name, password_hash) VALUES (${user}, 'test${user}@example.test', 'Test', 'hash')`,
+          ...[1, 2].flatMap(() => [
+            `INSERT INTO workouts (user_id, date) VALUES (${user}, 1700100000)`,
+            `INSERT INTO food_entries (user_id, date, meal, quantity, snapshot) VALUES (${user}, '2026-01-01', 'Almoço', 2.8, '{}')`,
+          ]),
+        ]),
+        "write",
+      );
+      assert.deepEqual(
+        await migrateDatabase({ url, migrationsFolder: MIGRATIONS_FOLDER }),
+        {
+          initialState: "known-without-ledger",
+          migrationsApplied: MIGRATION_COUNT - 13,
+          ledgerImported: true,
+        },
+      );
+      for (const table of ["workouts", "food_entries"]) {
+        assert.equal(
+          (
+            await client.execute(
+              `SELECT count(*) AS n FROM ${table} WHERE submission_id IS NULL`,
+            )
+          ).rows[0].n,
+          4,
+        );
+        const claim = (row: number) =>
+          client.execute(
+            `UPDATE ${table} SET submission_id = 'same' WHERE id = ${row}`,
+          );
+        await claim(1);
+        await claim(3);
+        await assert.rejects(claim(2), /UNIQUE/);
+      }
+    } finally {
+      client.close();
+    }
+  });
+});
+
+test("routine templates arrive empty beside existing routines and plans", async () => {
+  await withTemporaryDatabase(async ({ url }) => {
+    const client = createClient({ url });
+    try {
+      for (let index = 0; index < 15; index += 1)
+        await client.migrate(migrationStatements(index));
+      await client.batch(
+        [
+          "INSERT INTO users (id, email, name, password_hash) VALUES (1, 'test@example.test', 'Test', 'hash')",
+          "INSERT INTO workout_templates (id, user_id, name) VALUES (1, 1, 'Superior A')",
+          "INSERT INTO routine_groups (user_id, weekday, name, position) VALUES (1, 1, 'Peito', 0), (1, 1, 'Tríceps', 1)",
+          "INSERT INTO planned_workouts (id, user_id, date, template_id, routine_date) VALUES (1, 1, 1700092800, NULL, 1700092800), (2, 1, 1700179200, 1, NULL)",
+          "INSERT INTO planned_workout_groups (planned_workout_id, name, position) VALUES (1, 'Peito', 0)",
+        ],
+        "write",
+      );
+      const tables = [
+        "routine_groups",
+        "planned_workouts",
+        "planned_workout_groups",
+        "workout_templates",
+      ];
+      const read = async () =>
+        JSON.stringify(
+          await Promise.all(
+            tables.map(async (table) =>
+              (await client.execute(`SELECT * FROM ${table} ORDER BY id`)).rows,
+            ),
+          ),
+        );
+      const before = await read();
+      assert.deepEqual(
+        await migrateDatabase({ url, migrationsFolder: MIGRATIONS_FOLDER }),
+        {
+          initialState: "known-without-ledger",
+          migrationsApplied: MIGRATION_COUNT - 15,
+          ledgerImported: true,
+        },
+      );
+      assert.equal(await read(), before);
+      assert.equal(
+        (await client.execute("SELECT * FROM routine_templates")).rows.length,
+        0,
+      );
+
+      const assign = () =>
+        client.execute(
+          "INSERT INTO routine_templates (user_id, weekday, template_id) VALUES (1, 2, 1)",
+        );
+      await assign();
+      await assert.rejects(assign(), /UNIQUE/);
+      assert.equal(
+        (await client.execute("PRAGMA foreign_key_check")).rows.length,
+        0,
+      );
+    } finally {
+      client.close();
+    }
+  });
 });
 
 test("exige token antes de tentar contactar uma base libSQL remota", async () => {

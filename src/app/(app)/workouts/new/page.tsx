@@ -6,15 +6,18 @@ import {
   getLastPerformanceByExercise,
 } from "@/lib/exercise-queries";
 import {
-  getLatestWorkoutForRepeat,
   getPlannedWorkout,
+  getWorkoutForRepeat,
   getWorkoutTemplate,
   getWorkoutTemplates,
 } from "@/lib/workout-queries";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { WorkoutForm } from "@/components/workout-form";
-import { AddExercise } from "@/components/add-exercise";
-import { dateKey, readDateKey } from "@/lib/workout-calendar";
+import type { WorkoutStart } from "@/components/workout/form-state";
+import { lisbonDateKey } from "@/lib/format";
+import { dateFromKey, dateKey, readDateKey } from "@/lib/workout-calendar";
+
+export const metadata = { title: "Registar treino" };
 
 function readPositiveInteger(
   value: string | string[] | undefined,
@@ -34,6 +37,7 @@ export default async function NewWorkoutPage({
     date?: string | string[];
     plan?: string | string[];
     session?: string;
+    resume?: string;
   }>;
 }) {
   const user = await requireUser();
@@ -46,16 +50,19 @@ export default async function NewWorkoutPage({
     date: dateParam,
     plan: planParam,
     session,
+    resume,
   } = await searchParams;
   const templateId = readPositiveInteger(templateParam);
   const plannedWorkoutId = readPositiveInteger(planParam);
-  const shouldRepeat = repeat === "last";
+  const repeatId = readPositiveInteger(repeat);
+  const shouldRepeat = repeat === "last" || repeatId != null;
   const requestedDate = readDateKey(dateParam);
 
   const linkedPlan = plannedWorkoutId
     ? await getPlannedWorkout(plannedWorkoutId, user.id)
     : null;
   const initialDate = linkedPlan ? dateKey(linkedPlan.date) : requestedDate;
+  const workoutDate = initialDate ?? lisbonDateKey();
 
   const [catalog, templates, activeTemplate, repeatedWorkout, lastPerformance] =
     await Promise.all([
@@ -64,14 +71,23 @@ export default async function NewWorkoutPage({
       !shouldRepeat && templateId != null
         ? getWorkoutTemplate(templateId, user.id)
         : Promise.resolve(null),
-      shouldRepeat ? getLatestWorkoutForRepeat(user.id) : Promise.resolve(null),
-      getLastPerformanceByExercise(user.id),
+      shouldRepeat
+        ? getWorkoutForRepeat(user.id, repeatId ?? undefined)
+        : Promise.resolve(null),
+      getLastPerformanceByExercise(user.id, {
+        before: dateFromKey(workoutDate),
+      }),
     ]);
 
-  if (
-    plannedWorkoutId != null &&
-    (!linkedPlan || linkedPlan.workoutId != null)
-  ) {
+  // A draft being resumed may be what completed the plan, if the answer was
+  // lost. The form is the only place to settle it; the server still refuses a
+  // plan completed by another workout.
+  const resuming = resume === "1";
+  const alreadyCompleted = linkedPlan?.workoutId != null && !resuming;
+  // The plan of a draft may be gone, deleted by hand or by planning the routine
+  // again. The draft is still the person's workout: it opens without a plan.
+  const planGone = plannedWorkoutId != null && !linkedPlan;
+  if ((planGone && !resuming) || alreadyCompleted) {
     const completed = linkedPlan?.workoutId != null;
     return (
       <div className="flex flex-col gap-4">
@@ -102,22 +118,31 @@ export default async function NewWorkoutPage({
   }
 
   const exercises = catalog;
-  const initialRows =
-    repeatedWorkout?.entries ??
-    activeTemplate?.exercises.map((exercise) => ({
-      exerciseId: exercise.id,
-    }));
+  const start: WorkoutStart = shouldRepeat
+    ? { type: "repeat", sets: repeatedWorkout?.entries ?? [] }
+    : activeTemplate
+      ? {
+          type: "template",
+          exerciseIds: activeTemplate.exercises.map((exercise) => exercise.id),
+        }
+      : { type: "blank" };
 
   /**
    * Drafts are scoped to what the URL asked for. Without this, a draft left on
    * the blank form restores over an explicit prefill — silently saving a
    * planned session on today's date instead of the day it was planned for.
+   * Plan, template and repeated workout go by the id asked for, so that the
+   * draft is still found once one of them was deleted.
    */
   const draftScope = [
     initialDate ? `date:${initialDate}` : null,
-    linkedPlan ? `plan:${linkedPlan.id}` : null,
-    activeTemplate ? `tpl:${activeTemplate.id}` : null,
-    repeatedWorkout ? "repeat" : null,
+    plannedWorkoutId != null ? `plan:${plannedWorkoutId}` : null,
+    !shouldRepeat && templateId != null ? `tpl:${templateId}` : null,
+    repeatId != null
+      ? `repeat:${repeatId}`
+      : repeatedWorkout
+        ? "repeat"
+        : null,
     typeof session === "string" && /^[a-f0-9-]{36}$/.test(session) ? `session:${session}` : null,
   ]
     .filter(Boolean)
@@ -126,8 +151,20 @@ export default async function NewWorkoutPage({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title={repeatedWorkout ? "Repetir último treino" : "Registar treino"}
+        title={
+          !repeatedWorkout
+            ? "Registar treino"
+            : repeatId != null
+              ? "Repetir treino"
+              : "Repetir último treino"
+        }
       />
+
+      {planGone && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Este treino já não está no plano. Podes continuar e guardá-lo na mesma.
+        </p>
+      )}
 
       {templates.length > 0 && (
         <div>
@@ -137,7 +174,7 @@ export default async function NewWorkoutPage({
             </p>
             <Link
               href="/workouts/templates"
-              className="text-xs font-medium text-indigo-600 dark:text-indigo-400"
+              className="-my-3 inline-flex min-h-11 items-center text-xs font-medium text-indigo-600 dark:text-indigo-400"
             >
               Gerir modelos
             </Link>
@@ -145,7 +182,7 @@ export default async function NewWorkoutPage({
           <div className="flex flex-wrap gap-2">
             <Link
               href={workoutHref()}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-medium transition-colors ${
                 !activeTemplate && !repeatedWorkout
                   ? "bg-indigo-600 text-white"
                   : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"
@@ -157,7 +194,7 @@ export default async function NewWorkoutPage({
               <Link
                 key={t.id}
                 href={workoutHref(t.id)}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-medium transition-colors ${
                   activeTemplate?.id === t.id
                     ? "bg-indigo-600 text-white"
                     : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"
@@ -176,27 +213,23 @@ export default async function NewWorkoutPage({
         favoriteIds={favoriteIds}
         aiProvider={aiProvider}
         exercises={exercises}
-        initialRows={initialRows}
+        start={start}
         initialDate={initialDate ?? undefined}
         draftScope={draftScope}
         lastPerformance={lastPerformance}
+        lastPerformanceDate={workoutDate}
         plannedWorkoutId={linkedPlan?.id}
+        resuming={resuming}
       />
 
-      <div className="border-t border-black/5 pt-4 dark:border-white/10">
-        <p className="mb-2 text-xs font-medium text-zinc-500 dark:text-zinc-400">
-          Falta algum exercício?
-        </p>
-        <AddExercise />
-        {templates.length === 0 && (
-          <Link
-            href="/workouts/templates"
-            className="mt-2 block text-center text-xs font-medium text-indigo-600 dark:text-indigo-400"
-          >
-            + Criar um modelo de treino reutilizável
-          </Link>
-        )}
-      </div>
+      {templates.length === 0 && (
+        <Link
+          href="/workouts/templates"
+          className="block py-3 text-center text-sm font-medium text-indigo-600 dark:text-indigo-400"
+        >
+          + Criar um modelo de treino reutilizável
+        </Link>
+      )}
     </div>
   );
 }

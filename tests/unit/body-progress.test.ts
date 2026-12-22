@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildBodyProgress,
+  buildWeightTrend,
   deltaTone,
   rangeStart,
   readBodyFieldKey,
   readBodyRange,
+  weeklyWeightChange,
+  weightTrendPoints,
   type BodyMetricInput,
 } from "../../src/lib/body-progress";
 
@@ -99,6 +102,22 @@ test("derives BMI from the latest weight and the last recorded height", () => {
   assert.equal(buildBodyProgress([], "all", TODAY).bmi, null);
 });
 
+test("never derives BMI from an implausible stored height", () => {
+  const withHeight = (...heights: number[]) =>
+    buildBodyProgress(
+      heights.map((heightCm) =>
+        metric("2026-07-28", { weightKg: 80.6, heightCm }),
+      ),
+      "all",
+      TODAY,
+    );
+
+  assert.equal(withHeight(1.78).heightCm, 178);
+  assert.equal(withHeight(1.78).bmi, 25.4);
+  assert.equal(withHeight(178, 17.8).heightCm, 178);
+  assert.equal(withHeight(17.8).bmi, null);
+});
+
 test("history rows carry deltas against the previous entry with that measure", () => {
   const progress = buildBodyProgress(FIXTURES, "30d", TODAY);
 
@@ -190,4 +209,109 @@ test("query parameters fall back to safe defaults", () => {
   assert.equal(readBodyFieldKey("waistCm"), "waistCm");
   assert.equal(readBodyFieldKey("passwordHash"), null);
   assert.equal(readBodyFieldKey(undefined), null);
+});
+
+const weighIn = (dateKey: string, kg: number) => ({ dateKey, kg });
+
+test("the weight trend averages calendar days, not the last seven readings", () => {
+  assert.deepEqual(
+    weightTrendPoints([
+      weighIn("2026-07-10", 80), // seven days before the 17th: outside its window
+      weighIn("2026-07-01", 84),
+      weighIn("2026-07-02", 82),
+      weighIn("2026-07-17", 81),
+      weighIn("2026-07-18", 82),
+    ]),
+    [
+      { date: "2026-07-01", weightKg: 84, trendKg: null },
+      { date: "2026-07-02", weightKg: 82, trendKg: 83 },
+      { date: "2026-07-10", weightKg: 80, trendKg: null },
+      { date: "2026-07-17", weightKg: 81, trendKg: null },
+      { date: "2026-07-18", weightKg: 82, trendKg: 81.5 },
+    ],
+  );
+});
+
+test("several weigh-ins on one day weigh as much as a single one", () => {
+  const twiceInOneDay = [weighIn("2026-07-01", 80), weighIn("2026-07-01", 82)];
+  assert.deepEqual(weightTrendPoints(twiceInOneDay), [
+    { date: "2026-07-01", weightKg: 81, trendKg: null },
+  ]);
+  assert.equal(
+    weightTrendPoints([...twiceInOneDay, weighIn("2026-07-02", 83)]).at(-1)
+      ?.trendKg,
+    82,
+  );
+});
+
+test("weekly change compares averages, so one salty dinner is not a gain", () => {
+  const change = weeklyWeightChange(
+    [
+      weighIn("2026-07-12", 200), // before both weeks
+      weighIn("2026-07-13", 82),
+      weighIn("2026-07-16", 81.6),
+      weighIn("2026-07-19", 81.4),
+      weighIn("2026-07-20", 81.2),
+      weighIn("2026-07-23", 81),
+      weighIn("2026-07-26", 81.8), // up 0.4 kg on the previous Sunday
+      weighIn("2026-07-27", 200), // after both weeks
+    ],
+    "2026-07-20",
+  );
+  assert.deepEqual(change, {
+    status: "ok",
+    averageKg: 81.3,
+    previousAverageKg: 81.7,
+    changeKg: -0.3,
+    changePct: -0.4,
+  });
+});
+
+test("weekly change says what is missing instead of guessing", () => {
+  assert.deepEqual(
+    weeklyWeightChange(
+      [
+        weighIn("2026-07-13", 82),
+        weighIn("2026-07-14", 82),
+        weighIn("2026-07-20", 81),
+        weighIn("2026-07-20", 81.5),
+      ],
+      "2026-07-20",
+    ),
+    { status: "insufficient", days: 1, previousDays: 2 },
+  );
+  assert.deepEqual(weeklyWeightChange([], "2026-07-20"), {
+    status: "insufficient",
+    days: 0,
+    previousDays: 0,
+  });
+});
+
+test("weight trend uses Lisbon's today and readings before the range", () => {
+  const trend = buildWeightTrend(
+    [
+      metric("2026-07-01", { weightKg: 84 }),
+      metric("2026-07-02", { weightKg: 82 }), // first day of the range
+      metric("2026-07-20", { weightKg: 81 }),
+      metric("2026-07-21", { weightKg: 81 }),
+      metric("2026-07-26", { waistCm: 90 }),
+      metric("2026-07-31", { weightKg: 80 }),
+      metric("2026-08-01", { weightKg: 80.4 }),
+      metric("2026-08-02", { weightKg: 50 }), // future
+    ],
+    "30d",
+    new Date("2026-07-31T23:30:00.000Z"), // 1 Aug in Lisbon
+  );
+
+  assert.equal(trend.points[0].date, "2026-07-02");
+  assert.equal(trend.points[0].trendKg, 83);
+  assert.equal(trend.points.at(-1)?.date, "2026-08-01");
+  assert.deepEqual(trend.span, { fromDate: "2026-07-02", changeKg: -2.8 });
+  assert.deepEqual(trend.weekly, {
+    status: "ok",
+    averageKg: 80.2, // 26 Jul to 1 Aug
+    previousAverageKg: 81, // 19 to 25 Jul
+    changeKg: -0.8,
+    changePct: -1,
+  });
 });

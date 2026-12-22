@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEASURES, type Measure } from "./exercise-measure";
 import { formatMuscleGroup } from "./muscle-groups";
 
 export const EQUIPMENT = [
@@ -14,78 +15,120 @@ export const exerciseInputSchema = z.object({
   muscleGroup: z.string().trim().max(40).optional(),
   aliases: z.string().trim().max(300).optional(),
   equipment: z.enum(["", ...EQUIPMENT]).optional(),
+  measure: z.enum(MEASURES).optional(),
 });
-export type SearchableExercise = {
+type Searchable = {
   id: number;
+  /** Null in the common catalogue. */
+  userId?: number | null;
   name: string;
   muscleGroup?: string | null;
   aliases?: string;
   equipment?: string;
 };
-const STARTER_METADATA: Record<string, { aliases: string; equipment: string }> =
-  {
-    "Bench Press": { aliases: "Supino, Supino com barra", equipment: "Barra" },
-    "Incline Dumbbell Press": {
-      aliases: "Supino inclinado com halteres",
-      equipment: "Halteres",
-    },
-    Squat: { aliases: "Agachamento", equipment: "Barra" },
-    "Leg Press": { aliases: "Prensa de pernas, Prensa", equipment: "Máquina" },
-    "Romanian Deadlift": { aliases: "Peso morto romeno", equipment: "Barra" },
-    Deadlift: { aliases: "Peso morto", equipment: "Barra" },
-    "Barbell Row": { aliases: "Remada com barra", equipment: "Barra" },
-    "Pull Up": {
-      aliases: "Elevações, Elevação na barra",
-      equipment: "Peso corporal",
-    },
-    "Lat Pulldown": {
-      aliases: "Puxada alta, Puxada dorsal",
-      equipment: "Polia / cabo",
-    },
-    "Overhead Press": {
-      aliases: "Press militar, Desenvolvimento de ombros",
-      equipment: "Barra",
-    },
-    "Lateral Raise": { aliases: "Elevações laterais", equipment: "Halteres" },
-    "Bicep Curl": {
-      aliases: "Flexão de bíceps, Rosca bíceps",
-      equipment: "Halteres",
-    },
-    "Tricep Pushdown": {
-      aliases: "Extensão de tríceps na polia",
-      equipment: "Polia / cabo",
-    },
-    Plank: { aliases: "Prancha", equipment: "Peso corporal" },
-  };
-export function enrichExercise<T extends Omit<SearchableExercise, "id">>(
-  exercise: T,
-) {
-  const defaults = STARTER_METADATA[exercise.name];
-  return {
-    ...exercise,
-    aliases: exercise.aliases ?? defaults?.aliases ?? "",
-    equipment: exercise.equipment ?? defaults?.equipment ?? "",
-  };
-}
-function normalizeSearch(value: string) {
+export type SearchableExercise = Searchable & { measure: Measure };
+export function normalizeSearch(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-PT")
+    // "pull-up" and "pull up" are the same search.
+    .replace(/-/g, " ")
     .trim();
 }
-export function matchesExercise(exercise: SearchableExercise, search: string) {
-  const value = enrichExercise(exercise);
-  const haystack = normalizeSearch(
-    [
-      value.name,
-      value.aliases,
-      value.equipment,
-      value.muscleGroup,
-      formatMuscleGroup(value.muscleGroup ?? ""),
-    ].join(" "),
+/**
+ * A private exercise may share its name with a common one, and a list of plain
+ * names cannot tell them apart. Display only: stored names never change.
+ */
+export function labelOwnDuplicates<T extends Searchable>(
+  exercises: readonly T[],
+): T[] {
+  const counts = new Map<string, number>();
+  for (const { name } of exercises) {
+    const key = normalizeSearch(name);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return exercises.map((exercise) =>
+    exercise.userId != null && counts.get(normalizeSearch(exercise.name))! > 1
+      ? { ...exercise, name: `${exercise.name} (meu)` }
+      : exercise,
   );
-  return normalizeSearch(search)
-    .split(/\s+/)
-    .every((term) => haystack.includes(term));
+}
+
+/**
+ * Everyday words the catalogue does not use, by muscle group or, where a group
+ * is too broad, by movement. Movements are matched against normalized names and
+ * aliases, so private and legacy exercises are found too.
+ */
+const MUSCLE_SYNONYMS: readonly {
+  words: string;
+  group?: string;
+  movement?: RegExp;
+}[] = [
+  { group: "Peito", words: "peitoral" },
+  { group: "Costas", words: "dorsal dorsais" },
+  { group: "Lombar", words: "costas" },
+  { group: "Ombros", words: "deltoides" },
+  { group: "Bíceps", words: "braços" },
+  { group: "Tríceps", words: "braços" },
+  { group: "Antebraço", words: "braços" },
+  { group: "Pernas", words: "coxas" },
+  { group: "Glúteos", words: "nádegas" },
+  { group: "Gémeos", words: "panturrilhas barriga da perna" },
+  { group: "Abdominais", words: "barriga abs core" },
+  {
+    movement:
+      /agachamento|squat|prensa de pernas|leg press|extensao de (pernas|quadri)|leg extension|afundos|lunge/,
+    words: "quadríceps quadricípites",
+  },
+  {
+    movement:
+      /peso morto|deadlift|\brdl\b|femoral|flexao de pernas|leg curl|hamstring/,
+    words: "isquiotibiais posterior da coxa",
+  },
+  { movement: /\badut|adductor/, words: "interior da coxa" },
+].map(({ group, movement, words }) => ({
+  group: group && normalizeSearch(group),
+  movement,
+  words: normalizeSearch(words),
+}));
+
+/** "posterior da coxa" is about the nouns; "da" alone rules out good results. */
+const CONNECTIVES = new Set(
+  "a o as os e de da do das dos em na no nas nos com para".split(" "),
+);
+
+/** Good enough to make "abdominal" and "abdominais" the same search. */
+function singular(word: string) {
+  if (word.length <= 3 || word.endsWith("ss")) return word;
+  return word
+    .replace(/ais$/, "al")
+    .replace(/oes$/, "ao")
+    .replace(/res$/, "r")
+    .replace(/s$/, "");
+}
+
+export function matchesExercise(exercise: Searchable, search: string) {
+  // Every picker of a workout filters on each render, mostly without a search.
+  if (!search.trim()) return true;
+  const group = normalizeSearch(formatMuscleGroup(exercise.muscleGroup ?? ""));
+  const names = normalizeSearch(`${exercise.name} ${exercise.aliases ?? ""}`);
+  const text = [
+    names,
+    normalizeSearch(`${exercise.equipment ?? ""} ${exercise.muscleGroup ?? ""}`),
+    group,
+    ...MUSCLE_SYNONYMS.filter(
+      (entry) =>
+        entry.group === group || entry.movement?.test(names),
+    ).map((entry) => entry.words),
+  ].join(" ");
+  // The original stays next to the singular: a word still being typed
+  // ("elevaco…") must not lose its results half way.
+  const haystack = `${text} ${text.split(/[\s,]+/).map(singular).join(" ")}`;
+
+  const terms = normalizeSearch(search).split(/\s+/);
+  const meaningful = terms.filter((term) => !CONNECTIVES.has(term));
+  return (meaningful.length > 0 ? meaningful : terms).every(
+    (term) => haystack.includes(term) || haystack.includes(singular(term)),
+  );
 }

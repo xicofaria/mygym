@@ -5,49 +5,76 @@ import { useRouter } from "next/navigation";
 import { createExercise, updateExercise } from "@/app/(app)/exercises/actions";
 import { useAction } from "@/lib/use-action";
 import type { SearchableExercise } from "@/lib/exercise-catalog";
+import { suggestMeasure, type Measure } from "@/lib/exercise-measure";
+import { knownMuscleGroup } from "@/lib/muscle-groups";
+import { MeasureField, MuscleGroupField } from "./exercise-fields";
+
+/** The button that opens the form in place. */
+export function AddExercise({ exercise }: { exercise?: SearchableExercise }) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  if (open)
+    return <ExerciseForm exercise={exercise} onDone={close} onCancel={close} />;
+  return (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      className="btn-ghost"
+      aria-label={exercise ? `Editar ${exercise.name}` : undefined}
+    >
+      {exercise ? "Editar detalhes" : "+ Novo exercício"}
+    </button>
+  );
+}
 
 /** Private exercise metadata, with stable IDs preserving workout history. */
-export function AddExercise({ exercise }: { exercise?: SearchableExercise }) {
+export function ExerciseForm({
+  exercise,
+  initialName = "",
+  onDone,
+  onCancel,
+  onDirtyChange,
+}: {
+  exercise?: SearchableExercise;
+  initialName?: string;
+  onDone: (id?: number) => void;
+  onCancel: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const router = useRouter();
   const prefix = useId();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState(exercise?.name ?? "");
+  const [name, setName] = useState(exercise?.name ?? initialName);
   const [muscleGroup, setMuscleGroup] = useState(exercise?.muscleGroup ?? "");
   const [aliases, setAliases] = useState(exercise?.aliases ?? "");
   const [equipment, setEquipment] = useState(exercise?.equipment ?? "");
-  const { pending, error, setError, run } = useAction(
-    "Não foi possível guardar. Tenta novamente.",
+  // Follows the other fields until the person chooses.
+  const [measure, setMeasure] = useState<Measure | null>(
+    exercise?.measure ?? null,
   );
-
-  if (!open)
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="btn-ghost"
-        aria-label={exercise ? `Editar ${exercise.name}` : undefined}
-      >
-        {exercise ? "Editar detalhes" : "+ Novo exercício"}
-      </button>
-    );
+  const shownMeasure =
+    measure ?? suggestMeasure({ name, muscleGroup, equipment });
+  const { pending, error, run } = useAction();
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const input = { name, muscleGroup, aliases, equipment };
+    const input = {
+      name,
+      muscleGroup: knownMuscleGroup(muscleGroup),
+      aliases,
+      equipment,
+      measure: shownMeasure,
+    };
+    let id = exercise?.id;
     run(
-      async () =>
-        exercise
-          ? await updateExercise(exercise.id, input)
-          : await createExercise(input),
+      async () => {
+        if (exercise) return updateExercise(exercise.id, input);
+        const created = await createExercise(input);
+        if ("id" in created) id = created.id;
+        return created;
+      },
       () => {
-        if (!exercise) {
-          setName("");
-          setMuscleGroup("");
-          setAliases("");
-          setEquipment("");
-        }
-        setOpen(false);
         router.refresh();
+        onDone(id);
       },
     );
   }
@@ -55,52 +82,32 @@ export function AddExercise({ exercise }: { exercise?: SearchableExercise }) {
   return (
     <form
       onSubmit={submit}
+      onChange={() => onDirtyChange?.(true)}
       className="flex flex-col gap-3 border-t border-black/10 py-4 dark:border-white/10"
     >
       <p className="text-xs text-zinc-500">
         Este exercício fica disponível apenas na tua conta.
       </p>
-      {[
-        {
-          key: "name",
-          label: "Nome do exercício",
-          value: name,
-          set: setName,
-          max: 80,
-          placeholder: "ex.: Crucifixo no cabo",
-        },
-        {
-          key: "group",
-          label: "Grupo muscular",
-          value: muscleGroup,
-          set: setMuscleGroup,
-          max: 40,
-          placeholder: "ex.: Peito",
-        },
-        {
-          key: "aliases",
-          label: "Nomes alternativos",
-          value: aliases,
-          set: setAliases,
-          max: 300,
-          placeholder: "ex.: Supino, Chest press",
-        },
-      ].map((field) => (
-        <div key={field.key}>
-          <label className="label" htmlFor={prefix + field.key}>
-            {field.label}
-          </label>
-          <input
-            id={prefix + field.key}
-            className="input"
-            value={field.value}
-            maxLength={field.max}
-            required={field.key === "name"}
-            onChange={(e) => field.set(e.target.value)}
-            placeholder={field.placeholder}
-          />
-        </div>
-      ))}
+      <div>
+        <label className="label" htmlFor={prefix + "name"}>
+          Nome do exercício
+        </label>
+        <input
+          id={prefix + "name"}
+          className="input"
+          value={name}
+          maxLength={80}
+          required
+          onChange={(e) => setName(e.target.value)}
+          placeholder="ex.: Crucifixo no cabo"
+        />
+      </div>
+      <MeasureField
+        value={shownMeasure}
+        onChange={setMeasure}
+        saved={exercise?.measure}
+      />
+      <MuscleGroupField value={muscleGroup} onChange={setMuscleGroup} />
       <div>
         <label className="label" htmlFor={prefix + "equipment"}>
           Equipamento
@@ -126,8 +133,21 @@ export function AddExercise({ exercise }: { exercise?: SearchableExercise }) {
           ))}
         </select>
       </div>
+      <div>
+        <label className="label" htmlFor={prefix + "aliases"}>
+          Nomes alternativos
+        </label>
+        <input
+          id={prefix + "aliases"}
+          className="input"
+          value={aliases}
+          maxLength={300}
+          onChange={(e) => setAliases(e.target.value)}
+          placeholder="ex.: Supino, Chest press"
+        />
+      </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       )}
@@ -143,10 +163,7 @@ export function AddExercise({ exercise }: { exercise?: SearchableExercise }) {
           type="button"
           className="btn-ghost"
           disabled={pending}
-          onClick={() => {
-            setOpen(false);
-            setError("");
-          }}
+          onClick={onCancel}
         >
           Cancelar
         </button>

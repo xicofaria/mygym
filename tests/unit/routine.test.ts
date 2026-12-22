@@ -7,19 +7,20 @@ import {
 } from "../../src/lib/muscle-groups";
 import {
   planRoutineApplication,
+  routinePlansEnding,
+  templateGroups,
   weekdayOf,
   type RoutineDay,
 } from "../../src/lib/routine";
 import { dateFromKey } from "../../src/lib/workout-calendar";
-import { monthDateKeys } from "../../src/lib/month-calendar";
 
 // 2026-08: Sat 1st … Mon 31st.
 const ROUTINE: RoutineDay[] = [
-  { weekday: 1, groups: ["Peito", "Tríceps", "Ombros"] },
-  { weekday: 2, groups: ["Dorsal", "Bíceps"] },
-  { weekday: 3, groups: ["Pernas"] },
-  { weekday: 5, groups: ["Peito", "Ombros"] },
-  { weekday: 6, groups: ["Cardio", "Abdominais"] },
+  { weekday: 1, template: null, groups: ["Peito", "Tríceps", "Ombros"] },
+  { weekday: 2, template: null, groups: ["Dorsal", "Bíceps"] },
+  { weekday: 3, template: null, groups: ["Pernas"] },
+  { weekday: 5, template: null, groups: ["Peito", "Ombros"] },
+  { weekday: 6, template: null, groups: ["Cardio", "Abdominais"] },
 ];
 
 test("maps dates to ISO weekdays with Monday first", () => {
@@ -28,56 +29,102 @@ test("maps dates to ISO weekdays with Monday first", () => {
   assert.equal(weekdayOf(dateFromKey("2026-08-09")), 7);
 });
 
-test("applying a routine fills only future, unplanned days", () => {
-  const created = planRoutineApplication({
-    month: "2026-08",
+const TODAY = dateFromKey("2026-08-10"); // Monday
+type Plan = Parameters<typeof planRoutineApplication>[0]["plans"][number];
+const routinePlan = (id: number, date: string, change: Partial<Plan> = {}): Plan => ({
+  id,
+  date,
+  fromRoutine: true,
+  done: false,
+  notes: null,
+  templateId: null,
+  groups: ["Antigo"],
+  ...change,
+});
+const apply = (
+  plans: Plan[],
+  change: Partial<Parameters<typeof planRoutineApplication>[0]> = {},
+) =>
+  planRoutineApplication({
     routine: ROUTINE,
-    existingPlanDates: ["2026-08-12"],
-    today: dateFromKey("2026-08-10"),
+    plans,
+    weeks: 4,
+    trainedToday: false,
+    today: TODAY,
+    ...change,
   });
-  const dates = created.map((entry) => entry.date);
 
-  // Nothing before today, even though 3 Aug is a Monday in the routine.
-  assert.ok(dates.every((date) => date >= "2026-08-10"));
-  assert.equal(dates.includes("2026-08-03"), false);
-  // 12 Aug is a Wednesday but already had a plan, so it is left alone.
-  assert.equal(dates.includes("2026-08-12"), false);
-  // Thursdays and Sundays are rest days.
-  assert.equal(dates.includes("2026-08-13"), false);
-  assert.equal(dates.includes("2026-08-16"), false);
+test("planning fills the empty days of the chosen weeks and can be repeated", () => {
+  const first = apply([routinePlan(1, "2026-08-12", { fromRoutine: false })]);
+  const dates = first.create.map((plan) => plan.date);
+  assert.equal(dates[0], "2026-08-10");
+  assert.equal(dates.at(-1), "2026-09-05");
+  assert.equal(first.until, "2026-09-05");
+  assert.equal(dates.length, 5 * 4 - 1);
+  assert.ok(!dates.includes("2026-08-12") && !dates.includes("2026-08-13"));
+  assert.deepEqual(first.create[0].groups, ["Peito", "Tríceps", "Ombros"]);
 
-  assert.deepEqual(created[0], {
-    date: "2026-08-10",
-    groups: ["Peito", "Tríceps", "Ombros"],
-  });
-  assert.deepEqual(created.at(-1), {
-    date: "2026-08-31",
-    groups: ["Peito", "Tríceps", "Ombros"],
-  });
+  const again = apply(
+    first.create.map((plan, id) => routinePlan(id, plan.date, plan)),
+  );
+  assert.deepEqual(
+    [again.create.map((plan) => plan.date), again.update, again.remove],
+    [["2026-08-12"], [], []],
+  );
+  assert.equal(apply([], { weeks: 12 }).until, "2026-10-31");
 });
 
-test("applying twice in a row creates nothing the second time", () => {
-  const args = {
-    month: "2026-08" as const,
-    routine: ROUTINE,
-    today: dateFromKey("2026-08-10"),
-  };
-  const first = planRoutineApplication({ ...args, existingPlanDates: [] });
-  const second = planRoutineApplication({
-    ...args,
-    existingPlanDates: first.map((entry) => entry.date),
-  });
-
-  assert.ok(first.length > 0);
-  assert.deepEqual(second, []);
+test("changing the routine updates only the plans it made and nobody touched", () => {
+  const routine: RoutineDay[] = [
+    { weekday: 1, template: { id: 9, name: "Superior A" }, groups: [] },
+  ];
+  const result = apply(
+    [
+      routinePlan(1, "2026-08-17"),
+      routinePlan(2, "2026-08-18"), // Tuesday is now a rest day
+      routinePlan(3, "2026-08-24", { notes: "Com o Zé" }),
+      routinePlan(4, "2026-08-31", { fromRoutine: false }),
+      routinePlan(5, "2026-09-07", { done: true }),
+      routinePlan(6, "2026-09-14"),
+      routinePlan(7, "2026-09-14", { fromRoutine: false }),
+      routinePlan(8, "2026-12-07"), // Monday, far beyond the four weeks
+      routinePlan(9, "2026-09-21", { templateId: 9, groups: [] }),
+    ],
+    { routine },
+  );
+  assert.deepEqual(result.create, [
+    { date: "2026-08-10", templateId: 9, groups: [] },
+  ]);
+  assert.deepEqual(
+    result.update,
+    [1, 8].map((id) => ({ id, templateId: 9, groups: [] })),
+  );
+  assert.deepEqual(result.remove, [2]);
+  assert.equal(result.until, "2026-12-07");
 });
 
-test("enumerates every day of a month, including leap February", () => {
-  assert.equal(monthDateKeys("2026-08").length, 31);
-  assert.equal(monthDateKeys("2026-02").length, 28);
-  assert.equal(monthDateKeys("2028-02").length, 29);
-  assert.equal(monthDateKeys("2026-08")[0], "2026-08-01");
-  assert.equal(monthDateKeys("2026-08").at(-1), "2026-08-31");
+test("today stays as it is once a workout was logged", () => {
+  const trained = apply([], { trainedToday: true });
+  assert.equal(trained.create[0].date, "2026-08-11");
+  const planned = apply([routinePlan(1, "2026-08-10")], { trainedToday: true });
+  assert.deepEqual([planned.update, planned.remove], [[], []]);
+});
+
+test("warns in the last week of plans, and for a while after they end", () => {
+  assert.equal(routinePlansEnding("2026-08-18", TODAY), null);
+  assert.equal(routinePlansEnding("2026-08-17", TODAY), "ending");
+  assert.equal(routinePlansEnding("2026-08-10", TODAY), "ending");
+  assert.equal(routinePlansEnding("2026-08-09", TODAY), "ended");
+  assert.equal(routinePlansEnding("2026-07-26", TODAY), null);
+  assert.equal(routinePlansEnding(null, TODAY), null);
+});
+
+test("a deleted template leaves its muscle groups, or its name without any", () => {
+  assert.deepEqual(
+    templateGroups("Superior A", ["back", "chest", "Peito", null]),
+    ["Peito", "Dorsal"],
+  );
+  assert.deepEqual(templateGroups("Superior A", [null, ""]), ["Superior A"]);
 });
 
 test("group names are trimmed, de-duplicated and capped", () => {

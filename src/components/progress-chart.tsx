@@ -9,9 +9,23 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { fmtShortDate } from "@/lib/format";
+import { dayTicks } from "@/lib/chart-ticks";
+import {
+  ENTERED_DIGITS,
+  fmtNumber,
+  fmtShortDate,
+  fmtUnit,
+} from "@/lib/format";
 
-type ChartLine = { key: string; name: string; color?: string };
+type ChartLine = {
+  key: string;
+  name: string;
+  color?: string;
+  /** Faded dots without a line: raw readings behind a trend. */
+  scatter?: boolean;
+  /** `false` draws the line alone. */
+  dot?: boolean;
+};
 
 const DEFAULT_COLORS = ["#4f46e5", "#059669", "#db2777", "#d97706", "#0891b2"];
 
@@ -20,21 +34,33 @@ export function ProgressChart({
   xKey = "date",
   lines,
   height = 220,
-  unit = "",
+  unit,
+  digits = ENTERED_DIGITS,
   minimal = false,
+  timeScale = false,
+  yTicks,
 }: {
   data: Record<string, unknown>[];
   xKey?: string;
   lines: ChartLine[];
   height?: number;
-  unit?: string;
+  unit: string;
+  digits?: number;
   minimal?: boolean;
+  /** Space points by calendar date instead of evenly; `xKey` holds date keys. */
+  timeScale?: boolean;
+  /** Fixed Y ticks; the first and last also bound the axis. */
+  yTicks?: number[];
 }) {
+  const rows = timeScale
+    ? data.map((row) => ({ ...row, [xKey]: Date.parse(String(row[xKey])) }))
+    : data;
+  const times = timeScale ? rows.map((row) => Number(row[xKey as never])) : [];
   return (
     <div style={{ height }} className="progress-chart w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
-          data={data}
+          data={rows}
           margin={{
             top: 8,
             right: 8,
@@ -57,16 +83,29 @@ export function ProgressChart({
             tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
             tickLine={false}
             axisLine={false}
-            tickFormatter={(v: string) => fmtShortDate(v)}
+            tickFormatter={(v: string | number) => fmtShortDate(v)}
             minTickGap={24}
+            {...(timeScale && {
+              type: "number" as const,
+              scale: "time" as const,
+              domain: ["dataMin", "dataMax"],
+              ticks: dayTicks(Math.min(...times), Math.max(...times)),
+            })}
           />
           <YAxis
             hide={minimal}
-            width={44}
+            width={52}
             tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
             tickLine={false}
             axisLine={false}
-            domain={["dataMin - 2", "dataMax + 2"]}
+            tickFormatter={(v: number) => fmtNumber(v)}
+            domain={
+              yTicks
+                ? [yTicks[0], yTicks[yTicks.length - 1]]
+                : // Nothing charted here can be negative.
+                  [(min: number) => Math.max(0, min - 2), "dataMax + 2"]
+            }
+            ticks={yTicks}
           />
           <Tooltip
             contentStyle={{
@@ -76,8 +115,11 @@ export function ProgressChart({
               color: "#fafafa",
               fontSize: 12,
             }}
-            labelFormatter={(v) => fmtShortDate(String(v))}
-            formatter={(value, name) => [`${value}${unit}`, name]}
+            labelFormatter={(v) => fmtShortDate(v as string | number)}
+            formatter={(value, name) => [
+              fmtUnit(Number(value), unit, digits),
+              name,
+            ]}
           />
           {lines.map((l, i) => (
             <Line
@@ -86,8 +128,14 @@ export function ProgressChart({
               dataKey={l.key}
               name={l.name}
               stroke={l.color ?? DEFAULT_COLORS[i % DEFAULT_COLORS.length]}
-              strokeWidth={2.2}
-              dot={minimal ? false : { r: 2.5 }}
+              strokeWidth={l.scatter ? 0 : 2.2}
+              dot={
+                minimal || l.dot === false
+                  ? false
+                  : l.scatter
+                    ? { r: 3, strokeWidth: 0, fill: l.color, fillOpacity: 0.4 }
+                    : { r: 2.5 }
+              }
               activeDot={{ r: 4 }}
               connectNulls
             />

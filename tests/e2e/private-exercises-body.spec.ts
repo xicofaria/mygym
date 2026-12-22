@@ -1,4 +1,5 @@
 import { chooseExercise } from "./exercise-selection";
+import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { createClient } from "@libsql/client";
 import { expect, test, type Page, type Request } from "@playwright/test";
 
@@ -51,28 +52,31 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
 }) => {
   await login(page);
   const name = `Máquina privada ${Date.now()}`;
+  const alias = `Só minha ${Date.now()}`;
   const id = await createExercise(page, name);
   const article = page.getByRole("article", { name, exact: true });
-  await article.getByRole("button", { name: `Editar ${name}` }).click();
-  await article.getByLabel("Nomes alternativos").fill("Máquina só minha");
+  await article.getByRole("link").click();
+  await page.getByRole("button", { name: `Editar ${name}` }).click();
+  await page.getByLabel("Nomes alternativos").fill(alias);
   const updatePromise = page.waitForRequest(actionRequest);
-  await article.getByRole("button", { name: "Guardar detalhes" }).click();
+  await page.getByRole("button", { name: "Guardar detalhes" }).click();
   const update = await updatePromise;
+  await expect(page.getByRole("button", { name: `Editar ${name}` })).toBeVisible();
+  await page.goto("/exercises?q=prensa+de+pernas");
+  await page.getByRole("article", { name: "Prensa de pernas", exact: true }).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Prensa de pernas" })).toBeVisible();
   await expect(
-    article.getByText("Máquina só minha", { exact: true }),
-  ).toBeVisible();
-  const base = page.getByRole("article", { name: "Leg Press", exact: true });
-  await expect(
-    base.getByRole("button", { name: "Editar Leg Press" }),
+    page.getByRole("button", { name: "Editar Prensa de pernas" }),
   ).toHaveCount(0);
-  const baseId = Number(
-    (await base.getByRole("link").getAttribute("href"))!.split("/").at(-1),
-  );
+  const baseId = Number(new URL(page.url()).pathname.split("/").at(-1));
   const updateArgs = JSON.parse(update.postData()!);
   expect(await replay(page, update, [baseId, updateArgs[1]])).toContain(
     "Só podes editar os teus exercícios privados",
   );
 
+  // Found by the name only its owner gave it.
+  await page.goto(`/exercises?q=${encodeURIComponent(alias)}`);
+  await page.waitForLoadState("networkidle");
   const favoritePromise = page.waitForRequest(actionRequest);
   await article
     .getByRole("button", { name: `Adicionar ${name} aos favoritos` })
@@ -85,7 +89,8 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   const context = await browser.newContext();
   const partner = await context.newPage();
   await login(partner, true);
-  await partner.goto("/exercises");
+  await partner.goto(`/exercises?q=${encodeURIComponent(name)}`);
+  await expect(partner.getByText(/^Nenhum exercício com/)).toBeVisible();
   await expect(partner.getByRole("article", { name, exact: true })).toHaveCount(
     0,
   );
@@ -98,14 +103,14 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   await partner.goto("/workouts/new");
   await expect(
     partner
-      .getByLabel("Exercício da série 1", { exact: true })
+      .getByLabel("Exercício 1", { exact: true })
       .locator(`option[value="${id}"]`),
   ).toHaveCount(0);
   const partnerId = await createExercise(partner, name);
   expect(partnerId).not.toBe(id);
   await page.goto("/workouts/new");
   await page
-    .getByLabel("Exercício da série 1", { exact: true })
+    .getByLabel("Exercício 1", { exact: true })
     .selectOption(String(id));
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("12");
@@ -121,23 +126,22 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   );
 
   await page.goto("/workouts/templates");
-  await page.getByRole("button", { name: "+ Novo modelo" }).click();
+  await page.getByRole("link", { name: "+ Novo modelo" }).click();
   await page.getByLabel("Nome do modelo").fill(`Modelo ${name}`);
+  await page.getByRole("button", { name: "+ Adicionar exercício" }).click();
   await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Concluir (1)" }).click();
   const templatePromise = page.waitForRequest(actionRequest);
   await page.getByRole("button", { name: "Guardar modelo" }).click();
   const template = await templatePromise;
   await expect(
-    page.getByRole("button", { name: "+ Novo modelo" }),
+    page.getByRole("link", { name: "+ Novo modelo" }),
   ).toBeVisible();
   expect(await replay(partner, template)).toContain(
     "Um dos exercícios selecionados já não está disponível",
   );
-  await page.goto("/exercises");
-  await page.reload();
-  await expect(
-    article.getByText("Máquina só minha", { exact: true }),
-  ).toBeVisible();
+  await page.goto(`/exercises?q=${encodeURIComponent(alias)}`);
+  await expect(article).toContainText("Última vez (");
   await context.close();
 });
 
@@ -145,7 +149,7 @@ test("body decimals preserve precision, reject malformed optional fields and kee
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page);
+  await registerFreshAccount(page);
   await page.goto("/body");
   await page.getByRole("button", { name: "+ Adicionar medição" }).click();
   await page.getByText("Outras medidas (opcional)", { exact: true }).click();
@@ -157,7 +161,9 @@ test("body decimals preserve precision, reject malformed optional fields and kee
   await form.getByLabel("Cintura (cm)").fill("inválido");
   await form.getByLabel("Notas (opcional)").fill(note);
   await form.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(form.getByRole("alert")).toContainText("cintura");
+  await expect(form.getByLabel("Cintura (cm)")).toHaveAccessibleDescription(
+    "Usa só números, com vírgula ou ponto, até 300.",
+  );
   await page.reload();
   await expect(form.getByLabel("Cintura (cm)")).toHaveValue("inválido");
   await form.getByLabel("Cintura (cm)").fill("80.125");
@@ -212,4 +218,48 @@ test("body decimals preserve precision, reject malformed optional fields and kee
         ).length,
     ),
   ).toBe(0);
+});
+
+test("um exercício próprio diz como se regista e pode mudar com histórico", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await page.goto("/exercises");
+  await page.getByRole("button", { name: "+ Novo exercício" }).click();
+  await page.getByLabel("Nome do exercício", { exact: true }).fill("Corrida na rua");
+  await expect(page.getByRole("radio", { name: "Peso e repetições" })).toBeChecked();
+  await page.getByLabel("Grupo muscular").selectOption("Cardio");
+  await expect(page.getByRole("radio", { name: "Cardio (duração)" })).toBeChecked();
+  await page.getByRole("button", { name: "Adicionar exercício", exact: true }).click();
+  const article = page.getByRole("article", { name: "Corrida na rua", exact: true });
+  await expect(article).toBeVisible();
+
+  await queryE2e(
+    "INSERT INTO workouts (user_id, date) SELECT id, 1788825600 FROM users WHERE email = ?",
+    [email],
+  );
+  await queryE2e(
+    "INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight, duration_s) SELECT w.id, e.id, 1, 0, 0, 1500 FROM workouts w JOIN users u ON u.id = w.user_id JOIN exercises e ON e.user_id = u.id WHERE u.email = ?",
+    [email],
+  );
+  // A group typed before there was a list is kept until another is chosen.
+  await queryE2e(
+    "UPDATE exercises SET muscle_group = 'Resistência' WHERE user_id = (SELECT id FROM users WHERE email = ?)",
+    [email],
+  );
+  await article.getByRole("link").click();
+  await page.getByRole("button", { name: "Editar Corrida na rua" }).click();
+  await expect(page.getByLabel("Grupo muscular")).toHaveValue("Resistência");
+  await page.getByText("Só repetições").click();
+  await expect(page.getByText("O que já registaste fica como está.")).toBeVisible();
+  await page.getByRole("button", { name: "Guardar detalhes" }).click();
+  await expect(page.getByRole("button", { name: "Editar Corrida na rua" })).toBeVisible();
+
+  const [stored] = await queryE2e(
+    "SELECT e.measure, e.muscle_group, s.reps, s.duration_s FROM exercises e JOIN users u ON u.id = e.user_id JOIN sets s ON s.exercise_id = e.id WHERE u.email = ?",
+    [email],
+  );
+  expect([stored.measure, stored.muscle_group, stored.reps, stored.duration_s]).toEqual([
+    "reps", "Resistência", 0, 1500,
+  ]);
+  // In the history: until the page refreshes, a card still shows the same total.
+  await expect(page.locator("section").getByText(/^25\smin$/)).toBeVisible();
 });

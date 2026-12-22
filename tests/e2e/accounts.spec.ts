@@ -15,6 +15,7 @@ async function login(page: Page, credentials: { email: string; password: string 
 }
 
 async function logout(page: Page) {
+  await page.goto("/conta");
   await page.getByRole("button", { name: "Terminar sessão" }).click();
   await expect(page).toHaveURL(/\/login$/);
 }
@@ -68,12 +69,12 @@ test("email duplicado e palavra-passe curta são recusados", async ({ page }) =>
   await page.getByLabel("Email").fill(uniqueEmail());
   await page.getByLabel("Palavra-passe").fill("curta");
   await page.getByRole("button", { name: "Criar conta" }).click();
-  // A validação nativa (minLength) bloqueia a submissão antes do servidor.
-  expect(
-    await page
-      .getByLabel("Palavra-passe")
-      .evaluate((el) => (el as HTMLInputElement).validationMessage),
-  ).not.toBe("");
+  const password = page.getByLabel("Palavra-passe");
+  await expect(password).toBeFocused();
+  await expect(password).toHaveAttribute("aria-invalid", "true");
+  await expect(password).toHaveAccessibleDescription(
+    /A palavra-passe precisa de pelo menos 8 caracteres\./,
+  );
   await expect(page).toHaveURL(/\/registo$/);
 });
 
@@ -177,7 +178,7 @@ test("eliminar conta apaga dados e impede novo login", async ({ page }) => {
   await page.getByLabel("Peso (kg) da série 1").fill("50");
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  await expect(page.locator(".card").first()).toContainText("10");
+  await expect(page.locator("[data-workout-id]")).toContainText("10");
 
   await page.goto("/conta");
   await page.getByRole("button", { name: "Quero eliminar a minha conta" }).click();

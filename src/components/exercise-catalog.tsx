@@ -1,158 +1,248 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useAction } from "@/lib/use-action";
-import type { ExerciseStat } from "@/lib/exercise-queries";
-import { matchesExercise } from "@/lib/exercise-catalog";
-import { formatMuscleGroup } from "@/lib/muscle-groups";
-import { fmtShortDate } from "@/lib/format";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { setExerciseFavorite } from "@/app/(app)/exercises/actions";
-import { AddExercise } from "./add-exercise";
+import {
+  availableFilters,
+  exercisesHref,
+  FAVORITES_FILTER,
+  listExercises,
+  type ExercisesView,
+} from "@/lib/exercise-list";
+import type { ExerciseStat } from "@/lib/exercise-queries";
+import { plural } from "@/lib/format";
+import { showToast } from "@/lib/toast";
+import { useAction } from "@/lib/use-action";
+import { ExerciseRow } from "./exercise-row";
+import { NewExerciseSheet } from "./new-exercise-sheet";
+import { PageHeader } from "./ui";
 
 export function ExerciseCatalog({
   exercises,
   favoriteIds,
-  isSelf,
-  query = "",
+  initialView,
 }: {
   exercises: ExerciseStat[];
   favoriteIds: number[];
-  isSelf: boolean;
-  query?: string;
+  initialView: ExercisesView;
 }) {
-  const router = useRouter();
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
-  const { pending, error, run } = useAction(
-    "Não foi possível atualizar o favorito. Tenta novamente.",
-  );
-  const favorites = new Set(favoriteIds);
-  const visible = exercises
-    .filter(
-      (ex) =>
-        matchesExercise(ex, search) &&
-        (filter !== "favorites" || favorites.has(ex.id)) &&
-        (filter !== "recent" || ex.lastPerformed != null),
-    )
-    .sort((a, b) =>
-      filter === "recent"
-        ? (b.lastPerformed?.getTime() ?? 0) - (a.lastPerformed?.getTime() ?? 0)
-        : Number(favorites.has(b.id)) - Number(favorites.has(a.id)) ||
-          a.name.localeCompare(b.name, "pt"),
-    );
+  const [view, setView] = useState(initialView);
+  /** Name to start the form with; null while it is closed. */
+  const [creating, setCreating] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<number | null>(null);
+  const { pending, error, run } = useAction();
+  const list = useRef<HTMLDivElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
+  /** What takes the focus once the element that had it is gone. */
+  const focusNext = useRef<string | null>(null);
 
-  function favorite(exerciseId: number) {
-    run(
-      async () =>
-        setExerciseFavorite({
-          exerciseId,
-          favorite: !favorites.has(exerciseId),
-        }),
-      () => router.refresh(),
+  const favorites = new Set(favoriteIds);
+  const filters = availableFilters(exercises);
+  const { filter } = view;
+  const filterLabel = filters.find(({ id }) => id === filter)?.label;
+  const wanted = view.search.trim();
+  const narrowed = Boolean(wanted || filter);
+  const { sections, total, hidden } = listExercises(exercises, favoriteIds, view);
+  const created = narrowed
+    ? undefined
+    : exercises.find((exercise) => exercise.id === createdId);
+
+  useEffect(() => {
+    if (!focusNext.current) return;
+    const target = list.current?.querySelector<HTMLElement>(focusNext.current);
+    if (!target) return;
+    focusNext.current = null;
+    target.focus({ preventScroll: true });
+  }, [exercises, favoriteIds, view]);
+
+  function show(change: Partial<ExercisesView>) {
+    const next = { ...view, ...change };
+    setView(next);
+    // Replaced, not pushed: going back leaves the page instead of undoing
+    // letters, and coming back from an exercise finds the same list.
+    window.history.replaceState(null, "", exercisesHref(next));
+  }
+
+  function toggleFavorite(exerciseId: number) {
+    if (pending) return;
+    // The row can move to another section, which mounts a new button.
+    focusNext.current = `[data-favorite="${exerciseId}"]`;
+    run(() =>
+      setExerciseFavorite({ exerciseId, favorite: !favorites.has(exerciseId) }),
     );
   }
 
+  function showAll() {
+    // The button goes away: reading continues at the first row it revealed.
+    const [first] =
+      listExercises(exercises, favoriteIds, { ...view, all: true }).sections.at(-1)
+        ?.exercises.filter(({ id }) => id !== createdId) ?? [];
+    if (first) focusNext.current = `[data-exercise-link="${first.id}"]`;
+    show({ all: true });
+  }
+
+  const row = (exercise: ExerciseStat) => (
+    <ExerciseRow
+      key={exercise.id}
+      exercise={exercise}
+      href={exercisesHref(view, exercise.id)}
+      favorite={favorites.has(exercise.id)}
+      pending={pending}
+      onFavorite={() => toggleFavorite(exercise.id)}
+    />
+  );
+
   return (
-    <section
-      aria-label="Catálogo de exercícios"
-      className="flex flex-col gap-4"
-    >
-      <div>
-        <label className="label" htmlFor="catalog-search">
-          Pesquisar exercícios
-        </label>
+    <div data-wide className="flex flex-col gap-4">
+      <PageHeader
+        title="Exercícios"
+        action={
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => setCreating("")}
+          >
+            + Novo exercício
+          </button>
+        }
+      />
+      <search className="flex flex-col gap-3">
         <input
-          id="catalog-search"
+          ref={searchField}
           type="search"
+          enterKeyHint="search"
+          aria-label="Pesquisar exercícios"
           className="input"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          value={view.search}
+          maxLength={80}
+          onChange={(event) => show({ search: event.target.value })}
           placeholder="Nome, músculo ou equipamento"
         />
-      </div>
-      <div className="flex gap-1 border-b border-black/10 dark:border-white/10">
-        {[
-          ["all", "Todos"],
-          ...(isSelf ? [["favorites", "Favoritos"]] : []),
-          ["recent", "Recentes"],
-        ].map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={filter === value}
-            onClick={() => setFilter(value)}
-            className={`min-h-11 border-b-2 px-3 text-sm font-medium transition-colors ${filter === value ? "border-indigo-600 text-indigo-600 dark:text-indigo-400" : "border-transparent text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p role="status" className="text-xs text-zinc-500">
-        {visible.length} {visible.length === 1 ? "exercício" : "exercícios"}
+        <div role="group" aria-label="Filtrar exercícios" className="flex flex-wrap gap-1.5">
+          {[{ id: null, label: "Todos" }, ...filters].map(({ id, label }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => show({ filter: id })}
+              className={`min-h-11 min-w-11 rounded-full px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ${
+                filter === id
+                  ? "bg-indigo-600 text-white"
+                  : "bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/20"
+              }`}
+            >
+              {id === FAVORITES_FILTER && <span aria-hidden="true">★ </span>}
+              {label}
+            </button>
+          ))}
+        </div>
+      </search>
+
+      <p
+        role="status"
+        className={narrowed && total > 0 ? "text-sm text-zinc-500" : "sr-only"}
+      >
+        {plural(total, "exercício", "exercícios")}
       </p>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       )}
-      {visible.length === 0 && (
-        <p className="py-6 text-sm text-zinc-500">
-          {filter === "favorites"
-            ? "Marca uma estrela para teres os teus exercícios à mão."
-            : "Não encontrámos exercícios. Experimenta outro nome ou filtro."}
-        </p>
-      )}
-      <div className="divide-y divide-black/5 dark:divide-white/10">
-        {visible.map((ex) => (
-          <article key={ex.id} className="py-3" aria-label={ex.name}>
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/exercises/${ex.id}${query}`}
-                className="min-w-0 flex-1 rounded-lg py-2 transition-colors hover:text-indigo-600"
-              >
-                <h2 className="font-semibold">{ex.name}</h2>
-                <p className="text-xs text-zinc-500">
-                  {ex.userId == null ? "Catálogo base" : "Exercício privado"}
-                </p>
-                <p className="text-xs text-zinc-500">
-                  {[
-                    ex.muscleGroup && formatMuscleGroup(ex.muscleGroup),
-                    ex.equipment,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                {ex.aliases && (
-                  <p className="mt-1 text-xs text-zinc-500">{ex.aliases}</p>
-                )}
-                <p className="mt-1 text-xs text-zinc-500">
-                  {ex.lastPerformed
-                    ? `Última sessão: ${fmtShortDate(ex.lastPerformed)} · ${ex.lastPerformance}`
-                    : "Ainda não treinado"}
-                </p>
-                {ex.bestWeight != null && (
-                  <p className="text-xs text-zinc-500">Carga máxima registada: {ex.bestWeight} kg</p>
-                )}
-              </Link>
-              {isSelf && (
-                <button
-                  type="button"
-                  onClick={() => favorite(ex.id)}
-                  disabled={pending}
-                  aria-label={`${favorites.has(ex.id) ? "Remover" : "Adicionar"} ${ex.name} ${favorites.has(ex.id) ? "dos" : "aos"} favoritos`}
-                  aria-pressed={favorites.has(ex.id)}
-                  className="min-h-11 min-w-11 rounded-lg text-xl text-indigo-600 transition-colors hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-400 dark:hover:bg-white/5"
-                >
-                  {favorites.has(ex.id) ? "★" : "☆"}
-                </button>
-              )}
-            </div>
-            {isSelf && ex.userId != null && <AddExercise exercise={ex} />}
-          </article>
-        ))}
+
+      <div ref={list} className="flex flex-col gap-6">
+        {created && (
+          <ExerciseSection title="Acabado de criar">{row(created)}</ExerciseSection>
+        )}
+        {sections.map(({ title, exercises: listed }) => {
+          const rows = listed.filter((exercise) => exercise !== created);
+          return (
+            rows.length > 0 && (
+              <ExerciseSection key={title ?? "results"} title={title}>
+                {rows.map(row)}
+              </ExerciseSection>
+            )
+          );
+        })}
+        {hidden > 0 && (
+          <button type="button" className="btn-ghost min-h-12 w-full" onClick={showAll}>
+            Ver os {total} exercícios
+          </button>
+        )}
       </div>
+
+      {total === 0 && (
+        <div className="flex flex-col items-start gap-3">
+          <p className="break-words text-zinc-600 dark:text-zinc-300">
+            {filter === FAVORITES_FILTER && !wanted
+              ? "Toca na estrela de um exercício para o teres aqui."
+              : `${[
+                  "Nenhum exercício",
+                  wanted && `com “${wanted}”`,
+                  filterLabel && `em ${filterLabel}`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}.`}
+          </p>
+          <div className="flex max-w-full flex-wrap gap-2">
+            {filter && wanted && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  show({ filter: null });
+                  searchField.current?.focus();
+                }}
+              >
+                Procurar em todos
+              </button>
+            )}
+            {wanted && (
+              <button
+                type="button"
+                className="btn-primary max-w-full"
+                onClick={() => setCreating(wanted)}
+              >
+                <span className="truncate">+ Criar «{wanted}»</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <NewExerciseSheet
+        name={creating}
+        onClose={() => setCreating(null)}
+        onCreated={(id) => {
+          setCreating(null);
+          if (id != null) {
+            setCreatedId(id);
+            focusNext.current = `[data-exercise-link="${id}"]`;
+          }
+          show({ search: "", filter: null });
+          window.scrollTo({ top: 0 });
+          showToast("Exercício criado.");
+        }}
+      />
+    </div>
+  );
+}
+
+function ExerciseSection({
+  title,
+  children,
+}: {
+  title: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title ?? "Resultados"}>
+      {title && (
+        <h2 className="text-xs font-semibold tracking-wide text-zinc-500 uppercase">
+          {title}
+        </h2>
+      )}
+      <div className="grid lg:grid-cols-2 lg:gap-x-8">{children}</div>
     </section>
   );
 }

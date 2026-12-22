@@ -63,7 +63,7 @@ function monthStart(monthKey: string): Date {
   return dateFromKey(`${monthKey}-01`);
 }
 
-function shiftMonth(monthKey: string, amount: number): string {
+export function shiftMonth(monthKey: string, amount: number): string {
   const start = monthStart(monthKey);
   return monthKeyOf(
     new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + amount, 1)),
@@ -80,20 +80,6 @@ export function monthGridRange(monthKey: string): { from: string; to: string } {
     from: dateKey(startOfUtcWeek(start)),
     to: dateKey(addUtcDays(startOfUtcWeek(end), 7)),
   };
-}
-
-/** Every day in the month, as `YYYY-MM-DD` keys, in order. */
-export function monthDateKeys(monthKey: string): string[] {
-  const start = monthStart(monthKey);
-  const keys: string[] = [];
-  for (
-    let day = start;
-    monthKeyOf(day) === monthKey;
-    day = addUtcDays(day, 1)
-  ) {
-    keys.push(dateKey(day));
-  }
-  return keys;
 }
 
 function countByDay(dates: readonly Date[]): Map<string, number> {

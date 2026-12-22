@@ -20,6 +20,7 @@ import {
   sendEmail,
   verificationEmail,
 } from "@/lib/email";
+import { DELETE_WORD } from "@/lib/field-rules";
 
 export type AccountState = { error: string | null; ok?: string };
 
@@ -180,8 +181,6 @@ export async function setWeeklyReport(
       : "Relatório semanal por email desativado.",
   };
 }
-
-const DELETE_WORD = "ELIMINAR";
 
 export async function deleteAccount(
   _prev: AccountState,

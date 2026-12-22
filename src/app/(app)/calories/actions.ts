@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
@@ -10,14 +10,22 @@ import {
   emptyProductDetails,
   applyDiaryPortion,
   entryInputSchema,
+  goalInputSchema,
   photoSchema,
-  productSchema,
+  portionDetails,
   productInputSchema,
 } from "@/lib/nutrition";
 import { isCurrentOrPastDateKey } from "@/lib/workout-calendar";
 import { lisbonDateKey } from "@/lib/format";
+import { getReferenceWeight } from "@/lib/calorie-queries";
+import { storedEntry, storedProduct } from "@/lib/food-rows";
+import { repeatEntry } from "@/lib/frequent-foods";
+import { proteinGrams } from "@/lib/protein-goal";
+import { isSubmissionId } from "@/lib/submission-id";
 
 const idSchema = z.number().int().positive();
+// Optional: tabs from before submission ids must keep saving.
+const submissionSchema = z.string().refine(isSubmissionId).optional();
 function refresh() {
   revalidatePath("/calories");
 }
@@ -73,58 +81,107 @@ export async function archiveFoodProduct(id: unknown) {
   refresh();
   return { error: null };
 }
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function findActiveProduct(tx: Transaction, userId: number, id: number) {
+  return tx
+    .select()
+    .from(foodProducts)
+    .where(
+      and(
+        eq(foodProducts.id, id),
+        eq(foodProducts.userId, userId),
+        eq(foodProducts.archived, false),
+      ),
+    )
+    .get();
+}
+
+function findEntry(tx: Transaction, userId: number, id: number) {
+  return tx
+    .select()
+    .from(foodEntries)
+    .where(and(eq(foodEntries.id, id), eq(foodEntries.userId, userId)))
+    .get();
+}
+
+/** The entry an earlier attempt of the same submission already wrote. */
+async function findSubmitted(
+  tx: Transaction,
+  userId: number,
+  submissionId: string | undefined,
+) {
+  if (!submissionId) return undefined;
+  return tx
+    .select()
+    .from(foodEntries)
+    .where(
+      and(
+        eq(foodEntries.userId, userId),
+        eq(foodEntries.submissionId, submissionId),
+      ),
+    )
+    .get();
+}
+
+/** Any change to a day invalidates its completion. True when it was completed. */
+async function reopenDay(tx: Transaction, userId: number, date: string) {
+  const day = await tx
+    .select({ completed: foodDays.completed })
+    .from(foodDays)
+    .where(and(eq(foodDays.userId, userId), eq(foodDays.date, date)))
+    .get();
+  await tx
+    .insert(foodDays)
+    .values({ userId, date, completed: false })
+    .onConflictDoUpdate({
+      target: [foodDays.userId, foodDays.date],
+      set: { completed: false },
+    });
+  return day?.completed ?? false;
+}
+
+async function removeEntry(tx: Transaction, userId: number, id: number) {
+  const removed = await tx
+    .delete(foodEntries)
+    .where(and(eq(foodEntries.id, id), eq(foodEntries.userId, userId)))
+    .returning({ date: foodEntries.date })
+    .get();
+  if (!removed) return null;
+  return {
+    date: removed.date,
+    reopened: await reopenDay(tx, userId, removed.date),
+  };
+}
+
+/**
+ * Repeating a submission that was saved, after its answer was lost, brings that
+ * entry to what is sent now instead of adding another.
+ */
 export async function saveFoodEntry(input: unknown) {
   const user = await requireUser();
   const parsed = entryInputSchema
-    .extend({ id: idSchema.optional(), repeatFromId: idSchema.optional() })
+    .extend({ id: idSchema.optional(), submissionId: submissionSchema })
     .safeParse(input);
   if (!parsed.success || !isCurrentOrPastDateKey(parsed.data.date))
     return invalid;
-  const { id, repeatFromId, portion, ...values } = parsed.data;
-  if (id && repeatFromId) return invalid;
+  const { id, portion, submissionId, ...values } = parsed.data;
   const result = await db.transaction(async (tx) => {
-    const repeated = repeatFromId ? await tx.select().from(foodEntries)
-      .where(and(eq(foodEntries.id, repeatFromId), eq(foodEntries.userId, user.id))).get() : null;
-    if (repeatFromId && (!repeated || repeated.productId !== values.productId)) return invalid;
     const previous = id
-      ? await tx
-          .select()
-          .from(foodEntries)
-          .where(and(eq(foodEntries.id, id), eq(foodEntries.userId, user.id)))
-          .get()
-      : null;
+      ? await findEntry(tx, user.id, id)
+      : await findSubmitted(tx, user.id, submissionId);
     if (id && !previous) return { error: "Registo não encontrado." };
-    const product = await tx
-      .select()
-      .from(foodProducts)
-      .where(
-        and(
-          eq(foodProducts.id, values.productId),
-          eq(foodProducts.userId, user.id),
-          eq(foodProducts.archived, false),
-        ),
-      )
-      .get();
+    const product = await findActiveProduct(tx, user.id, values.productId);
     // Same product on edit keeps the original nutritional snapshot.
-    if (!product && previous?.productId !== values.productId && !repeated)
-      return { error: "Produto não encontrado." };
-    const snapshot =
-      repeated ? repeated.snapshot : previous?.productId === values.productId
-        ? previous.snapshot
-        : JSON.stringify(
-            productSchema.parse({
-              ...product,
-              nutrients: JSON.parse(product!.nutrients),
-              details: {
-                ...emptyProductDetails,
-                ...JSON.parse(product!.details),
-              },
-            }),
-          );
+    const kept =
+      previous?.productId === values.productId
+        ? storedEntry(previous).snapshot
+        : null;
+    if (!product && !kept) return { error: "Produto não encontrado." };
     let resolved;
     try {
       resolved = applyDiaryPortion(
-        productSchema.parse(JSON.parse(snapshot)),
+        kept ?? storedProduct(product!),
         values.quantity,
         portion,
       );
@@ -139,24 +196,16 @@ export async function saveFoodEntry(input: unknown) {
     };
     // Remember a reviewed conversion only on a new consumption, never on cancel
     // or when editing history. Preserve the catalogue's other/current metadata.
-    if (!id && !repeatFromId && portion && product) {
-      const currentDetails = {
-        ...emptyProductDetails,
-        ...JSON.parse(product.details),
-      };
-      const updated =
-        portion.mode === "pieces"
-          ? {
-              pieceQuantity: portion.unitQuantity,
-              pieceEstimated: portion.estimated,
-            }
-          : {
-              packageQuantity: portion.unitQuantity,
-              packageEstimated: portion.estimated,
-            };
+    if (!id && portion && portion.mode !== "serving" && product) {
       await tx
         .update(foodProducts)
-        .set({ details: JSON.stringify({ ...currentDetails, ...updated }) })
+        .set({
+          details: JSON.stringify({
+            ...emptyProductDetails,
+            ...JSON.parse(product.details),
+            ...portionDetails(portion),
+          }),
+        })
         .where(
           and(
             eq(foodProducts.id, product.id),
@@ -164,45 +213,126 @@ export async function saveFoodEntry(input: unknown) {
           ),
         );
     }
-    if (id)
-      await tx
-        .update(foodEntries)
-        .set(row)
-        .where(and(eq(foodEntries.id, id), eq(foodEntries.userId, user.id)));
-    else await tx.insert(foodEntries).values(row);
-    for (const date of new Set([
-      values.date,
-      ...(previous ? [previous.date] : []),
-    ])) {
-      await tx
-        .insert(foodDays)
-        .values({ userId: user.id, date, completed: false })
-        .onConflictDoUpdate({
-          target: [foodDays.userId, foodDays.date],
-          set: { completed: false },
-        });
-    }
-    return { error: null };
+    const saved = previous
+      ? await tx
+          .update(foodEntries)
+          .set(row)
+          .where(
+            and(
+              eq(foodEntries.id, previous.id),
+              eq(foodEntries.userId, user.id),
+            ),
+          )
+          .returning({ id: foodEntries.id })
+          .get()
+      : await tx
+          .insert(foodEntries)
+          .values({ ...row, submissionId })
+          .returning({ id: foodEntries.id })
+          .get();
+    const reopened = await reopenDay(tx, user.id, values.date);
+    if (previous && previous.date !== values.date)
+      await reopenDay(tx, user.id, previous.date);
+    return { error: null, id: saved.id, reopened };
   });
   refresh();
   return result;
 }
+
+/** One-tap logging: only the source entry's ID is trusted to come from outside. */
+export async function logFrequentFood(input: unknown) {
+  const user = await requireUser();
+  const parsed = entryInputSchema
+    .pick({ date: true, meal: true })
+    .extend({ entryId: idSchema, submissionId: submissionSchema })
+    .safeParse(input);
+  if (!parsed.success || !isCurrentOrPastDateKey(parsed.data.date))
+    return invalid;
+  const { entryId, date, meal, submissionId } = parsed.data;
+  const result = await db.transaction(async (tx) => {
+    const submitted = await findSubmitted(tx, user.id, submissionId);
+    if (submitted) {
+      await tx
+        .update(foodEntries)
+        .set({ date, meal })
+        .where(eq(foodEntries.id, submitted.id));
+      const reopened = await reopenDay(tx, user.id, date);
+      if (submitted.date !== date)
+        await reopenDay(tx, user.id, submitted.date);
+      return { error: null, id: submitted.id, reopened };
+    }
+    const source = await findEntry(tx, user.id, entryId);
+    if (!source || source.productId === null)
+      return { error: "Este registo já não existe. Escolhe o alimento na lista." };
+    const product = await findActiveProduct(tx, user.id, source.productId);
+    const { snapshot, quantity } = repeatEntry(
+      storedEntry(source),
+      product ? storedProduct(product) : null,
+    );
+    const created = await tx
+      .insert(foodEntries)
+      .values({
+        userId: user.id,
+        productId: source.productId,
+        date,
+        meal,
+        quantity,
+        snapshot: JSON.stringify(snapshot),
+        submissionId,
+      })
+      .returning({ id: foodEntries.id })
+      .get();
+    return {
+      error: null,
+      id: created.id,
+      reopened: await reopenDay(tx, user.id, date),
+    };
+  });
+  refresh();
+  return result;
+}
+
 export async function deleteFoodEntry(id: unknown) {
   const user = await requireUser();
-  if (!idSchema.safeParse(id).success) return invalid;
+  const parsed = idSchema.safeParse(id);
+  if (!parsed.success) return invalid;
+  const removed = await db.transaction((tx) =>
+    removeEntry(tx, user.id, parsed.data),
+  );
+  refresh();
+  return { error: null, reopened: removed?.reopened ?? false };
+}
+
+/**
+ * Takes back an entry just created. `completeDay` puts back the completion that
+ * creating it had removed, unless the day ends up with nothing recorded.
+ */
+export async function undoFoodEntry(input: unknown) {
+  const user = await requireUser();
+  const parsed = z
+    .object({ id: idSchema, completeDay: z.boolean() })
+    .safeParse(input);
+  if (!parsed.success) return invalid;
+  const { id, completeDay } = parsed.data;
   await db.transaction(async (tx) => {
-    const removed = await tx
-      .delete(foodEntries)
+    const removed = await removeEntry(tx, user.id, id);
+    if (!removed || !completeDay) return;
+    const other = await tx
+      .select({ id: foodEntries.id })
+      .from(foodEntries)
       .where(
-        and(eq(foodEntries.id, id as number), eq(foodEntries.userId, user.id)),
+        and(
+          eq(foodEntries.userId, user.id),
+          eq(foodEntries.date, removed.date),
+        ),
       )
-      .returning({ date: foodEntries.date });
-    if (removed[0])
+      .get();
+    if (other)
       await tx
         .update(foodDays)
-        .set({ completed: false })
+        .set({ completed: true })
         .where(
-          and(eq(foodDays.userId, user.id), eq(foodDays.date, removed[0].date)),
+          and(eq(foodDays.userId, user.id), eq(foodDays.date, removed.date)),
         );
   });
   refresh();
@@ -210,20 +340,50 @@ export async function deleteFoodEntry(id: unknown) {
 }
 export async function saveCalorieGoal(input: unknown) {
   const user = await requireUser();
-  const parsed = z
-    .object({
-      kcal: z.number().finite().min(100).max(10000),
-      tolerance: z.number().finite().min(0).max(30),
-    })
-    .safeParse(input);
+  const parsed = goalInputSchema.safeParse(input);
   if (!parsed.success) return invalid;
-  await db
-    .insert(calorieGoals)
-    .values({ userId: user.id, effectiveFrom: lisbonDateKey(), ...parsed.data })
-    .onConflictDoUpdate({
-      target: [calorieGoals.userId, calorieGoals.effectiveFrom],
-      set: parsed.data,
-    });
+  const { protein, ...energy } = parsed.data;
+  let target: { proteinG: number | null; proteinPerKg: number | null } | null =
+    null;
+  if (protein?.mode === "none") target = { proteinG: null, proteinPerKg: null };
+  if (protein?.mode === "grams")
+    target = { proteinG: protein.value, proteinPerKg: null };
+  if (protein?.mode === "perKg") {
+    // Resolved here, never taken from the client, and then frozen in grams.
+    const weight = await getReferenceWeight(user.id);
+    if (!weight)
+      return {
+        error: "Regista o teu peso em Corpo para usares gramas por kg.",
+      };
+    target = {
+      proteinG: proteinGrams(protein.value, weight.kg),
+      proteinPerKg: protein.value,
+    };
+  }
+  await db.transaction(async (tx) => {
+    // A new version replaces the whole goal: keep the protein target in force,
+    // or changing only the energy would silently drop it.
+    const current =
+      target ??
+      (await tx
+        .select({
+          proteinG: calorieGoals.proteinG,
+          proteinPerKg: calorieGoals.proteinPerKg,
+        })
+        .from(calorieGoals)
+        .where(eq(calorieGoals.userId, user.id))
+        .orderBy(desc(calorieGoals.effectiveFrom))
+        .limit(1)
+        .get());
+    const values = { ...current, ...energy };
+    await tx
+      .insert(calorieGoals)
+      .values({ ...values, userId: user.id, effectiveFrom: lisbonDateKey() })
+      .onConflictDoUpdate({
+        target: [calorieGoals.userId, calorieGoals.effectiveFrom],
+        set: values,
+      });
+  });
   refresh();
   return { error: null };
 }
