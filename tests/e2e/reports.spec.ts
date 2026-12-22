@@ -110,7 +110,7 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await expect(page).toHaveURL(new RegExp(`repeat=${older}$`));
   await expect(page.getByRole("heading", { name: "Repetir treino", exact: true })).toBeVisible();
   // Repeated sets are suggestions until they are marked as done.
-  await page.getByRole("button", { name: "✓ Todas as séries de Prensa de pernas" }).click();
+  await page.getByRole("button", { name: "Marcar todas como feitas: Prensa de pernas" }).click();
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
 
@@ -129,7 +129,8 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await registerFreshAccount(stranger);
   await stranger.goto(`/workouts/new?repeat=${older}`);
   await expect(stranger.getByRole("heading", { name: "Registar treino", exact: true })).toBeVisible();
-  await expect(stranger.getByLabel("Peso (kg) da série 1")).toHaveValue("");
+  await expect(stranger.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
+  await expect(stranger.getByLabel(/^Peso/)).toHaveCount(0);
   await context.close();
 });
 

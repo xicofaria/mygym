@@ -17,4 +17,4 @@ export function draftFailureMessage(cause: unknown, saved: boolean): string {
 export const DRAFT_NOT_KEPT_ON_LEAVE =
   "Não foi possível guardar o rascunho. Mantém o formulário aberto ou escolhe descartar alterações.";
 
-export const DRAFT_RESTORED = "Recuperámos o rascunho guardado neste dispositivo.";
+export const DRAFT_RESTORED = "Rascunho recuperado.";

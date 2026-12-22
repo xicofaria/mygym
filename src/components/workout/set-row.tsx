@@ -1,20 +1,54 @@
 "use client";
 
 import type { ComponentProps, Dispatch } from "react";
+import { setText } from "@/lib/set-text";
 import type { WorkoutFormAction } from "./form-state";
 import { SetDetails } from "./set-details";
-import { isPending, type RowError, type WorkoutRow } from "./set-rows";
+import type { SetField } from "./exercise-hints";
+import { isOptional, mainField } from "./set-fields";
+import {
+  isOld,
+  isPending,
+  measureOf,
+  type OldSet,
+  type RowError,
+  type SetLabel,
+  type WorkoutRow,
+} from "./set-rows";
+
+function effortText(rir: number): string {
+  if (rir === 0) return "até ao limite";
+  return rir === 1 ? "sobra 1" : `sobram ${rir}`;
+}
+
+const WHAT = {
+  load: "as repetições",
+  reps: "as repetições",
+  time: "o tempo",
+  cardio: "a duração",
+};
+
+/** Says what the old set was and what happens to it. */
+function oldText(old: OldSet, row: WorkoutRow): string {
+  const text = setText(old, measureOf(row));
+  if (!isOld(row)) return `Substitui o que estava: ${text}.`;
+  const missing = WHAT[measureOf(row)];
+  if (!old.kept) return `Neste rascunho estava ${text}. Escreve ${missing}.`;
+  return row.done
+    ? `Guardado como ${text}. Fica assim enquanto não escreveres ${missing}.`
+    : `Guardado como ${text}. Desmarcado, vai ser removido.`;
+}
 
 const FIELD =
   "input min-w-0 px-1 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-zinc-500 aria-invalid:border-red-500 dark:placeholder:text-zinc-400";
 
 export function SetRow({
   index,
-  number,
-  name,
+  label,
+  fields,
+  columns,
   row,
   last,
-  removable,
   current,
   expanded,
   error,
@@ -25,13 +59,13 @@ export function SetRow({
   dispatch,
 }: {
   index: number;
-  number: number;
-  /** "série 2 de Supino" */
-  name: string;
+  label: SetLabel;
+  fields: SetField[];
+  /** Of the grid, shared with the titles above. */
+  columns: string;
   row: WorkoutRow;
   /** Last of its exercise: the keyboard closes instead of going on. */
   last: boolean;
-  removable: boolean;
   /** Last one used: the ± buttons below act on it. */
   current: boolean;
   expanded: boolean;
@@ -42,26 +76,39 @@ export function SetRow({
   onRemove: () => void;
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
-  const done = Boolean(row.done) && !isPending(row);
-  const warmup = row.kind === "warmup";
+  const { name, of } = label;
+  const measure = measureOf(row);
+  const cardio = measure === "cardio";
+  const done =
+    Boolean(row.done) && !isPending(row) && (!isOld(row) || row.old.kept);
+  const warmup = !cardio && row.kind === "warmup";
+  const effort =
+    warmup || row.rir == null || mainField(measure) !== "reps"
+      ? null
+      : effortText(row.rir);
   const detailsId = `set-details-${index}`;
   const errorId = `set-error-${index}`;
 
-  function field(name: "weight" | "reps", label: string) {
+  function field({ name, label: text, placeholder, ...input }: SetField) {
     const invalid = error?.field === name;
+    // Left empty in a set already done, it is empty: nothing in grey counts.
+    const suggested =
+      !(done && isOptional(name, measure)) && row.suggestion?.[name];
     return {
+      ...input,
       id: `${name}-${index}`,
       "data-set-field": name,
-      "aria-label": label,
+      "aria-label": `${text} ${of}`,
       "aria-invalid": invalid || undefined,
       "aria-describedby": invalid ? errorId : undefined,
-      className: FIELD,
+      // Next to three columns, on a narrow phone, the word needs less.
+      className: suggested ? FIELD : `${FIELD} placeholder:text-xs`,
       // Text, not number: a number field reports what it cannot parse as empty.
       type: "text",
-      enterKeyHint: last && name === "reps" ? "done" : "next",
+      enterKeyHint: last && name === fields.at(-1)?.name ? "done" : "next",
       autoComplete: "off",
-      placeholder: row.suggestion?.[name] || "—",
-      value: row[name],
+      placeholder: suggested || placeholder,
+      value: row[name] ?? "",
       onFocus: (event) => {
         event.currentTarget.select();
         onTouch();
@@ -78,41 +125,29 @@ export function SetRow({
   return (
     <div className="mt-2">
       {/* Side columns in px: with larger text they would take the fields' room. */}
-      <div className="grid grid-cols-[44px_1fr_1fr_44px_44px] items-center gap-1.5">
-        <button
-          type="button"
-          aria-label={`Aquecimento: ${name}`}
-          aria-pressed={warmup}
-          onClick={() =>
-            dispatch({
-              type: "updateRow",
-              index,
-              patch: { kind: warmup ? "working" : "warmup" },
-            })
-          }
-          className={`flex h-11 items-center justify-center gap-1 rounded-xl text-sm tabular-nums ${
-            warmup
-              ? "bg-amber-200 text-amber-950 dark:bg-amber-300"
-              : "bg-black/5 text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
-          } ${current ? "ring-2 ring-indigo-500" : ""}`}
-        >
-          <span className="font-semibold">{number}</span>
-          <span className={warmup ? "font-bold" : "text-xs opacity-70"}>A</span>
-        </button>
-        <input
-          {...field("weight", `Peso (kg) da ${name}`)}
-          inputMode="decimal"
-          maxLength={16}
-        />
-        <input
-          {...field("reps", `Repetições da ${name}`)}
-          inputMode="numeric"
-          maxLength={4}
-        />
+      <div
+        className="grid items-center gap-1.5"
+        style={{ gridTemplateColumns: columns }}
+      >
+        {!cardio && (
+          <span
+            aria-hidden="true"
+            className={`flex h-11 items-center justify-center rounded-xl font-semibold tabular-nums ${
+              warmup
+                ? "bg-amber-200 text-[11px] text-amber-950 dark:bg-amber-300"
+                : "bg-black/5 text-sm text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
+            } ${current ? "ring-2 ring-indigo-500" : ""}`}
+          >
+            {label.text}
+          </span>
+        )}
+        {fields.map((setField) => (
+          <input key={setField.name} {...field(setField)} />
+        ))}
         <button
           id={`done-${index}`}
           type="button"
-          aria-label={`Feita: ${name}`}
+          aria-label={`${cardio ? "Feito" : "Feita"}: ${name}`}
           aria-pressed={done}
           onClick={() => {
             onTouch();
@@ -141,23 +176,26 @@ export function SetRow({
         <button
           id={`options-${index}`}
           type="button"
-          aria-label={`Mais opções: ${name}`}
+          aria-label={`Mais opções: ${name}${effort ? `, ${effort}` : ""}`}
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={onToggleDetails}
           className="h-11 rounded-xl text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
         >
-          {row.rir == null ? (
-            <span className="text-xl leading-none">⋯</span>
-          ) : (
-            <span className="block text-xs leading-tight">
-              RIR
-              <br />
-              <span className="text-sm font-semibold">{row.rir}</span>
+          {effort ? (
+            <span className="block text-[11px] leading-tight font-medium">
+              {effort}
             </span>
+          ) : (
+            <span className="text-xl leading-none">⋯</span>
           )}
         </button>
       </div>
+      {row.old && (
+        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+          {oldText(row.old, row)}
+        </p>
+      )}
       {error && (
         <p
           id={errorId}
@@ -172,8 +210,7 @@ export function SetRow({
           id={detailsId}
           row={row}
           name={name}
-          removable={removable}
-          onRir={(rir) => dispatch({ type: "updateRow", index, patch: { rir } })}
+          onChange={(patch) => dispatch({ type: "updateRow", index, patch })}
           onRemove={onRemove}
         />
       )}

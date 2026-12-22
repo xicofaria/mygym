@@ -2,8 +2,8 @@ import { chooseExercise } from "./exercise-selection";
 import { createClient } from "@libsql/client";
 import { expect, test, type Page } from "@playwright/test";
 
-const reps = (page: Page) => page.getByLabel("Repetições da série 1");
-const weight = (page: Page) => page.getByLabel("Peso (kg) da série 1");
+const reps = (page: Page) => page.locator("#reps-0");
+const weight = (page: Page) => page.locator("#weight-0");
 
 // The set inputs are controlled, so a value only sticks once React has
 // hydrated. Asserting it stuck keeps a pre-hydration click — which would
@@ -96,8 +96,8 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await expect(reps(page)).toHaveAttribute("placeholder", "12");
   await expect(weight(page)).toHaveAttribute("placeholder", "20");
   await expect(
-    page.getByRole("button", { name: /^Aquecimento: série 1/ }),
-  ).toHaveAttribute("aria-pressed", "true");
+    page.getByText("Aquec.", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Ainda não há séries feitas" }),

@@ -1,4 +1,4 @@
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, openPhotoCard } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
 import { uncovered } from "./uncovered";
 
@@ -12,6 +12,8 @@ async function login(page: Page) {
   await page.waitForLoadState("networkidle");
 }
 async function upload(page: Page) {
+  if (!(await page.getByRole("region", { name: "Identificação por fotografia" }).isVisible()))
+    await openPhotoCard(page);
   // Real browser decode/re-encode; the provider is mocked, never billable.
   const base64 = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -43,7 +45,7 @@ test("decimal weights survive save, edit and repeat; incomplete sets are not dro
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("10");
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
-  await page.getByRole("button", { name: "+ Série de" }).click();
+  await page.getByRole("button", { name: "+ Adicionar série de" }).click();
   await page.getByLabel("Repetições da série 2").fill("10");
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(
@@ -137,7 +139,9 @@ test("photo no match, service error and cancel leave manual selection available"
     page.getByText("Sem correspondência no catálogo", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Criar exercício" }),
+    page
+      .getByRole("region", { name: "Identificação por fotografia" })
+      .getByRole("button", { name: "Criar exercício" }),
   ).toHaveCount(0);
 
   // The manual list is the way out: a set without exercise is ready to search.
@@ -201,6 +205,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
     page.getByText("Sem correspondência no catálogo", { exact: true }),
   ).toBeVisible();
   await page
+    .getByRole("region", { name: "Identificação por fotografia" })
     .getByRole("button", { name: "Criar exercício" })
     .click();
   await expect(page.getByLabel("Nome do exercício")).toHaveValue(
@@ -212,7 +217,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
     .getByRole("button", { name: "Criar e adicionar à série" })
     .click();
   await expect(
-    page.getByText("criado e adicionado à série"),
+    page.getByText("criado e adicionado ao treino"),
   ).toBeVisible();
   const select = page.getByLabel("Exercício 1");
   const createdId = Number(
