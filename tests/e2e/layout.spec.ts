@@ -81,3 +81,21 @@ test("selecionar um dia não empurra o calendário e os botões cabem com o text
     }
   }
 });
+
+test("o Início mostra os dois últimos treinos e o caminho para todos", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  for (const day of ["2026-01-05", "2026-01-07", "2026-01-09"]) {
+    const date = Date.parse(`${day}T00:00:00Z`) / 1000;
+    await queryE2e(
+      "INSERT INTO workouts (user_id, date, created_at) SELECT id, ?, ? FROM users WHERE email = ?",
+      [date, date, email],
+    );
+  }
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: /^Repetir treino de/ })).toHaveText([
+    /09\/01\/2026/,
+    /07\/01\/2026/,
+  ]);
+  await page.getByRole("link", { name: "Ver todos", exact: true }).click();
+  await expect(page.getByRole("link", { name: /^Repetir treino de/ })).toHaveCount(3);
+});
