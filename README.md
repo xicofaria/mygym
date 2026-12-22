@@ -1,29 +1,48 @@
 # Gym Tracker
 
-App para telemóvel (PWA) para registar treinos, medidas corporais e calorias.
-Interface em português; pesos em kg, medidas em cm, alimentos em g/ml.
+[![CI](https://github.com/xicofaria/mygym/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xicofaria/mygym/actions/workflows/ci.yml)
+[![Versão](https://img.shields.io/github/v/release/xicofaria/mygym?label=vers%C3%A3o)](https://github.com/xicofaria/mygym/releases)
 
-Cada conta só vê os seus dados. O catálogo base de exercícios é comum a todos;
-os exercícios que crias são só teus.
+Treinos, peso e calorias numa só app, feita para usar no telemóvel, entre séries.
+Em português de Portugal, com quilos, centímetros e gramas.
+
+**[Abrir a app](https://mygym-tan.vercel.app)** · [O que há de novo](CHANGELOG.md) · [Próximos passos](docs/PROXIMOS_PASSOS.md)
+
+| Início | Registar treino | Treinos | Corpo |
+| --- | --- | --- | --- |
+| <img src="docs/images/inicio.png" width="200" alt="Início com as calorias de hoje, a semana de treinos e o peso"> | <img src="docs/images/treino.png" width="200" alt="Registo de um treino com séries de aquecimento e os valores da última vez"> | <img src="docs/images/treinos.png" width="200" alt="Lista de treinos com calendário e aviso de carga nova"> | <img src="docs/images/corpo.png" width="200" alt="Peso, gordura corporal, IMC e tendência do peso"> |
+
+Os dados das imagens são inventados.
 
 ## O que faz
 
-- **Treinos:** registar, editar e repetir sessões, usar modelos e ver a última
-  prestação de cada exercício. Pesos com decimais (`2,8` ou `2.8`).
-- **Planeamento:** calendário, planos por dia e rotina semanal com modelos ou
-  grupos musculares.
-- **Exercícios:** pesquisa, filtros por grupo muscular, favoritos, histórico, volume e máximo estimado para 1 repetição.
-- **Corpo:** peso com tendência de 7 dias, gordura corporal, IMC e perímetros, com gráficos.
-- **Calorias:** diário, metas, produtos próprios e pesquisa no Open Food Facts.
-- **IA (opcional):** identifica máquinas e alimentos por fotografia. O resultado
-  é sempre revisto pela pessoa antes de ser guardado.
-- **Relatórios:** resumo semanal na app e, se quiseres, por email.
-- **Offline:** os rascunhos de treinos e medidas ficam guardados no dispositivo
-  até serem enviados.
+- **Treinos:** sugere os valores da última vez, separa aquecimentos, conta o
+  descanso e assinala cargas novas. A passadeira regista minutos e quilómetros;
+  a prancha, segundos.
+- **Rotina:** um modelo por dia da semana e planos de 4, 8 ou 12 semanas no calendário.
+- **Exercícios:** catálogo em português com pesquisa, filtros por grupo muscular,
+  histórico e máximo estimado para 1 repetição. Podes criar os teus.
+- **Calorias:** diário, metas de energia e proteína, alimentos frequentes num
+  toque e pesquisa no Open Food Facts.
+- **Corpo:** tendência do peso, gordura corporal, IMC e perímetros.
+- **Relatório semanal:** na app e, se quiseres, por email.
+- **Fotografias (opcional):** a IA identifica máquinas e alimentos. És sempre tu
+  a confirmar antes de guardar.
+- **Pouca rede:** os rascunhos de treinos e medidas ficam no telemóvel até os guardares.
 
-Feito com Next.js 16, React 19, Tailwind 4, Drizzle e SQLite (Turso em produção).
+Cada conta só vê os seus dados.
 
-## Começar
+### Instalar no telemóvel
+
+Abre a app no browser e escolhe «Adicionar ao ecrã principal» no menu de partilha
+(iPhone) ou no menu do Chrome (Android).
+
+## Tecnologia
+
+Next.js 16, React 19, Tailwind 4, Drizzle e SQLite. Em produção, Vercel e Turso.
+A estrutura do código está explicada na [arquitetura](docs/ARCHITECTURE.md).
+
+## Correr no teu computador
 
 Precisas de Node.js 22.
 
@@ -95,11 +114,18 @@ as credenciais e marcadores da Vercel altera a base real.
 As migrações em `drizzle/` nunca se editam. Não uses `db:push` em bases com dados
 reais. Antes de mexer em dados de produção, lê [backup e restauro](docs/BACKUP_RESTORE.md).
 
+## Contribuir
+
+Cada alteração entra por PR e só é integrada com os testes a passar. Começa por
+[CONTRIBUTING.md](CONTRIBUTING.md), que explica também como lançar uma versão.
+Para comunicar uma falha de segurança, segue o [SECURITY.md](SECURITY.md).
+
 ## Mais documentação
 
-- [Arquitetura](docs/ARCHITECTURE.md) e [regras do domínio](docs/DOMAIN_RULES.md)
-- [Calorias](docs/CALORIES.md) e [IA por fotografia](docs/AI_RECOGNITION.md)
-- [Testes](docs/TESTING.md), [contribuir](CONTRIBUTING.md) e [segurança](SECURITY.md)
-- [Entrega e recuperação](docs/DEVSECOPS.md) e [versões](CHANGELOG.md)
-- [Próximos passos](docs/PROXIMOS_PASSOS.md)
-- [Instruções para agentes](AGENTS.md)
+| Tema | Documento |
+| --- | --- |
+| Código e regras | [Arquitetura](docs/ARCHITECTURE.md), [regras do domínio](docs/DOMAIN_RULES.md) |
+| Funcionalidades | [Calorias](docs/CALORIES.md), [IA por fotografia](docs/AI_RECOGNITION.md) |
+| Qualidade e entrega | [Testes](docs/TESTING.md), [CI e entrega](docs/DEVSECOPS.md), [backups](docs/BACKUP_RESTORE.md) |
+| Futuro | [Próximos passos](docs/PROXIMOS_PASSOS.md), [melhorias técnicas](docs/IMPROVEMENTS.md) |
+| Agentes de código | [AGENTS.md](AGENTS.md) |
