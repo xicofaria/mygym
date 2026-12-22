@@ -9,7 +9,6 @@ import type { WorkoutFormAction } from "./form-state";
 import { SetRow } from "./set-row";
 import {
   isPending,
-  NO_EXERCISE,
   setName,
   type RowError,
   type WorkoutRow,
@@ -31,7 +30,7 @@ export function SetGroup({
   lastPerformance,
   onConfirm,
   onAddSet,
-  onPhoto,
+  onEmpty,
   dispatch,
 }: {
   /** 1 for the first exercise of the session. */
@@ -50,8 +49,8 @@ export function SetGroup({
   /** Validates the sets before marking them as done. */
   onConfirm: (indices: number[]) => void;
   onAddSet: (after: number) => void;
-  /** Takes the person to the photo card, below the sets. */
-  onPhoto: () => void;
+  /** The last set of the workout is gone. */
+  onEmpty: () => void;
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
   // Row IDs, not indexes: removing a set would hand them to its neighbour.
@@ -94,9 +93,11 @@ export function SetGroup({
     flushSync(() => dispatch({ type: "removeRow", index }));
     const next =
       indices.length > 1 && index === indices.at(-1) ? index - 1 : index;
-    document
-      .getElementById(`options-${Math.min(next, rows.length - 2)}`)
-      ?.focus();
+    if (rows.length === 1) onEmpty();
+    else
+      document
+        .getElementById(`options-${Math.min(next, rows.length - 2)}`)
+        ?.focus();
   }
 
   return (
@@ -122,15 +123,6 @@ export function SetGroup({
           })
         }
       />
-      {exerciseId === NO_EXERCISE && (
-        <button
-          type="button"
-          className="mt-1 min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
-          onClick={onPhoto}
-        >
-          Fotografar máquina
-        </button>
-      )}
       {exerciseError && (
         <p
           id={exerciseErrorId}
@@ -163,7 +155,6 @@ export function SetGroup({
           name={setName(numbers[index], exerciseName)}
           row={rows[index]}
           last={index === indices.at(-1)}
-          removable={rows.length > 1}
           error={
             error?.index === index && error.field !== "exercise" ? error : null
           }

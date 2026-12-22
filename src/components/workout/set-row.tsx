@@ -14,7 +14,6 @@ export function SetRow({
   name,
   row,
   last,
-  removable,
   current,
   expanded,
   error,
@@ -31,7 +30,6 @@ export function SetRow({
   row: WorkoutRow;
   /** Last of its exercise: the keyboard closes instead of going on. */
   last: boolean;
-  removable: boolean;
   /** Last one used: the ± buttons below act on it. */
   current: boolean;
   expanded: boolean;
@@ -172,7 +170,6 @@ export function SetRow({
           id={detailsId}
           row={row}
           name={name}
-          removable={removable}
           onRir={(rir) => dispatch({ type: "updateRow", index, patch: { rir } })}
           onRemove={onRemove}
         />

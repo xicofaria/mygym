@@ -6,7 +6,6 @@ import {
   changeExercise,
   confirmRow,
   dropLastSession,
-  emptyRow,
   groupRows,
   isPending,
   nextRow,
@@ -47,6 +46,8 @@ type FormRow = WorkoutRow & { id: number };
 export type WorkoutFormState = WorkoutDraftData & {
   rows: FormRow[];
   suggestionsDate: string | null;
+  /** Another exercise is being chosen. Always so while there are no sets. */
+  choosing: boolean;
   /** Never reused, so state kept by row ID cannot land on another set. */
   nextRowId: number;
   dirty: boolean;
@@ -79,7 +80,7 @@ export type WorkoutFormAction =
     }
   /** What came before `date` is known. */
   | { type: "performance"; date: string; performance: LastPerformance }
-  | { type: "addExerciseBlock" }
+  | { type: "choosing"; open: boolean }
   | { type: "invalid"; error: RowError }
   | { type: "error"; message: string | null }
   | { type: "draftSaved"; saved: boolean }
@@ -148,7 +149,8 @@ export function initialWorkoutFormState({
   return {
     date,
     notes: notes ?? "",
-    ...identify(rows.length > 0 ? rows : [emptyRow()], 1),
+    ...identify(rows, 1),
+    choosing: rows.length === 0,
     suggestionsDate: date,
     dirty: false,
     draftReady: false,
@@ -173,6 +175,7 @@ function withRows(
 ): WorkoutFormState {
   return {
     ...state,
+    choosing: state.choosing || rows.length === 0,
     rowError: null,
     error: null,
     ...identify(rows, state.nextRowId),
@@ -191,14 +194,19 @@ function restoreDraft(
   draft: WorkoutDraftData,
 ): WorkoutFormState {
   const known = draft.suggestionsDate === draft.date;
+  // Older drafts hold blank sets waiting for an exercise. Typed ones stay.
+  const rows = draft.rows.filter(
+    (row) => row.exerciseId !== NO_EXERCISE || !isPending(row),
+  );
   return {
     ...state,
     date: draft.date,
     notes: draft.notes,
     suggestionsDate: known ? draft.date : null,
+    choosing: rows.length === 0,
     // IDs start over: a stored draft is not trusted to have unique ones.
     ...identify(
-      draft.rows.map((row) => ({
+      rows.map((row) => ({
         ...(known ? row : dropLastSession(row)),
         id: undefined,
       })),
@@ -281,27 +289,22 @@ export function workoutFormReducer(
       ]);
     case "removeRow":
       return editRows(state, (rows) =>
-        rows.length > 1 ? rows.filter((_, index) => index !== action.index) : rows,
+        rows.filter((_, index) => index !== action.index),
       );
-    case "useExercise": {
+    case "useExercise":
       // Choosing an exercise is not an edit yet: with nothing done there is no
-      // workout to keep as a draft. Fill the block still waiting for one first.
-      const { rows } = state;
-      const waiting = rows.findIndex(
-        (row) => row.exerciseId === NO_EXERCISE && isPending(row),
-      );
-      const at = waiting === -1 ? rows.length : waiting;
-      const before = rows.slice(0, at);
-      return withRows(state, [
-        ...before,
-        ...changeExercise(
-          rows.slice(at, at + 1),
-          action.exerciseId,
-          sessionAfter(before, action.exerciseId, action.session),
-        ),
-        ...rows.slice(at + 1),
-      ]);
-    }
+      // workout to keep as a draft.
+      return {
+        ...withRows(state, [
+          ...state.rows,
+          ...changeExercise(
+            [],
+            action.exerciseId,
+            sessionAfter(state.rows, action.exerciseId, action.session),
+          ),
+        ]),
+        choosing: false,
+      };
     case "setGroupExercise": {
       const { rows } = state;
       const first = action.indices[0];
@@ -346,9 +349,8 @@ export function workoutFormReducer(
         // Nobody did anything: what they were told still stands.
         error: state.error,
       };
-    case "addExerciseBlock":
-      // Start a new block without altering any existing set.
-      return withRows(state, [...state.rows, emptyRow()]);
+    case "choosing":
+      return { ...state, choosing: action.open || state.rows.length === 0 };
     case "invalid":
       return { ...state, rowError: action.error };
     case "error":

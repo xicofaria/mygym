@@ -44,12 +44,12 @@ import {
   workoutFormReducer,
   type WorkoutStart,
 } from "./workout/form-state";
+import { ExerciseChoice } from "./workout/exercise-choice";
 import { SetGroup } from "./workout/set-group";
 import {
   confirmRow,
   groupRows,
   isPending,
-  NO_EXERCISE,
   readRow,
   readRows,
   setNumbers,
@@ -123,6 +123,7 @@ export function WorkoutForm({
     needsResumeChoice,
     rowError,
     error,
+    choosing,
   } = state;
   const exerciseNames = useMemo(
     () => new Map(allExercises.map((ex) => [ex.id, ex.name])),
@@ -144,6 +145,7 @@ export function WorkoutForm({
   const submissionIdRef = useRef("");
   const formRef = useRef<HTMLFormElement>(null);
   const restRef = useRef<RestTimerHandle>(null);
+  const addExerciseRef = useRef<HTMLButtonElement>(null);
   const draftKey = workoutDraftKey(userId, workoutId, draftScope);
   const setError = (message: string | null) =>
     dispatch({ type: "error", message });
@@ -281,19 +283,16 @@ export function WorkoutForm({
     );
   }
 
-  const addExerciseRow = (exerciseId: number) =>
-    dispatch({
-      type: "useExercise",
-      exerciseId,
-      session: lastPerformance?.[exerciseId]?.sets,
-    });
-  function addFromPhoto(exerciseId: number) {
-    const waiting = rows.findIndex(
-      (row) => row.exerciseId === NO_EXERCISE && isPending(row),
+  function addExercise(exerciseId: number) {
+    const at = rows.length;
+    // The choice, or the photo card below the sets, gives way to the new ones.
+    flushSync(() =>
+      dispatch({
+        type: "useExercise",
+        exerciseId,
+        session: lastPerformance?.[exerciseId]?.sets,
+      }),
     );
-    const at = waiting === -1 ? rows.length : waiting;
-    // The photo card is below the sets: go up to the ones it has just added.
-    flushSync(() => addExerciseRow(exerciseId));
     const field = document.getElementById(`weight-${at}`);
     field?.scrollIntoView({ block: "center" });
     // The block, not the field: a phone would open its keyboard over the sets.
@@ -306,22 +305,27 @@ export function WorkoutForm({
     camera?.scrollIntoView({ block: "center" });
     camera?.focus({ preventScroll: true });
   }
-  function chooseFromList() {
+  function chooseExercise() {
     // Render first, always: the photo card collapses and would move the target.
-    flushSync(() => {
-      if (rows.every((row) => row.exerciseId !== 0))
-        dispatch({ type: "addExerciseBlock" });
-    });
+    flushSync(() => dispatch({ type: "choosing", open: true }));
+    focusSearch();
+  }
+  function focusSearch() {
     const search = formRef.current?.querySelector<HTMLInputElement>(
       '[data-exercise-search="0"]',
     );
     search?.scrollIntoView({ block: "center" });
     search?.focus({ preventScroll: true });
   }
+  function cancelChoice() {
+    flushSync(() => dispatch({ type: "choosing", open: false }));
+    addExerciseRef.current?.focus();
+  }
   const recentIds = Object.entries(lastPerformance ?? initialPerformance)
     .sort((a, b) => b[1].date.localeCompare(a[1].date))
     .map(([id]) => Number(id));
 
+  const groups = groupRows(rows);
   const numbers = setNumbers(rows);
   const pendingSets = rows.filter(isPending).length;
   const deletedSets = rows.filter((row) => row.saved && isPending(row)).length;
@@ -396,7 +400,7 @@ export function WorkoutForm({
         </span>
       </div>
       <div className="flex flex-col gap-5">
-        {groupRows(rows).map((group, position) => (
+        {groups.map((group, position) => (
           <SetGroup
             // Not the first row's ID: removing that set would remount the block.
             key={position}
@@ -413,10 +417,21 @@ export function WorkoutForm({
             lastPerformance={lastPerformance}
             onConfirm={confirmSets}
             onAddSet={addSet}
-            onPhoto={goToPhoto}
+            onEmpty={focusSearch}
             dispatch={dispatch}
           />
         ))}
+        {choosing && (
+          <ExerciseChoice
+            position={groups.length + 1}
+            exercises={allExercises}
+            favoriteIds={favoriteIds}
+            recentIds={recentIds}
+            onChoose={addExercise}
+            onPhoto={goToPhoto}
+            onCancel={rows.length > 0 ? cancelChoice : undefined}
+          />
+        )}
       </div>
 
       <p className="text-xs text-zinc-600 dark:text-zinc-400">
@@ -424,27 +439,30 @@ export function WorkoutForm({
         guardado, mesmo sem ✓; os valores a cinzento são sugestões e não ficam.
       </p>
 
-      <button
-        type="button"
-        className="btn-ghost min-h-11"
-        onClick={() => dispatch({ type: "addExerciseBlock" })}
-      >
-        + Exercício
-      </button>
+      {!choosing && (
+        <button
+          ref={addExerciseRef}
+          type="button"
+          className="btn-ghost min-h-11"
+          onClick={chooseExercise}
+        >
+          + Exercício
+        </button>
+      )}
 
       <MachinePhotoPicker
         provider={aiProvider}
         exercises={allExercises}
         disabled={pending}
-        onSelect={addFromPhoto}
-        onChooseFromList={chooseFromList}
+        onSelect={addExercise}
+        onChooseFromList={chooseExercise}
         onCreated={(exercise) => {
           setExtraExercises((current) =>
             current.some((ex) => ex.id === exercise.id)
               ? current
               : [...current, { ...exercise, userId }],
           );
-          addFromPhoto(exercise.id);
+          addExercise(exercise.id);
         }}
       />
 

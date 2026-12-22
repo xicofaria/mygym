@@ -8,14 +8,12 @@ export function SetDetails({
   id,
   row,
   name,
-  removable,
   onRir,
   onRemove,
 }: {
   id: string;
   row: WorkoutRow;
   name: string;
-  removable: boolean;
   onRir: (rir: number | null) => void;
   onRemove: () => void;
 }) {
@@ -50,7 +48,6 @@ export function SetDetails({
         type="button"
         className="btn-danger min-h-11"
         aria-label={`Remover ${name}`}
-        disabled={!removable}
         onClick={onRemove}
       >
         Remover série

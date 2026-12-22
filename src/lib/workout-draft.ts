@@ -29,7 +29,7 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   // rejecting it here would delete the very data the person needs to correct.
   return typeof draft.date === "string" &&
     typeof draft.notes === "string" &&
-    Array.isArray(draft.rows) && draft.rows.length > 0 &&
+    Array.isArray(draft.rows) &&
     draft.rows.every(row => row !== null && typeof row === "object" &&
       Number.isSafeInteger(row.exerciseId) && row.exerciseId >= 0 &&
       typeof row.reps === "string" && typeof row.weight === "string" &&
