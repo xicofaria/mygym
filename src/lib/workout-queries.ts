@@ -13,9 +13,9 @@ import {
 import type { RoutineDay } from "./routine";
 import type { Measure, SetValues } from "./exercise-measure";
 import { lisbonDateKey } from "./format";
+import { recordsByWorkout } from "./records";
 import type { SetKind } from "./workout";
 import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
-import { countRecords } from "./workout-summary";
 
 export type WorkoutWithSets = {
   id: number;
@@ -135,12 +135,15 @@ export async function getLoggedExercises(
   return rows.sort((a, b) => a.name.localeCompare(b.name, "pt"));
 }
 
-/** Records of each listed workout, and the model of the plan it completed. */
+/**
+ * What sets a listed workout apart: the exercises with a new load, and the model
+ * of the plan it completed. Other records are too common to mark a row with.
+ */
 export async function getWorkoutMarks(
   userId: number,
   listed: readonly WorkoutWithSets[],
-): Promise<{ records: Map<number, number>; templates: Map<number, string> }> {
-  if (listed.length === 0) return { records: new Map(), templates: new Map() };
+): Promise<{ newLoads: Map<number, Set<number>>; templates: Map<number, string> }> {
+  if (listed.length === 0) return { newLoads: new Map(), templates: new Map() };
   const ids = listed.map((workout) => workout.id);
   const [history, plans] = await Promise.all([
     db
@@ -191,8 +194,16 @@ export async function getWorkoutMarks(
       )
       .all(),
   ]);
+  const newLoads = new Map<number, Set<number>>();
+  for (const [workoutId, records] of recordsByWorkout(history))
+    for (const [exerciseId, { type }] of records)
+      if (type === "load")
+        newLoads.set(
+          workoutId,
+          (newLoads.get(workoutId) ?? new Set()).add(exerciseId),
+        );
   return {
-    records: countRecords(history, ids),
+    newLoads,
     templates: new Map(plans.map((plan) => [plan.workoutId!, plan.name])),
   };
 }

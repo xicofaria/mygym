@@ -94,9 +94,9 @@ function LoadProgress({ points }: { points: Points }) {
         />
         {best1RM > 0 && (
           <StatCard
-            label="1RM estimado"
+            label="Máximo estimado para 1 repetição"
             value={fmtKg(best1RM)}
-            sub={`séries até ${MAX_REPS_FOR_1RM} repetições`}
+            sub={`conta feita com séries até ${MAX_REPS_FOR_1RM} repetições`}
           />
         )}
         <StatCard label="Sessões" value={points.length} />
@@ -105,7 +105,9 @@ function LoadProgress({ points }: { points: Points }) {
         <div className="stat-label mb-1 flex flex-wrap gap-x-4">
           <LegendItem color={MAIN_COLOR}>Peso máximo</LegendItem>
           {best1RM > 0 && (
-            <LegendItem color={ESTIMATE_COLOR}>1RM estimado</LegendItem>
+            <LegendItem color={ESTIMATE_COLOR}>
+              Máximo estimado para 1 repetição
+            </LegendItem>
           )}
         </div>
         <ProgressChart
@@ -119,13 +121,13 @@ function LoadProgress({ points }: { points: Points }) {
           lines={[
             { key: "maxWeight", name: "Peso máximo", color: MAIN_COLOR },
             ...(best1RM > 0
-              ? [{ key: "best1RM", name: "1RM estimado", color: ESTIMATE_COLOR }]
+              ? [{ key: "best1RM", name: "Máximo estimado", color: ESTIMATE_COLOR }]
               : []),
           ]}
         />
       </div>
       <SessionChart
-        title="Volume por sessão"
+        title="Volume por sessão (peso × repetições)"
         points={points}
         field="volume"
         name="Volume"

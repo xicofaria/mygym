@@ -2,25 +2,29 @@ import Link from "next/link";
 import { deleteWorkout } from "@/app/(app)/workouts/actions";
 import { DeleteButton } from "@/components/delete-button";
 import { RepeatLink, WORKOUT_ACTION, WorkoutSets } from "@/components/workout-card";
-import { fmtLongDate, fmtShortWeekday, plural } from "@/lib/format";
+import { fmtLongDate, fmtShortWeekday } from "@/lib/format";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
 import { workoutLine, workoutTitle } from "@/lib/workout-summary";
 
 /** One workout of the history: two lines, with its sets and actions inside. */
 export function WorkoutRow({
   workout,
-  records,
+  newLoads,
   templateName,
   exerciseId,
   defaultOpen,
 }: {
   workout: WorkoutWithSets;
-  records: number;
+  /** Exercises with a load never used before. */
+  newLoads?: ReadonlySet<number>;
   templateName?: string;
   /** Exercise being looked for, whose sets the row then shows. */
   exerciseId?: number;
   defaultOpen: boolean;
 }) {
+  // The list of one exercise only speaks about that one.
+  const newLoad =
+    exerciseId == null ? Boolean(newLoads?.size) : newLoads?.has(exerciseId);
   return (
     <li
       data-workout-id={workout.id}
@@ -43,9 +47,9 @@ export function WorkoutRow({
               <span className="max-w-full truncate font-semibold">
                 {templateName ?? workoutTitle(workout.groups)}
               </span>
-              {records > 0 && (
+              {newLoad && (
                 <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
-                  {plural(records, "recorde", "recordes")}
+                  Carga nova
                 </span>
               )}
             </span>
@@ -67,7 +71,7 @@ export function WorkoutRow({
           </svg>
         </summary>
         <div className="px-4 pb-2">
-          <WorkoutSets workout={workout} />
+          <WorkoutSets workout={workout} newLoads={newLoads} />
           <div className="-mx-2 mt-2 flex items-center gap-1">
             <RepeatLink workout={workout} />
             <Link href={`/workouts/${workout.id}/edit`} className={WORKOUT_ACTION}>

@@ -12,6 +12,7 @@ import {
   summarizeSets,
   type LoggedSet,
 } from "./set-metrics";
+import { recordsByWorkout, type SetRecord } from "./records";
 import { bestText, cardioText, setsText, setText } from "./set-text";
 import { dateKey } from "./workout-calendar";
 import { latestPerformance, type LastPerformance } from "./last-performance";
@@ -141,7 +142,15 @@ export type ProgressionPoint = {
   km: number | null;
 };
 
-type HistoryEntry = { workoutId: number; date: string; text: string };
+type HistoryEntry = {
+  workoutId: number;
+  date: string;
+  text: string;
+  /** Working sets; null for cardio, which is one effort. */
+  sets: number | null;
+  /** What this session beat, against every one before it. */
+  record: SetRecord | null;
+};
 
 /** Per-session progression for one exercise + user (oldest → newest). */
 export async function getExerciseProgression(
@@ -189,13 +198,20 @@ export async function getExerciseProgression(
   const { measure } = exercise;
   const points: ProgressionPoint[] = [];
   const history: HistoryEntry[] = [];
+  const records = recordsByWorkout(
+    rows.map((row) => ({ ...row, exerciseId, measure })),
+  );
   for (const [workoutId, session] of sessions) {
     const working = session.sets.filter(countsForProgress);
     if (working.length === 0) continue;
     const entry = { workoutId, date: dateKey(session.date) };
+    const details = {
+      sets: measure === "cardio" ? null : working.length,
+      record: records.get(workoutId)?.get(exerciseId) ?? null,
+    };
     const summary = summarizeSets(working, measure);
     if (!summary) {
-      history.push({ ...entry, text: setsText(working, measure) });
+      history.push({ ...entry, ...details, text: setsText(working, measure) });
       continue;
     }
     const { top, distanceM } = summary;
@@ -214,7 +230,7 @@ export async function getExerciseProgression(
     let text = setText({ ...top, ...NOT_TIMED }, measure);
     if (measure === "time") text = fmtDuration(summary.longestS);
     if (measure === "cardio") text = cardioText(summary);
-    history.push({ ...entry, text });
+    history.push({ ...entry, ...details, text });
   }
 
   return {

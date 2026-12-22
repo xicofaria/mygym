@@ -136,7 +136,7 @@ export default async function WorkoutsPage({
         <WorkoutRow
           key={workout.id}
           workout={workout}
-          records={marks.records.get(workout.id) ?? 0}
+          newLoads={marks.newLoads.get(workout.id)}
           templateName={marks.templates.get(workout.id)}
           exerciseId={exerciseId}
           // Alone on the page there is nothing to compare it with.

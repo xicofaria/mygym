@@ -1,4 +1,5 @@
 import { MIN_WEIGH_IN_DAYS, type WeeklyWeightChange } from "./body-progress";
+import type { Measure } from "./exercise-measure";
 import {
   fmtDayRange,
   fmtDuration,
@@ -10,7 +11,7 @@ import {
   fmtVolume,
   plural,
 } from "./format";
-import type { SetRecord } from "./set-metrics";
+import type { SetRecord } from "./records";
 import { cardioText, setText } from "./set-text";
 import type { TrainingWeek, WeeklyReport } from "./weekly-report";
 import { addUtcDays, dateFromKey } from "./workout-calendar";
@@ -23,28 +24,35 @@ export function weekLabel(fromKey: string): string {
   return fmtDayRange(monday, addUtcDays(monday, 6));
 }
 
-/** A good week can beat almost every exercise: the best ones lead. */
+/** The best ones lead; how many there are says nothing. */
 export const TOP_RECORDS = 3;
 
-const repetitions = (reps: number) => plural(reps, "repetição", "repetições");
+type ExerciseRecord = SetRecord & { measure: Measure };
 
-export function recordGainText(record: SetRecord): string {
+/** What was beaten, without repeating a load the set already shows. */
+export function recordText(record: ExerciseRecord): string {
   switch (record.type) {
     case "load":
-      return `${fmtKgChange(record.gainKg)}, a carga mais alta até agora`;
+      if (record.gainKg < record.weight) return "carga nova";
+      return record.measure === "reps"
+        ? "primeira vez com peso extra"
+        : "primeira vez com peso";
     case "reps":
-      return record.weight > 0
-        ? `+${repetitions(record.gainReps)} com ${fmtKg(record.weight)}`
-        : `+${repetitions(record.gainReps)}`;
+      return `mais ${plural(record.gainReps, "repetição", "repetições")}`;
     case "time":
-      return `+${fmtDuration(record.gainS)}, a série mais longa até agora`;
-    case "1rm":
-      return `1RM estimado ${fmtKg(record.estimateKg)} (${fmtKgChange(record.gainKg)})`;
+      return `mais ${fmtDuration(record.gainS)}`;
   }
 }
 
-export const effectiveSets = (sets: number) =>
-  plural(sets, "série efetiva", "séries efetivas");
+/** The same with the size of the gain. */
+export function recordGainText(record: ExerciseRecord): string {
+  const text = recordText(record);
+  return record.type === "load" && record.gainKg < record.weight
+    ? `${text}, ${fmtKgChange(record.gainKg)}`
+    : text;
+}
+
+export const VOLUME_NOTE = "peso × repetições, sem aquecimentos";
 
 /** "2 sessões · 55 min · 6,4 km" */
 export function cardioWeekText(cardio: NonNullable<TrainingWeek["cardio"]>) {
@@ -77,18 +85,16 @@ export function weeklyReportEmail(
 ): { subject: string; text: string } {
   const { training, nutrition, weight, weighInDays } = report;
   // A week of cardio alone has no sets, and "0 kg" would read as a failure.
-  const effort = [
-    training.sets > 0 && effectiveSets(training.sets),
-    training.volume > 0 && `${fmtVolume(training.volume)} de volume`,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const sets =
+    training.sets > 0 ? ` (${plural(training.sets, "série", "séries")})` : "";
   const lines = [
     `Olá ${name}, o teu resumo da semana passada (${weekLabel(report.fromKey)}):`,
     "",
-    `- Treinos: ${training.workouts}${effort ? ` (${effort})` : ""}`,
+    `- Treinos: ${training.workouts}${sets}`,
   ];
   if (training.cardio) lines.push(`- Cardio: ${cardioWeekText(training.cardio)}`);
+  if (training.volume > 0)
+    lines.push(`- Volume: ${fmtVolume(training.volume)} (${VOLUME_NOTE})`);
 
   if (nutrition.loggedDays > 0) {
     lines.push(`- Dias com alimentação registada: ${nutrition.loggedDays} de 7`);
@@ -117,13 +123,14 @@ export function weeklyReportEmail(
     lines.push(`- Peso: ${weightChangeText(weight)}`);
   }
   if (training.records.length > 0) {
-    const rest = training.records.length - TOP_RECORDS;
-    lines.push("", rest > 0 ? `Recordes (os ${TOP_RECORDS} maiores de ${training.records.length}):` : "Recordes:");
+    lines.push("", "Recordes:");
     for (const record of training.records.slice(0, TOP_RECORDS)) {
       lines.push(
         `- ${record.exercise}: ${setText(record, record.measure)} (${recordGainText(record)})`,
       );
     }
+    if (training.records.length > TOP_RECORDS)
+      lines.push("Os outros recordes estão no relatório.");
   }
   lines.push("", `Relatório completo: ${reportUrl}`);
   return {

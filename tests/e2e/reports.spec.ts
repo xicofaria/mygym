@@ -79,8 +79,9 @@ test("o Início leva ao relatório, que mostra a semana vazia e a semana com tre
   await page.goto("/dashboard");
   await week.getByRole("link", { name: "Ver relatório" }).click();
   await expect(page).toHaveURL(/semana=atual/);
-  await expect(card(page, "Volume")).toContainText(/500\skg.*1 série efetiva/);
-  await expect(page.getByText("Sem recordes nesta semana.")).toBeVisible();
+  await expect(card(page, "Séries")).toContainText(/1.*sem aquecimentos/);
+  await expect(page.getByText(/^Volume: 500\skg \(peso × repetições/)).toBeVisible();
+  await expect(page.getByText(/^Sem recordes esta semana\. É normal/)).toBeVisible();
   await expect(card(page, "Calorias por dia")).toContainText(/—.*sem dias concluídos.*meta 2\s200\skcal/);
   await expect(card(page, "Dias registados")).toContainText("1 de 7");
 
@@ -135,29 +136,30 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await context.close();
 });
 
-test("um exercício sem carga mostra repetições em vez de 1RM e quilos", async ({ page }) => {
+test("um exercício sem carga mostra repetições em vez de máximo estimado e quilos", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await insertWorkout(email, today() - 2 * DAY, "Elevações na barra", [{ reps: 8, weight: 0 }]);
   await insertWorkout(email, today(), "Elevações na barra", [{ reps: 11, weight: 0 }]);
   await page.goto("/exercises");
   await page.getByRole("article", { name: "Elevações na barra", exact: true }).getByRole("link").click();
   await expect(card(page, "Mais repetições")).toContainText("11");
-  await expect(page.getByText("1RM estimado")).toHaveCount(0);
-  await expect(page.getByText("Volume por sessão")).toHaveCount(0);
+  await expect(page.getByText("Máximo estimado para 1 repetição")).toHaveCount(0);
+  await expect(page.getByText(/^Volume por sessão/)).toHaveCount(0);
 });
 
 test("prancha em tempo e passadeira em duração, com o registo antigo por converter", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await insertWorkout(email, today() - 14 * DAY, "Passadeira", [{ reps: 35 }]);
-  await insertWorkout(email, today() - 8 * DAY, "Prancha", [{ durationS: 45 }]);
+  for (const days of [22, 15, 8])
+    await insertWorkout(email, today() - days * DAY, "Prancha", [{ durationS: 45 }]);
   await insertWorkout(email, today(), "Passadeira", [{ durationS: 1200, distanceM: 3200 }]);
   await insertWorkout(email, today(), "Prancha", [{ durationS: 75 }]);
 
   await page.goto("/relatorios?semana=atual");
   await expect(page.getByText(/^Cardio: 1 sessão · 20\smin · 3,2\skm$/)).toBeVisible();
-  await expect(card(page, "Séries efetivas")).toContainText("1");
+  await expect(card(page, "Séries")).toContainText("1");
   await expect(page.getByText(/0\skg/)).toHaveCount(0);
-  await expect(page.getByText(/^\+30\ss, a série mais longa até agora$/)).toBeVisible();
+  await expect(page.getByText(/^mais 30\ss$/)).toBeVisible();
 
   await page.goto("/exercises");
   await page.getByRole("article", { name: "Passadeira", exact: true }).getByRole("link").click();
@@ -174,6 +176,31 @@ test("prancha em tempo e passadeira em duração, com o registo antigo por conve
   await expect(session.getByText(/^20\smin · 3,2\skm$/)).toBeVisible();
 });
 
+test("o mesmo recorde lê-se no Início, no relatório, em Treinos e na página do exercício", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  for (const days of [28, 21, 14])
+    await insertWorkout(email, today() - days * DAY, "Prensa de pernas", [{ reps: 8, weight: 100 }]);
+  await insertWorkout(email, today(), "Prensa de pernas", [{ reps: 6, weight: 105 }]);
+
+  await page.goto("/dashboard");
+  const week = page.getByRole("region", { name: "A tua semana" });
+  await expect(week).toContainText(/Prensa de pernas 105\skg\s×\s6 · carga nova/);
+  await expect(week).not.toContainText("Volume");
+  await expect(week).not.toContainText("Recordes");
+
+  await week.getByRole("link", { name: "Ver relatório" }).click();
+  await expect(page.getByText(/^carga nova, \+5\skg$/)).toBeVisible();
+
+  await page.goto("/workouts");
+  await expect(page.getByText("Carga nova", { exact: true })).toHaveCount(1);
+  const workout = await openWorkout(page, "Carga nova");
+  await workout.getByRole("link", { name: /^Prensa de pernas · carga nova/ }).click();
+
+  await expect(page.getByText(/^carga nova, \+5\skg$/)).toHaveCount(1);
+  await page.getByRole("link", { name: /105\skg.*1 série.*abrir o treino/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/workouts\\?date=${isoDay(today())}$`));
+});
+
 test("a ligação do email abre a semana de que fala, com todos os recordes", async ({ page }) => {
   const email = await registerFreshAccount(page);
   const monday = today() - ((new Date(today() * 1000).getUTCDay() + 6) % 7) * DAY;
@@ -181,7 +208,8 @@ test("a ligação do email abre a semana de que fala, com todos os recordes", as
   const names = ["Crunch", "Prensa de pernas", "Remada com barra", "Supino com barra"];
   for (const [index, name] of names.entries()) {
     const weight = index === 0 ? 0 : 40;
-    await insertWorkout(email, week - 7 * DAY, name, [{ reps: 8, weight }]);
+    for (const weeks of [3, 2, 1])
+      await insertWorkout(email, week - weeks * 7 * DAY, name, [{ reps: 8, weight }]);
     await insertWorkout(email, week + DAY, name, [{ reps: 10 + index, weight }]);
   }
 
@@ -189,11 +217,11 @@ test("a ligação do email abre a semana de que fala, com todos os recordes", as
   await expect(page.getByText(/^Semana \(/)).toBeVisible();
   await expect(card(page, "Treinos")).toContainText("4");
   const summary = page.locator("summary");
-  await expect(summary).toHaveText(/Ver mais 1 recorde/);
+  await expect(summary).toHaveText(/Ver o outro/);
   await expect(page.getByText("Crunch", { exact: true })).toBeHidden();
   await summary.click();
   await expect(summary.getByText("Ver menos")).toBeVisible();
-  await expect(summary.getByText("Ver mais")).toBeHidden();
+  await expect(summary.getByText("Ver o outro")).toBeHidden();
   await expect(page.getByText("Crunch", { exact: true })).toBeVisible();
   await summary.click();
   await expect(page.getByText("Crunch", { exact: true })).toBeHidden();

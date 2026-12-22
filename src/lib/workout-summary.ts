@@ -1,8 +1,8 @@
 import type { Measure } from "./exercise-measure";
 import { fmtDuration, plural } from "./format";
 import { formatMuscleGroup } from "./muscle-groups";
-import { countsForProgress, findRecord, type LoggedSet } from "./set-metrics";
-import { bestText, cardioTotal, isOldRecord, setsText } from "./set-text";
+import { countsForProgress, type LoggedSet } from "./set-metrics";
+import { bestText, cardioTotal, setsText } from "./set-text";
 
 /** What a workout says in one closed row of the history. */
 
@@ -72,42 +72,6 @@ export function workoutLine(
   ]
     .filter(Boolean)
     .join(" · ");
-}
-
-export type HistorySet = LoggedSet & {
-  workoutId: number;
-  exerciseId: number;
-  measure: Measure;
-};
-
-/**
- * In how many exercises each of `workoutIds` beat everything before it. `sets`
- * is the whole past of those exercises, oldest first.
- */
-export function countRecords(
-  sets: readonly HistorySet[],
-  workoutIds: readonly number[],
-): Map<number, number> {
-  const wanted = new Set(workoutIds);
-  const counts = new Map<number, number>();
-  const byExercise = new Map<number, Map<number, HistorySet[]>>();
-  for (const set of sets) {
-    const sessions =
-      byExercise.get(set.exerciseId) ?? new Map<number, HistorySet[]>();
-    byExercise.set(set.exerciseId, sessions);
-    const session = sessions.get(set.workoutId);
-    if (session) session.push(set);
-    else sessions.set(set.workoutId, [set]);
-  }
-  for (const sessions of byExercise.values()) {
-    const before: HistorySet[] = [];
-    for (const [workoutId, session] of sessions) {
-      if (wanted.has(workoutId) && findRecord(before, session, session[0].measure))
-        counts.set(workoutId, (counts.get(workoutId) ?? 0) + 1);
-      before.push(...session);
-    }
-  }
-  return counts;
 }
 
 /** Consecutive workouts of the same month, for the headings of the history. */
