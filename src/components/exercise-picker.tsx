@@ -63,7 +63,7 @@ export function ExercisePicker({
         aria-label={label}
         aria-invalid={error ? true : undefined}
         aria-describedby={error}
-        className="input min-w-0 flex-1 scroll-mt-20 scroll-mb-48 font-semibold aria-invalid:border-red-500"
+        className="input min-w-0 flex-1 font-semibold aria-invalid:border-red-500"
         value={value}
         onChange={(e) => {
           onChange(Number(e.target.value));

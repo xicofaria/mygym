@@ -44,7 +44,7 @@ test("an incomplete set is reported by exercise, number and field", () => {
 });
 
 test("a set nobody confirmed is not saved and does not block the others", () => {
-  const suggestion = { weight: "60", reps: "8" };
+  const suggestion = { weight: "60", reps: "8", source: "last" as const };
   const read = readRows(
     [
       row(1, "60", "8", { done: true, rir: 2 }),

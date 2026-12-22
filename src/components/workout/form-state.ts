@@ -1,14 +1,17 @@
 import { decimalInput } from "@/lib/format";
+import { isPlausibleDate } from "@/lib/workout-calendar";
 import type { LastPerformance, PerformedSet } from "@/lib/last-performance";
 import {
   adjustRow,
+  changeExercise,
   confirmRow,
+  dropLastSession,
   emptyRow,
-  fitToSession,
   groupRows,
   isPending,
   nextRow,
   NO_EXERCISE,
+  refreshSession,
   suggestedRow,
   unconfirmRow,
   type RowError,
@@ -28,13 +31,24 @@ export type WorkoutDraftData = {
   date: string;
   notes: string;
   rows: WorkoutRow[];
+  /**
+   * The workout date the `last` suggestions were asked for; null while they are
+   * missing. Kept in the draft, so a request that failed is made again later.
+   */
+  suggestionsDate?: string | null;
 };
+
+type FormRow = WorkoutRow & { id: number };
 
 /**
  * The fields and the local-draft lifecycle change together: every edit marks
  * the form dirty, and restoring a draft replaces fields and flags at once.
  */
 export type WorkoutFormState = WorkoutDraftData & {
+  rows: FormRow[];
+  suggestionsDate: string | null;
+  /** Never reused, so state kept by row ID cannot land on another set. */
+  nextRowId: number;
   dirty: boolean;
   draftReady: boolean;
   restoredDraft: boolean;
@@ -42,10 +56,8 @@ export type WorkoutFormState = WorkoutDraftData & {
   needsResumeChoice: boolean;
   /** Cleared by any edit to the sets: an index would point at another row. */
   rowError: RowError | null;
-  /** The date changed, so the suggestions may come from a later session. */
-  suggestionsOutdated: boolean;
-  /** Repeating a workout is explicit: its sets do not depend on the date. */
-  repeating: boolean;
+  /** About the workout as a whole; any change to it may have solved it. */
+  error: string | null;
 };
 
 export type WorkoutFormAction =
@@ -65,10 +77,11 @@ export type WorkoutFormAction =
       exerciseId: number;
       session?: PerformedSet[];
     }
-  /** What came before the new date is known. */
-  | { type: "performance"; performance: LastPerformance }
+  /** What came before `date` is known. */
+  | { type: "performance"; date: string; performance: LastPerformance }
   | { type: "addExerciseBlock" }
   | { type: "invalid"; error: RowError }
+  | { type: "error"; message: string | null }
   | { type: "draftSaved"; saved: boolean }
   | { type: "resume" }
   | { type: "saved" }
@@ -85,17 +98,17 @@ function initialRows(
       return start.exerciseIds.reduce<WorkoutRow[]>(
         (rows, exerciseId) => [
           ...rows,
-          ...fitToSession(
+          ...changeExercise(
             [],
             exerciseId,
             sessionAfter(rows, exerciseId, performance[exerciseId]?.sets),
-            true,
           ),
         ],
         [],
       );
     case "repeat":
-      return start.sets.map((set) => suggestedRow(set.exerciseId, set));
+      return start.sets.map((set) => suggestedRow(set.exerciseId, set, "repeat"),
+      );
     case "edit":
       return start.sets.map((set) => ({
         exerciseId: set.exerciseId,
@@ -134,15 +147,34 @@ export function initialWorkoutFormState({
   return {
     date,
     notes: notes ?? "",
-    rows: rows.length > 0 ? rows : [emptyRow()],
-    suggestionsOutdated: false,
-    repeating: start.type === "repeat",
+    ...identify(rows.length > 0 ? rows : [emptyRow()], 1),
+    suggestionsDate: date,
     dirty: false,
     draftReady: false,
     restoredDraft: false,
     draftSaved: false,
     needsResumeChoice: false,
     rowError: null,
+    error: null,
+  };
+}
+
+/** Gives an ID to the rows that have none. */
+function identify(rows: readonly WorkoutRow[], nextRowId: number) {
+  let next = nextRowId;
+  const identified = rows.map((row) => ({ ...row, id: row.id ?? next++ }));
+  return { rows: identified, nextRowId: next };
+}
+
+function withRows(
+  state: WorkoutFormState,
+  rows: readonly WorkoutRow[],
+): WorkoutFormState {
+  return {
+    ...state,
+    rowError: null,
+    error: null,
+    ...identify(rows, state.nextRowId),
   };
 }
 
@@ -150,7 +182,28 @@ function editRows(
   state: WorkoutFormState,
   rows: (current: WorkoutRow[]) => WorkoutRow[],
 ): WorkoutFormState {
-  return { ...state, dirty: true, rowError: null, rows: rows(state.rows) };
+  return { ...withRows(state, rows(state.rows)), dirty: true };
+}
+
+function restoreDraft(
+  state: WorkoutFormState,
+  draft: WorkoutDraftData,
+): WorkoutFormState {
+  const known = draft.suggestionsDate === draft.date;
+  return {
+    ...state,
+    date: draft.date,
+    notes: draft.notes,
+    suggestionsDate: known ? draft.date : null,
+    // IDs start over: a stored draft is not trusted to have unique ones.
+    ...identify(
+      draft.rows.map((row) => ({
+        ...(known ? row : dropLastSession(row)),
+        id: undefined,
+      })),
+      state.nextRowId,
+    ),
+  };
 }
 
 export function workoutFormReducer(
@@ -161,8 +214,7 @@ export function workoutFormReducer(
     case "loaded":
       return action.draft
         ? {
-            ...state,
-            ...action.draft,
+            ...restoreDraft(state, action.draft),
             restoredDraft: true,
             dirty: true,
             draftSaved: true,
@@ -170,13 +222,22 @@ export function workoutFormReducer(
             draftReady: true,
           }
         : { ...state, draftReady: true };
-    case "date":
-      return {
+    case "date": {
+      if (action.value === state.date) return state;
+      const next = {
         ...state,
         date: action.value,
         dirty: true,
-        suggestionsOutdated: !state.repeating,
+        error: null,
       };
+      // Typing a year goes through 0002, 0020 and 0202: not dates to look up.
+      return isPlausibleDate(action.value)
+        ? {
+            ...withRows(next, state.rows.map(dropLastSession)),
+            suggestionsDate: null,
+          }
+        : next;
+    }
     case "notes":
       return { ...state, notes: action.value, dirty: true };
     case "updateRow":
@@ -221,64 +282,76 @@ export function workoutFormReducer(
       return editRows(state, (rows) =>
         rows.length > 1 ? rows.filter((_, index) => index !== action.index) : rows,
       );
-    case "useExercise":
-      // Fill the block still waiting for an exercise before appending one.
-      return editRows(state, (rows) => {
-        const waiting = rows.findIndex(
-          (row) => row.exerciseId === NO_EXERCISE && isPending(row),
-        );
-        const at = waiting === -1 ? rows.length : waiting;
-        const before = rows.slice(0, at);
-        return [
-          ...before,
-          ...fitToSession(
-            [],
-            action.exerciseId,
-            sessionAfter(before, action.exerciseId, action.session),
-            true,
-          ),
-          ...rows.slice(at + 1),
-        ];
-      });
-    case "setGroupExercise":
-      return editRows(state, (rows) => {
-        const first = action.indices[0];
-        const before = rows.slice(0, first);
-        return [
-          ...before,
-          ...fitToSession(
-            action.indices.map((index) => rows[index]),
-            action.exerciseId,
-            sessionAfter(before, action.exerciseId, action.session),
-            true,
-          ),
-          ...rows.slice(first + action.indices.length),
-        ];
-      });
-    case "performance":
-      if (!state.suggestionsOutdated) return state;
+    case "useExercise": {
+      // Choosing an exercise is not an edit yet: with nothing done there is no
+      // workout to keep as a draft. Fill the block still waiting for one first.
+      const { rows } = state;
+      const waiting = rows.findIndex(
+        (row) => row.exerciseId === NO_EXERCISE && isPending(row),
+      );
+      const at = waiting === -1 ? rows.length : waiting;
+      const before = rows.slice(0, at);
+      return withRows(state, [
+        ...before,
+        ...changeExercise(
+          rows.slice(at, at + 1),
+          action.exerciseId,
+          sessionAfter(before, action.exerciseId, action.session),
+        ),
+        ...rows.slice(at + 1),
+      ]);
+    }
+    case "setGroupExercise": {
+      const { rows } = state;
+      const first = action.indices[0];
+      const before = rows.slice(0, first);
+      const group = action.indices.map((index) => rows[index]);
       return {
-        ...state,
-        suggestionsOutdated: false,
-        rowError: null,
-        rows: groupRows(state.rows).reduce<WorkoutRow[]>((rows, group) => {
-          const { exerciseId } = group;
-          return [
-            ...rows,
-            ...fitToSession(
-              group.indices.map((index) => state.rows[index]),
-              exerciseId,
-              sessionAfter(rows, exerciseId, action.performance[exerciseId]?.sets),
-              false,
-            ),
-          ];
-        }, []),
+        ...withRows(state, [
+          ...before,
+          ...changeExercise(
+            group,
+            action.exerciseId,
+            sessionAfter(before, action.exerciseId, action.session),
+          ),
+          ...rows.slice(first + group.length),
+        ]),
+        dirty: state.dirty || group.some((row) => !isPending(row)),
+      };
+    }
+    case "performance":
+      if (action.date !== state.date || state.suggestionsDate === state.date)
+        return state;
+      return {
+        ...withRows(
+          state,
+          groupRows(state.rows).reduce<WorkoutRow[]>((rows, group) => {
+            const { exerciseId } = group;
+            return [
+              ...rows,
+              ...refreshSession(
+                group.indices.map((index) => state.rows[index]),
+                exerciseId,
+                sessionAfter(
+                  rows,
+                  exerciseId,
+                  action.performance[exerciseId]?.sets,
+                ),
+              ),
+            ];
+          }, []),
+        ),
+        suggestionsDate: state.date,
+        // Nobody did anything: what they were told still stands.
+        error: state.error,
       };
     case "addExerciseBlock":
       // Start a new block without altering any existing set.
-      return editRows(state, (rows) => [...rows, emptyRow()]);
+      return withRows(state, [...state.rows, emptyRow()]);
     case "invalid":
       return { ...state, rowError: action.error };
+    case "error":
+      return { ...state, error: action.message };
     case "draftSaved":
       return { ...state, draftSaved: action.saved };
     case "resume":

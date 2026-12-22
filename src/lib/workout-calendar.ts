@@ -38,6 +38,11 @@ export function isDateKey(value: unknown): value is string {
   return !Number.isNaN(date.getTime()) && dateKey(date) === value;
 }
 
+/** A valid date nobody typed halfway: "0202-12-21" is on its way to 2026. */
+export function isPlausibleDate(value: string): boolean {
+  return isDateKey(value) && value >= "2000-01-01" && value < "2100-01-01";
+}
+
 /** A real calendar key that is today or later in Lisbon. */
 export function isPlannableDateKey(
   value: unknown,

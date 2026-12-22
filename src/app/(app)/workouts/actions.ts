@@ -7,7 +7,6 @@ import { db } from "@/db";
 import { exercises, plannedWorkouts, sets, workouts } from "@/db/schema";
 import { visibleExercises } from "@/lib/exercise-access";
 import { requireUser } from "@/lib/auth";
-import { getLastPerformanceByExercise } from "@/lib/exercise-queries";
 import { deleteOwnedRecord } from "@/lib/owned-resource";
 import { TransactionRollback } from "@/lib/transaction";
 import { buildWorkoutSetRows, MAX_SETS_PER_WORKOUT } from "@/lib/workout";
@@ -178,27 +177,6 @@ export async function updateWorkout(id: number, input: NewWorkoutInput) {
 
   revalidateWorkoutPages();
   return { success: true as const };
-}
-
-const lastPerformanceSchema = z.object({
-  before: z.string().refine(isDateKey),
-  excludeWorkoutId: z.number().int().positive().optional(),
-});
-
-/** The form asks again when its date changes: "last time" depends on it. */
-export async function loadLastPerformance(
-  input: z.input<typeof lastPerformanceSchema>,
-) {
-  const user = await requireUser();
-  const parsed = lastPerformanceSchema.safeParse(input);
-  if (!parsed.success) return { error: "Data inválida." };
-  const { before, excludeWorkoutId } = parsed.data;
-  return {
-    performance: await getLastPerformanceByExercise(user.id, {
-      before: dateFromKey(before),
-      excludeWorkoutId,
-    }),
-  };
 }
 
 export async function deleteWorkout(id: number) {
