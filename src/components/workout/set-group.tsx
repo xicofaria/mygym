@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type Dispatch, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { ExercisePicker } from "@/components/exercise-picker";
 import type { SearchableExercise } from "@/lib/exercise-catalog";
 import type { LastPerformance } from "@/lib/last-performance";
@@ -36,7 +37,7 @@ export function SetGroup({
   exerciseId: number;
   exerciseName?: string;
   indices: number[];
-  rows: WorkoutRow[];
+  rows: (WorkoutRow & { id: number })[];
   /** Displayed number of every row, by row index. */
   numbers: number[];
   error: RowError | null;
@@ -49,14 +50,15 @@ export function SetGroup({
   onAddSet: (after: number) => void;
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
-  const [touched, setTouched] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState<number | null>(null);
+  // Row IDs, not indexes: removing a set would hand them to its neighbour.
+  const [touchedId, setTouchedId] = useState<number | null>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
   const pending = indices.filter((index) => isPending(rows[index]));
   // The set the ± buttons act on: the one just used, or else the next to do.
   const current =
-    touched != null && indices.includes(touched)
-      ? touched
-      : (pending[0] ?? indices.at(-1)!);
+    indices.find((index) => rows[index].id === touchedId) ??
+    pending[0] ??
+    indices.at(-1)!;
   const last = lastPerformance?.[exerciseId];
   const exerciseError =
     error?.field === "exercise" && indices.includes(error.index) ? error : null;
@@ -80,6 +82,17 @@ export function SetGroup({
     if (next) next.focus();
     // Closes the phone keyboard and leaves ✓ one Enter away on a real one.
     else document.getElementById(`done-${indices.at(-1)}`)?.focus();
+  }
+
+  function removeSet(index: number) {
+    // Render first: focus goes to the set that took this place, or to the one
+    // before it, instead of back to the top of the page with the button.
+    flushSync(() => dispatch({ type: "removeRow", index }));
+    const next =
+      indices.length > 1 && index === indices.at(-1) ? index - 1 : index;
+    document
+      .getElementById(`options-${Math.min(next, rows.length - 2)}`)
+      ?.focus();
   }
 
   return (
@@ -130,7 +143,7 @@ export function SetGroup({
       </div>
       {indices.map((index) => (
         <SetRow
-          key={index}
+          key={rows[index].id}
           index={index}
           number={numbers[index]}
           name={setName(numbers[index], exerciseName)}
@@ -140,13 +153,16 @@ export function SetGroup({
           error={
             error?.index === index && error.field !== "exercise" ? error : null
           }
-          current={index === touched}
-          expanded={expanded === index}
-          onTouch={() => setTouched(index)}
+          current={rows[index].id === touchedId}
+          expanded={rows[index].id === expandedId}
+          onTouch={() => setTouchedId(rows[index].id)}
           onToggleDetails={() =>
-            setExpanded(expanded === index ? null : index)
+            setExpandedId(
+              rows[index].id === expandedId ? null : rows[index].id,
+            )
           }
           onConfirm={() => onConfirm([index])}
+          onRemove={() => removeSet(index)}
           dispatch={dispatch}
         />
       ))}
@@ -164,7 +180,7 @@ export function SetGroup({
           className="btn-ghost min-h-11 flex-1"
           aria-label={exerciseName ? `+ Série de ${exerciseName}` : undefined}
           onClick={() => {
-            setTouched(null);
+            setTouchedId(null);
             onAddSet(indices.at(-1)!);
           }}
         >
@@ -176,7 +192,7 @@ export function SetGroup({
             className="btn-ghost min-h-11 flex-1"
             aria-label={`✓ Todas as séries de ${exerciseName}`}
             onClick={() => {
-              setTouched(null);
+              setTouchedId(null);
               onConfirm(pending);
             }}
           >

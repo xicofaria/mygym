@@ -9,12 +9,23 @@ export const NO_EXERCISE = 0;
 type SetValues = { weight: string; reps: string };
 
 /**
+ * Where a suggestion came from decides what may replace it:
+ * - `last`: the last session before the workout date. Follows date and exercise.
+ * - `repeat`: the workout being repeated. Follows the exercise only.
+ * - `own`: the person's values, un-ticked, adjusted or copied by "+ Série".
+ *   Nothing replaces or removes them.
+ */
+type SuggestionSource = "last" | "repeat" | "own";
+
+/**
  * `weight` and `reps` hold only what the person did: typed or confirmed. What
  * they might do next waits in `suggestion`, shown in grey and never saved.
  */
 export type WorkoutRow = SetValues & {
+  /** Stable while the form is open: an index moves when a set is removed. */
+  id?: number;
   exerciseId: number;
-  suggestion?: SetValues;
+  suggestion?: SetValues & { source: SuggestionSource };
   /** Confirmed with ✓. A typed set is saved with or without it. */
   done?: boolean;
   /** Absent in blank rows and older drafts: the server defaults to working. */
@@ -45,41 +56,54 @@ export function shownValues(row: WorkoutRow): SetValues {
 export function suggestedRow(
   exerciseId: number,
   set: PerformedSet,
+  source: "last" | "repeat",
 ): WorkoutRow {
   return {
     ...emptyRow(exerciseId),
     kind: set.kind,
-    suggestion: suggestionFrom(set),
+    suggestion: suggestionFrom(set, source),
   };
 }
 
-function suggestionFrom(set: PerformedSet): SetValues {
-  return { weight: decimalInput(set.weight), reps: String(set.reps) };
+function suggestionFrom(
+  set: PerformedSet,
+  source: "last" | "repeat",
+): WorkoutRow["suggestion"] {
+  return { weight: decimalInput(set.weight), reps: String(set.reps), source };
 }
 
 export function confirmRow(row: WorkoutRow): WorkoutRow {
   return { ...row, ...shownValues(row), done: true };
 }
 
-/** Undo of ✓: the values go back to grey instead of being lost. */
+/**
+ * Undo of ✓: grey again, so not saved, but still the person's values. No new
+ * date or exercise may put others in their place.
+ */
 export function unconfirmRow(row: WorkoutRow): WorkoutRow {
   return {
     ...row,
     weight: "",
     reps: "",
-    suggestion: shownValues(row),
+    suggestion: { ...shownValues(row), source: "own" },
     done: false,
   };
 }
 
-/** The set after `row`: same load and repetitions, still to be done. */
+/**
+ * The set after `row`: same load and repetitions, still to be done. Always a
+ * working set: after a warm-up comes the real thing, and one wrongly marked
+ * would silently leave volume and records.
+ */
 export function nextRow(row: WorkoutRow): WorkoutRow {
-  const suggestion = shownValues(row);
+  const values = shownValues(row);
+  // A copy of a suggestion is as replaceable as the suggestion itself.
+  const source = isPending(row) ? (row.suggestion?.source ?? "own") : "own";
   return {
     ...emptyRow(row.exerciseId),
-    kind: row.kind,
+    kind: "working",
     suggestion:
-      suggestion.weight || suggestion.reps ? suggestion : undefined,
+      values.weight || values.reps ? { ...values, source } : undefined,
   };
 }
 
@@ -98,40 +122,103 @@ export function adjustRow(
   );
   return row[field].trim() || !row.suggestion
     ? { ...row, [field]: value }
-    : { ...row, suggestion: { ...row.suggestion, [field]: value } };
+    : {
+        ...row,
+        suggestion: { ...row.suggestion, [field]: value, source: "own" },
+      };
+}
+
+const suggestsLast = (row: WorkoutRow) => row.suggestion?.source === "last";
+
+/** Nothing in it, or only what a new date replaces. */
+const isOpen = (row: WorkoutRow) =>
+  isPending(row) && (!row.suggestion || suggestsLast(row));
+
+const isOwn = (row: WorkoutRow) =>
+  !isPending(row) || row.suggestion?.source === "own";
+
+/** `set` as the suggestion of a row that keeps its identity and its RIR. */
+function openRow(
+  row: WorkoutRow | undefined,
+  exerciseId: number,
+  set: PerformedSet,
+): WorkoutRow {
+  const suggested = suggestedRow(exerciseId, set, "last");
+  return row ? { ...suggested, id: row.id, rir: row.rir } : suggested;
 }
 
 /**
- * Lines the rows of one exercise up with the sets of its last session. Started
- * rows keep what was typed; the others follow the session. `grow` adds the
- * sets that are missing.
+ * The date changed: what the last session suggested may come from after it, so
+ * it goes until the right one is known. The rows stay, waiting for it.
  */
-export function fitToSession(
+export function dropLastSession(row: WorkoutRow): WorkoutRow {
+  if (!suggestsLast(row)) return row;
+  return {
+    ...row,
+    suggestion: undefined,
+    // The warm-up mark of an untouched set came with the suggestion.
+    kind: isPending(row) ? undefined : row.kind,
+  };
+}
+
+/**
+ * The last session before a new date, laid over the rows of one exercise.
+ * Untouched blocks take its number of sets; once the person has started, no
+ * row comes or goes, so returning to a date finds every set again.
+ */
+export function refreshSession(
   group: readonly WorkoutRow[],
   exerciseId: number,
   session: readonly PerformedSet[] = [],
-  grow: boolean,
 ): WorkoutRow[] {
-  const untouched = group.every(isPending);
-  const length =
-    grow || untouched ? Math.max(group.length, session.length) : group.length;
+  const untouched = group.every((row) => isOpen(row) && row.rir == null);
+  if (untouched && session.length > 0)
+    return session.map((set, position) =>
+      openRow(group[position], exerciseId, set),
+    );
+  return group.map((row, position) => {
+    const set = session[position];
+    if (!set) return row;
+    if (isOpen(row)) return openRow(row, exerciseId, set);
+    return row.suggestion ? row : { ...row, suggestion: suggestionFrom(set, "last") };
+  });
+}
+
+/**
+ * Another exercise for these rows. What the person did or prepared moves with
+ * it; suggestions belonged to the previous exercise and are replaced.
+ */
+export function changeExercise(
+  group: readonly WorkoutRow[],
+  exerciseId: number,
+  session: readonly PerformedSet[] = [],
+): WorkoutRow[] {
+  const started = group.some(isOwn);
   const rows: WorkoutRow[] = [];
-  for (let position = 0; position < length; position++) {
+  for (
+    let position = 0;
+    position < Math.max(group.length, session.length);
+    position++
+  ) {
     const row = group[position];
     const set = session[position];
-    if (row && !isPending(row)) {
+    if (row && isOwn(row))
       rows.push({
         ...row,
         exerciseId,
-        suggestion: set && suggestionFrom(set),
+        suggestion:
+          row.suggestion?.source === "own"
+            ? row.suggestion
+            : set && suggestionFrom(set, "last"),
       });
-    } else if (set) rows.push(suggestedRow(exerciseId, set));
-    // Blank rows came from the person; suggested ones left with their session.
-    else if (row && !row.suggestion) rows.push({ ...row, exerciseId });
+    else if (set) rows.push(openRow(row, exerciseId, set));
+    // Blank rows came from the person; suggested ones leave with their session.
+    else if (row && !row.suggestion && (started || session.length === 0))
+      rows.push({ ...row, exerciseId });
   }
-  if (untouched && session.length > 0)
-    return rows.filter((row) => row.suggestion);
-  return rows.length > 0 ? rows : [emptyRow(exerciseId)];
+  return rows.length > 0
+    ? rows
+    : [{ ...emptyRow(exerciseId), id: group[0]?.id }];
 }
 
 /** The field to correct, so the form can take the person there. */

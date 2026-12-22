@@ -5,9 +5,8 @@ import type { WorkoutFormAction } from "./form-state";
 import { SetDetails } from "./set-details";
 import { isPending, type RowError, type WorkoutRow } from "./set-rows";
 
-/** Clear of the app header and of the fixed bar when the browser scrolls to it. */
 const FIELD =
-  "input min-w-0 scroll-mt-20 scroll-mb-48 px-2 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-zinc-500 aria-invalid:border-red-500 dark:placeholder:text-zinc-400";
+  "input min-w-0 px-2 text-center font-semibold tabular-nums placeholder:font-normal placeholder:text-zinc-500 aria-invalid:border-red-500 dark:placeholder:text-zinc-400";
 
 export function SetRow({
   index,
@@ -22,6 +21,7 @@ export function SetRow({
   onTouch,
   onToggleDetails,
   onConfirm,
+  onRemove,
   dispatch,
 }: {
   index: number;
@@ -39,6 +39,7 @@ export function SetRow({
   onTouch: () => void;
   onToggleDetails: () => void;
   onConfirm: () => void;
+  onRemove: () => void;
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
   const done = Boolean(row.done) && !isPending(row);
@@ -117,7 +118,7 @@ export function SetRow({
             if (done) dispatch({ type: "unconfirm", index });
             else onConfirm();
           }}
-          className={`flex h-11 items-center justify-center rounded-xl border-2 transition-colors ${
+          className={`flex h-11 items-center justify-center rounded-xl border-2 transition-colors motion-reduce:transition-none ${
             done
               ? "border-emerald-600 bg-emerald-600 text-white"
               : "border-indigo-600/40 text-indigo-600 dark:border-indigo-400/50 dark:text-indigo-400"
@@ -137,6 +138,7 @@ export function SetRow({
           </svg>
         </button>
         <button
+          id={`options-${index}`}
           type="button"
           aria-label={`Mais opções: ${name}`}
           aria-expanded={expanded}
@@ -171,11 +173,7 @@ export function SetRow({
           name={name}
           removable={removable}
           onRir={(rir) => dispatch({ type: "updateRow", index, patch: { rir } })}
-          onRemove={() => {
-            // The next set takes this place: its options must not open.
-            onToggleDetails();
-            dispatch({ type: "removeRow", index });
-          }}
+          onRemove={onRemove}
         />
       )}
     </div>
