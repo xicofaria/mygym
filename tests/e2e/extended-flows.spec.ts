@@ -105,13 +105,16 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
     .slice(0, 10);
   await login(page, OWNER);
   await page.goto("/workouts/templates");
-  await page.getByRole("button", { name: "+ Novo modelo" }).click();
+  await page.getByRole("link", { name: "+ Novo modelo" }).click();
 
   const form = page.locator("form").filter({ hasText: "Nome do modelo" });
   await form.getByLabel("Nome do modelo").fill(name);
-  await form.getByRole("button", { name: "Supino com barra", exact: true }).click();
-  await form.getByLabel("Exercícios").fill("squat");
-  await form.getByRole("button", { name: "Agachamento com barra", exact: true }).click();
+  await form.getByRole("button", { name: "+ Adicionar exercício" }).click();
+  const sheet = page.getByRole("dialog", { name: "Escolher exercícios" });
+  await sheet.getByRole("button", { name: "Supino com barra", exact: true }).click();
+  await sheet.getByLabel("Pesquisar exercício").fill("squat");
+  await sheet.getByRole("button", { name: "Agachamento com barra", exact: true }).click();
+  await sheet.getByRole("button", { name: "Concluir (2)" }).click();
   await form.getByRole("button", { name: "Guardar modelo" }).click();
   await expect(page).toHaveURL(/\/workouts\/templates$/);
 
