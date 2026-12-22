@@ -1,17 +1,18 @@
 import { MIN_WEIGH_IN_DAYS, type WeeklyWeightChange } from "./body-progress";
 import {
   fmtDayRange,
+  fmtDuration,
   fmtKcal,
   fmtKg,
   fmtKgChange,
   fmtNumber,
-  fmtSet,
   fmtUnit,
   fmtVolume,
   plural,
 } from "./format";
 import type { SetRecord } from "./set-metrics";
-import type { WeeklyReport } from "./weekly-report";
+import { cardioText, setText } from "./set-text";
+import type { TrainingWeek, WeeklyReport } from "./weekly-report";
 import { addUtcDays, dateFromKey } from "./workout-calendar";
 
 /** Wording shared by the page and the email, so both say the same thing. */
@@ -27,11 +28,6 @@ export const TOP_RECORDS = 3;
 
 const repetitions = (reps: number) => plural(reps, "repetição", "repetições");
 
-/** "70 kg × 9", or only the repetitions when there was no load. */
-export function effortText(set: { weight: number; reps: number }): string {
-  return set.weight > 0 ? fmtSet(set) : repetitions(set.reps);
-}
-
 export function recordGainText(record: SetRecord): string {
   switch (record.type) {
     case "load":
@@ -40,9 +36,19 @@ export function recordGainText(record: SetRecord): string {
       return record.weight > 0
         ? `+${repetitions(record.gainReps)} com ${fmtKg(record.weight)}`
         : `+${repetitions(record.gainReps)}`;
+    case "time":
+      return `+${fmtDuration(record.gainS)}, a série mais longa até agora`;
     case "1rm":
       return `1RM estimado ${fmtKg(record.estimateKg)} (${fmtKgChange(record.gainKg)})`;
   }
+}
+
+export const effectiveSets = (sets: number) =>
+  plural(sets, "série efetiva", "séries efetivas");
+
+/** "2 sessões · 55 min · 6,4 km" */
+export function cardioWeekText(cardio: NonNullable<TrainingWeek["cardio"]>) {
+  return `${plural(cardio.sessions, "sessão", "sessões")} · ${cardioText(cardio)}`;
 }
 
 /** The days behind an average: without them it cannot be judged. */
@@ -70,11 +76,19 @@ export function weeklyReportEmail(
   reportUrl: string,
 ): { subject: string; text: string } {
   const { training, nutrition, weight, weighInDays } = report;
+  // A week of cardio alone has no sets, and "0 kg" would read as a failure.
+  const effort = [
+    training.sets > 0 && effectiveSets(training.sets),
+    training.volume > 0 && `${fmtVolume(training.volume)} de volume`,
+  ]
+    .filter(Boolean)
+    .join(", ");
   const lines = [
     `Olá ${name}, o teu resumo da semana passada (${weekLabel(report.fromKey)}):`,
     "",
-    `- Treinos: ${training.workouts} (${plural(training.sets, "série efetiva", "séries efetivas")}, ${fmtVolume(training.volume)} de volume)`,
+    `- Treinos: ${training.workouts}${effort ? ` (${effort})` : ""}`,
   ];
+  if (training.cardio) lines.push(`- Cardio: ${cardioWeekText(training.cardio)}`);
 
   if (nutrition.loggedDays > 0) {
     lines.push(`- Dias com alimentação registada: ${nutrition.loggedDays} de 7`);
@@ -107,7 +121,7 @@ export function weeklyReportEmail(
     lines.push("", rest > 0 ? `Recordes (os ${TOP_RECORDS} maiores de ${training.records.length}):` : "Recordes:");
     for (const record of training.records.slice(0, TOP_RECORDS)) {
       lines.push(
-        `- ${record.exercise}: ${effortText(record)} (${recordGainText(record)})`,
+        `- ${record.exercise}: ${setText(record, record.measure)} (${recordGainText(record)})`,
       );
     }
   }

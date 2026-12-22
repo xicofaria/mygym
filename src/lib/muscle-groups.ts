@@ -37,6 +37,16 @@ export function formatMuscleGroup(value: string): string {
   return LEGACY_MUSCLE_GROUP_LABELS[value.trim().toLowerCase()] ?? value;
 }
 
+/** The listed spelling of a group ("peito" → "Peito"), or the text as it is. */
+export function knownMuscleGroup(value: string): string {
+  const name = value.trim();
+  return (
+    MUSCLE_GROUP_SUGGESTIONS.find(
+      (group) => group.toLowerCase() === name.toLowerCase(),
+    ) ?? name
+  );
+}
+
 /** Trims and collapses whitespace; returns null when nothing usable is left. */
 export function normalizeGroupName(value: string): string | null {
   const trimmed = value.replace(/\s+/g, " ").trim();

@@ -4,6 +4,7 @@ import {
   type WeeklyWeightChange,
   type WeighIn,
 } from "./body-progress";
+import { fitsMeasure, isTimed, type Measure } from "./exercise-measure";
 import { round } from "./format";
 import {
   goalForDate,
@@ -14,10 +15,11 @@ import {
 import {
   countsForProgress,
   findRecord,
-  isCardio,
+  setsVolume,
   type LoggedSet,
   type SetRecord,
 } from "./set-metrics";
+import { cardioTotal, type CardioTotal } from "./set-text";
 import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
 
 /** Civil days: `fromKey` inclusive (a Monday), `toKey` exclusive. */
@@ -31,7 +33,7 @@ export type TrainingSetRow = LoggedSet & {
   dateKey: string;
   exerciseId: number;
   exercise: string;
-  muscleGroup: string | null;
+  measure: Measure;
 };
 
 export type TrainingWeek = {
@@ -39,8 +41,14 @@ export type TrainingWeek = {
   /** Working sets, without cardio. */
   sets: number;
   volume: number;
+  /** Null without any duration: old records of repetitions are not added up. */
+  cardio: (CardioTotal & { sessions: number }) | null;
   /** Biggest relative gain first. */
-  records: (SetRecord & { exerciseId: number; exercise: string })[];
+  records: (SetRecord & {
+    exerciseId: number;
+    exercise: string;
+    measure: Measure;
+  })[];
 };
 
 /**
@@ -55,14 +63,18 @@ export function summarizeTrainingWeek(
   const counted = week.filter(countsForProgress);
 
   const records: TrainingWeek["records"] = [];
-  const effective = counted.filter((row) => !isCardio(row));
+  const effective = counted.filter((row) => row.measure !== "cardio");
   for (const exerciseId of new Set(effective.map((row) => row.exerciseId))) {
-    let current = counted.filter((row) => row.exerciseId === exerciseId);
+    let current = effective.filter(
+      (row) => row.exerciseId === exerciseId && fitsMeasure(row, row.measure),
+    );
+    if (current.length === 0) continue;
     let before = rows.filter(
       (row) =>
         row.exerciseId === exerciseId &&
         row.dateKey < window.fromKey &&
-        countsForProgress(row),
+        countsForProgress(row) &&
+        fitsMeasure(row, row.measure),
     );
     if (before.length === 0) {
       // Started this week: its first session is the mark the others can beat.
@@ -75,20 +87,26 @@ export function summarizeTrainingWeek(
       before = current.filter((row) => row.workoutId === first.workoutId);
       current = current.filter((row) => row.workoutId !== first.workoutId);
     }
-    const record = findRecord(before, current);
-    if (record) {
-      const { exercise } = before[0];
-      records.push({ ...record, exerciseId, exercise });
-    }
+    const { exercise, measure } = before[0];
+    const record = findRecord(before, current, measure);
+    if (record) records.push({ ...record, exerciseId, exercise, measure });
   }
 
+  const cardio = counted.filter(
+    (row) => row.measure === "cardio" && isTimed(row),
+  );
   return {
     // Two sessions on one date are two workouts, even if only warm-ups.
     workouts: new Set(week.map((row) => row.workoutId)).size,
     sets: effective.length,
-    volume: round(
-      counted.reduce((sum, row) => sum + row.reps * row.weight, 0),
-    ),
+    volume: setsVolume(counted),
+    cardio:
+      cardio.length === 0
+        ? null
+        : {
+            sessions: new Set(cardio.map((row) => row.workoutId)).size,
+            ...cardioTotal(cardio),
+          },
     records: records.sort(
       (a, b) =>
         // Subtracting would give NaN between two infinite gains.

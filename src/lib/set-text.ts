@@ -61,24 +61,19 @@ export function cardioText({ durationS, distanceM }: CardioTotal): string {
 }
 
 /**
- * The sets of one exercise in one line: "70 kg × 8 · 70 kg × 7",
- * "8 · 8 · 6 repetições". Cardio is one effort, so it is added up.
+ * The sets of one exercise in one line: "70 kg × 8, 70 kg × 7",
+ * "8, 8, 6 repetições". Cardio is one effort, so it is added up.
  */
 export function setsText(sets: readonly SetValues[], measure: Measure): string {
   if (sets.length > 1) {
     if (measure === "cardio" && sets.every(isTimed))
       return cardioText(cardioTotal(sets));
-    if (sets.every((set) => !isTimed(set) && !isOldRecord(set, measure))) {
-      if (sets.every((set) => set.weight === 0))
-        return `${sets.map((set) => fmtNumber(set.reps, 0)).join(" · ")} repetições`;
-      // Here "8 repetições · +10 kg" would read as two sets.
-      if (measure === "reps")
-        return sets
-          .map((set) =>
-            set.weight > 0 ? `+${fmtSet(set)}` : setText(set, measure),
-          )
-          .join(" · ");
-    }
+    const bareReps = sets.every(
+      (set) =>
+        !isTimed(set) && !isOldRecord(set, measure) && set.weight === 0,
+    );
+    if (bareReps)
+      return `${sets.map((set) => fmtNumber(set.reps, 0)).join(", ")} repetições`;
   }
-  return sets.map((set) => setText(set, measure)).join(" · ");
+  return sets.map((set) => setText(set, measure)).join(", ");
 }

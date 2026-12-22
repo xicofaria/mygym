@@ -227,7 +227,9 @@ test("upgrading a populated database renames in place and keeps what people type
         (101,NULL,'Prancha','core','A minha prancha',''),
         (102,NULL,'Máquina antiga','back','',''),
         (103,1,'passadeira','Cardio','Minha',''),
-        (104,1,'Hack Squat','Pernas','','');
+        (104,1,'Hack Squat','Pernas','',''),
+        (105,2,'Corrida',' cardio ','',''),
+        (106,2,'Prancha lateral','Abdominais','','Peso corporal');
       INSERT INTO workouts(id,user_id,date) VALUES (1,1,1788825600);
       INSERT INTO sets(workout_id,exercise_id,set_number,reps,weight)
         SELECT 1, id, 1, 12, 2.8 FROM exercises WHERE name IN ('Bench Press','Plank','Leg extension','passadeira');
@@ -293,8 +295,12 @@ test("upgrading a populated database renames in place and keeps what people type
     );
     assert.equal(byId.get(103)!.aliases, "Minha");
     assert.equal(byId.get(103)!.userId, 1);
-    // Its owner decides: only what nobody can edit gets a measure here.
-    assert.equal(byId.get(103)!.measure, "load");
+    // Private cardio of any account asks for a duration; nothing else private
+    // is guessed.
+    assert.equal(byId.get(103)!.measure, "cardio");
+    assert.equal(byId.get(105)!.measure, "cardio");
+    assert.equal(byId.get(104)!.measure, "load");
+    assert.equal(byId.get(106)!.measure, "load");
     assert.equal(byId.get(idOf("Plank"))!.measure, "time");
     assert.equal(byId.get(101)!.measure, "time");
 

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { fmtDate } from "@/lib/format";
 import { countsForProgress } from "@/lib/set-metrics";
-import { effortText } from "@/lib/weekly-report-text";
+import type { Measure, SetValues } from "@/lib/exercise-measure";
+import { setText } from "@/lib/set-text";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
 import { deleteWorkout } from "@/app/(app)/workouts/actions";
 import { DeleteButton } from "./delete-button";
@@ -66,10 +67,11 @@ export function WorkoutCard({
               </svg>
             </Link>
             <SetLine
+              measure={g.measure}
               label="Aquecimento"
               sets={g.sets.filter((s) => !countsForProgress(s))}
             />
-            <SetLine sets={g.sets.filter(countsForProgress)} />
+            <SetLine measure={g.measure} sets={g.sets.filter(countsForProgress)} />
           </li>
         ))}
       </ul>
@@ -85,9 +87,11 @@ export function WorkoutCard({
 
 function SetLine({
   sets,
+  measure,
   label,
 }: {
-  sets: { weight: number; reps: number }[];
+  sets: SetValues[];
+  measure: Measure;
   label?: string;
 }) {
   if (sets.length === 0) return null;
@@ -95,7 +99,7 @@ function SetLine({
     <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
       {label && <span className="italic">{label}:</span>}
       {sets.map((s, i) => (
-        <span key={i}>{effortText(s)}</span>
+        <span key={i}>{setText(s, measure)}</span>
       ))}
     </div>
   );
