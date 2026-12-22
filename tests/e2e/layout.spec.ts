@@ -95,6 +95,6 @@ test("o Início mostra os dois últimos treinos e o caminho para todos", async (
     /09\/01\/2026/,
     /07\/01\/2026/,
   ]);
-  await page.getByRole("link", { name: "Todos", exact: true }).click();
+  await page.getByRole("link", { name: "Ver todos", exact: true }).click();
   await expect(page.locator("[data-workout-id]")).toHaveCount(3);
 });
