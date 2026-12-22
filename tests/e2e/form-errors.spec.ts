@@ -26,19 +26,22 @@ test("medidas, modelos e conta assinalam o campo inválido e focam o primeiro", 
   await expect(height).toHaveAccessibleDescription(/altura em centímetros/);
 
   await page.goto("/workouts/templates");
-  await page.getByRole("button", { name: "+ Novo modelo" }).click();
+  await page.getByRole("link", { name: "+ Novo modelo" }).click();
   const saveTemplate = page.getByRole("button", { name: "Guardar modelo" });
   const templateName = page.getByLabel("Nome do modelo");
-  const search = page.getByLabel("Exercícios");
+  const add = page.getByRole("button", { name: "+ Adicionar exercício" });
   await saveTemplate.click();
   await expect(templateName).toBeFocused();
   await expect(templateName).toHaveAccessibleDescription("Dá um nome ao modelo.");
   await templateName.fill("Pernas");
   await saveTemplate.click();
-  await expect(search).toBeFocused();
-  await expect(search).toHaveAccessibleDescription("Escolhe pelo menos um exercício.");
+  await expect(add).toBeFocused();
+  await expect(add).toHaveAccessibleDescription("Escolhe pelo menos um exercício.");
+  await add.click();
   await page.getByRole("button", { name: "Supino com barra", exact: true }).click();
-  await expect(search).not.toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Escolhe pelo menos um exercício.")).toHaveCount(0);
+  await expect(page.locator("[data-exercise]")).toContainText("Supino com barra");
 
   await page.goto("/conta");
   const current = page.locator("#current-password");

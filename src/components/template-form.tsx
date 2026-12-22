@@ -1,139 +1,255 @@
 "use client";
 
-import { useState } from "react";
-import { FormError, FormField, useFieldErrors } from "@/components/form-field";
-import { createTemplate } from "@/app/(app)/workouts/templates/actions";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  createTemplate,
+  updateTemplate,
+} from "@/app/(app)/workouts/templates/actions";
 import {
   labelOwnDuplicates,
-  matchesExercise,
   type SearchableExercise,
 } from "@/lib/exercise-catalog";
-import { plural } from "@/lib/format";
+import { showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
+import { useUnsavedGuard } from "./calories/use-unsaved-guard";
+import { FormError, FormField, useFieldErrors } from "./form-field";
+import { TemplateExerciseSheet } from "./template-exercise-sheet";
+
+type RowAction = "up" | "down" | "remove";
+
+const ROW_ACTIONS: { action: RowAction; verb: string; path: string }[] = [
+  { action: "up", verb: "Subir", path: "m6 15 6-6 6 6" },
+  { action: "down", verb: "Descer", path: "m6 9 6 6 6-6" },
+  { action: "remove", verb: "Remover", path: "M6 6l12 12M18 6 6 18" },
+];
 
 export function TemplateForm({
+  template,
+  initialExerciseIds = [],
   exercises: catalog,
+  favoriteIds,
+  recentIds,
 }: {
+  /** Absent when creating. */
+  template?: { id: number; name: string };
+  initialExerciseIds?: number[];
   exercises: SearchableExercise[];
+  favoriteIds: number[];
+  recentIds: number[];
 }) {
+  const router = useRouter();
   const exercises = labelOwnDuplicates(catalog);
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [search, setSearch] = useState("");
-  const [chosen, setChosen] = useState<number[]>([]);
-  const { pending, error, setError, run } = useAction();
+  const initialIds = [...new Set(initialExerciseIds)];
+  const [name, setName] = useState(template?.name ?? "");
+  const [chosen, setChosen] = useState<number[]>(initialIds);
+  const [picking, setPicking] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const { pending, error, run } = useAction("O que escreveste continua aqui.");
   const fields = useFieldErrors({
     name: (value) => (value.trim() ? null : "Dá um nome ao modelo."),
-    search: () =>
+    exercises: () =>
       chosen.length > 0 ? null : "Escolhe pelo menos um exercício.",
   });
 
-  if (!open) {
-    return (
-      <button onClick={() => setOpen(true)} className="btn-primary w-full">
-        + Novo modelo
-      </button>
-    );
+  const dirty =
+    name !== (template?.name ?? "") || chosen.join() !== initialIds.join();
+  const dirtyRef = useRef(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  useUnsavedGuard(dirtyRef, "Sair sem guardar as alterações deste modelo?");
+
+  const listRef = useRef<HTMLOListElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // The button just used can move, become disabled or disappear, which would
+  // drop keyboard focus to the top of the page.
+  const focusNext = useRef<{
+    id: number | undefined;
+    action: RowAction;
+  } | null>(null);
+  useEffect(() => {
+    const next = focusNext.current;
+    if (!next) return;
+    focusNext.current = null;
+    const row = listRef.current?.querySelector(`[data-exercise="${next.id}"]`);
+    const button =
+      row?.querySelector<HTMLButtonElement>(
+        `[data-action="${next.action}"]:not(:disabled)`,
+      ) ?? row?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    (button ?? addRef.current)?.focus();
+  }, [chosen]);
+
+  const nameOf = (id: number) =>
+    exercises.find((ex) => ex.id === id)?.name ?? "Exercício";
+
+  function act(index: number, action: RowAction) {
+    const id = chosen[index];
+    const next = chosen.filter((other) => other !== id);
+    if (action === "remove") {
+      focusNext.current = { id: next[index] ?? next[index - 1], action };
+      setAnnouncement(`${nameOf(id)} removido.`);
+    } else {
+      const position = index + (action === "up" ? -1 : 1);
+      next.splice(position, 0, id);
+      focusNext.current = { id, action };
+      setAnnouncement(
+        `${nameOf(id)}: posição ${position + 1} de ${chosen.length}.`,
+      );
+    }
+    setChosen(next);
   }
 
-  const matching = exercises.filter((ex) => matchesExercise(ex, search));
-
   function toggle(id: number) {
-    fields.clearError("search");
-    setChosen((cs) =>
-      cs.includes(id) ? cs.filter((c) => c !== id) : [...cs, id],
+    fields.clearError("exercises");
+    setChosen((ids) =>
+      ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id],
     );
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    // On success the server action redirects to /workouts/templates.
-    run(() => createTemplate({ name, exerciseIds: chosen }));
+    const input = { name, exerciseIds: chosen };
+    run(
+      () =>
+        template ? updateTemplate(template.id, input) : createTemplate(input),
+      () => {
+        showToast("Modelo guardado.");
+        router.replace("/workouts/templates");
+      },
+    );
   }
 
   return (
-    <form {...fields.formProps(submit)} className="card flex flex-col gap-3">
-      <FormField
-        name="name"
-        id="template-name"
-        label="Nome do modelo"
-        maxLength={80}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="ex.: Treino de Pernas"
-        autoFocus
-        error={fields.errors.name}
-      />
-
-      <div className="flex flex-col gap-2">
+    <>
+      <form {...fields.formProps(submit)} className="flex flex-col gap-4">
         <FormField
-          name="search"
-          id="template-search"
-          label={
-            chosen.length > 0
-              ? `Exercícios (${plural(chosen.length, "escolhido", "escolhidos")})`
-              : "Exercícios"
-          }
-          type="search"
-          required={false}
-          error={fields.errors.search}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          // Enter only searches; it must not save a half-built model.
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.preventDefault();
-          }}
-          placeholder="Nome, músculo ou equipamento"
+          name="name"
+          id="template-name"
+          label="Nome do modelo"
+          maxLength={80}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="ex.: Superior A"
+          autoComplete="off"
+          error={fields.errors.name}
         />
-        <div className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-xl border border-black/10 p-1.5 dark:border-white/10">
-          {matching.length === 0 && (
-            <p role="status" className="px-3 py-2 text-sm text-zinc-500">
-              Sem resultados. Experimenta outro nome.
+
+        <section
+          aria-labelledby="template-exercises"
+          className="flex flex-col gap-2"
+        >
+          <div>
+            <h2 id="template-exercises" className="text-sm font-semibold">
+              {chosen.length > 0
+                ? `Exercícios (${chosen.length})`
+                : "Exercícios"}
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Pela ordem em que treinas. Começar pelos mais pesados costuma
+              resultar melhor.
+            </p>
+          </div>
+          {chosen.length > 0 && (
+            <ol
+              ref={listRef}
+              className="divide-y divide-black/5 rounded-2xl border border-black/10 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-zinc-900"
+            >
+              {chosen.map((id, index) => (
+                <li
+                  key={id}
+                  data-exercise={id}
+                  className="flex items-center gap-2 py-1 pr-1 pl-3"
+                >
+                  <span className="w-5 shrink-0 text-sm text-zinc-500 tabular-nums dark:text-zinc-400">
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm font-medium break-words">
+                    {nameOf(id)}
+                  </span>
+                  <span className="flex shrink-0">
+                    {ROW_ACTIONS.map(({ action, verb, path }) => (
+                      <button
+                        key={action}
+                        type="button"
+                        data-action={action}
+                        aria-label={`${verb} ${nameOf(id)}`}
+                        disabled={
+                          (action === "up" && index === 0) ||
+                          (action === "down" && index === chosen.length - 1)
+                        }
+                        onClick={() => act(index, action)}
+                        className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-zinc-600 transition-colors hover:bg-black/5 disabled:cursor-default disabled:opacity-25 dark:text-zinc-300 dark:hover:bg-white/10"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="h-5 w-5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d={path} />
+                        </svg>
+                      </button>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <button
+            ref={addRef}
+            type="button"
+            name="exercises"
+            aria-describedby={
+              fields.errors.exercises ? "template-exercises-error" : undefined
+            }
+            onClick={() => setPicking(true)}
+            className="btn-ghost w-full"
+          >
+            {chosen.length > 0
+              ? "+ Adicionar outro exercício"
+              : "+ Adicionar exercício"}
+          </button>
+          {fields.errors.exercises && (
+            <p
+              id="template-exercises-error"
+              role="alert"
+              className="text-sm font-medium text-red-700 dark:text-red-400"
+            >
+              {fields.errors.exercises}
             </p>
           )}
-          {matching.map((ex) => {
-            const idx = chosen.indexOf(ex.id);
-            const active = idx !== -1;
-            return (
-              <button
-                key={ex.id}
-                type="button"
-                onClick={() => toggle(ex.id)}
-                className={`flex min-h-11 items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-                  active
-                    ? "bg-indigo-600 text-white"
-                    : "hover:bg-black/5 dark:hover:bg-white/10"
-                }`}
-              >
-                <span>{ex.name}</span>
-                {active && (
-                  <span className="text-xs font-semibold opacity-80">
-                    #{idx + 1}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+          <p role="status" className="sr-only">
+            {announcement}
+          </p>
+        </section>
 
-      <FormError message={error} />
-
-      <div className="flex gap-2">
-        <button type="submit" className="btn-primary flex-1" disabled={pending}>
+        {template && (
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Os treinos já registados não mudam. Os dias planeados com este
+            modelo passam a usar a lista nova.
+          </p>
+        )}
+        <FormError message={error} />
+        <button type="submit" className="btn-primary w-full" disabled={pending}>
           {pending ? "A guardar…" : "Guardar modelo"}
         </button>
-        <button
-          type="button"
-          className="btn-ghost"
-          onClick={() => {
-            setOpen(false);
-            setError("");
-          }}
-        >
-          Cancelar
-        </button>
-      </div>
-    </form>
+      </form>
+
+      {/* Outside the form: Enter in its search must not save the template. */}
+      <TemplateExerciseSheet
+        open={picking}
+        exercises={exercises}
+        chosen={chosen}
+        favoriteIds={favoriteIds}
+        recentIds={recentIds}
+        onToggle={toggle}
+        onClose={() => setPicking(false)}
+      />
+    </>
   );
 }
