@@ -1,5 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
+import { uncovered } from "./uncovered";
 
 // Every test uses its own new account, so nothing reaches the shared seed day.
 const today = () =>
@@ -358,14 +359,6 @@ test("enquanto outro dia carrega não se altera o que está no ecrã, e editar m
   expect(await entriesOf(email, today())).toHaveLength(1);
   expect(await entriesOf(email, daysAgo(1))).toHaveLength(0);
 });
-
-/** Really tappable: on screen and with nothing fixed over its centre. */
-const uncovered = (locator: Locator) =>
-  locator.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-    return top !== null && (element === top || element.contains(top));
-  });
 
 test("no primeiro acesso, «+ Adicionar comida» não tapa «Guardar meta», nem depois de um erro", async ({ page }) => {
   await registerFreshAccount(page);

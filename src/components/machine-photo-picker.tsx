@@ -183,7 +183,7 @@ export function MachinePhotoPicker({
           <img
             src={preview}
             alt="Fotografia da máquina a identificar"
-            className="max-h-40 w-full rounded-xl bg-black/5 object-contain"
+            className="h-40 w-full rounded-xl bg-black/5 object-contain"
           />
           {!noMatch && <p className="text-xs text-zinc-600 dark:text-zinc-400">
             Ao analisar, envias esta imagem{" "}

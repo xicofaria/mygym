@@ -124,7 +124,7 @@ export function ProductPhotoSection({
           <img
             src={preview}
             alt="Fotografia do produto"
-            className="mt-3 max-h-40 w-full rounded-xl bg-black/5 object-contain dark:bg-white/5"
+            className="mt-3 h-40 w-full rounded-xl bg-black/5 object-contain dark:bg-white/5"
             referrerPolicy="no-referrer"
           />
         )}
