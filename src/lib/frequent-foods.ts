@@ -1,5 +1,6 @@
 import {
   applyDiaryPortion,
+  portionQuantity,
   productSchema,
   scaleNutrition,
   servingQuantity,
@@ -13,7 +14,9 @@ type Consumed = { snapshot: EntrySnapshot; quantity: number };
  * What logging a past entry again records. A product still in the catalogue
  * brings its current nutrition, so that correcting a label also corrects the
  * shortcut; an archived one keeps the values it was consumed with. The way it
- * was counted, and the unit weight reviewed back then, are kept.
+ * was counted, and the unit weight reviewed back then, are kept. When that count
+ * no longer fits (60 servings of a serving that now weighs 200 g pass the limit),
+ * the entry is repeated exactly as it was.
  */
 export function repeatEntry(
   entry: Consumed,
@@ -27,13 +30,17 @@ export function repeatEntry(
   const { portion, details } = snapshot;
   const asWeight = { snapshot: product, quantity };
   if (!portion) return asWeight;
-  if (portion.mode === "serving")
-    return servingQuantity(product.details) === null
-      ? asWeight
-      : applyDiaryPortion(product, quantity, {
+  if (portion.mode === "serving") {
+    if (servingQuantity(product.details) === null) return asWeight;
+    return Number.isFinite(
+      portionQuantity(portion.amount, "serving", product.details),
+    )
+      ? applyDiaryPortion(product, quantity, {
           mode: "serving",
           amount: portion.amount,
-        });
+        })
+      : { snapshot, quantity };
+  }
   const [unitQuantity, estimated] =
     portion.mode === "pieces"
       ? [details.pieceQuantity, details.pieceEstimated]

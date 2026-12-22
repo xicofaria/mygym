@@ -65,7 +65,7 @@ type ProposedFields = Pick<
 
 export type ProductFormAction =
   | { type: "name" | "brand"; value: string }
-  /** `chosen` is given for an Open Food Facts match, which needs reconfirming. */
+  /** `chosen` is given for an Open Food Facts match. */
   | { type: "propose"; fields: ProposedFields; chosen?: ProductCandidate }
   | { type: "invalidate" }
   | { type: "reference"; next: NutritionReference; convert: boolean }
@@ -105,7 +105,8 @@ export function productFormReducer(
         ...state,
         ...action.fields,
         nutritionChanged: true,
-        ...(action.chosen ? { chosen: action.chosen, confirmed: false } : {}),
+        confirmed: false,
+        ...(action.chosen ? { chosen: action.chosen } : {}),
       };
     case "invalidate":
       return { ...state, chosen: null, confirmed: false };

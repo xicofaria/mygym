@@ -50,7 +50,7 @@ test("a converted reference rescales values and a unit swap drops portion weight
   assert.equal(state.nutritionChanged, true);
 });
 
-test("only an Open Food Facts match resets the confirmation it needs", () => {
+test("any proposed values need their own confirmation", () => {
   const confirmed = productFormReducer(initialProductFormState(undefined), {
     type: "confirm",
     value: true,
@@ -66,7 +66,7 @@ test("only an Open Food Facts match resets the confirmation it needs", () => {
   };
   assert.equal(
     productFormReducer(confirmed, { type: "propose", fields }).confirmed,
-    true,
+    false,
   );
   const chosen = {
     ...fields,

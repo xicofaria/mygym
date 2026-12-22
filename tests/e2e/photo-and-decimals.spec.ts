@@ -1,5 +1,6 @@
 import { chooseExercise } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
+import { uncovered } from "./uncovered";
 
 async function login(page: Page) {
   await page.goto("/login");
@@ -99,6 +100,10 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
   });
   await upload(page);
   expect(calls).toBe(0);
+  // Brought up by itself, clear of the save bar and the navigation.
+  await expect
+    .poll(() => uncovered(page.getByRole("button", { name: "Analisar fotografia" })))
+    .toBe(true);
   await page.getByRole("button", { name: "Analisar fotografia" }).click();
   await expect(
     page.getByText("Confirma o exercício", { exact: true }),

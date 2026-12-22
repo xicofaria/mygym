@@ -36,7 +36,7 @@ import {
   lisbonHour,
 } from "@/lib/format";
 import type { ReferenceWeight } from "@/lib/protein-goal";
-import { showToast } from "@/lib/toast";
+import { holdToast, releaseToast, showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
 import { FoodProductForm } from "./food-product-form";
 import { AddFoodSheet, type SheetStep } from "./calories/add-food-sheet";
@@ -52,6 +52,7 @@ import { GoalForm } from "./calories/goal-form";
 import { MealList } from "./calories/meal-list";
 import { OverviewTab } from "./calories/overview-tab";
 import { ProductCatalogue } from "./calories/product-catalogue";
+import { useLisbonToday } from "./calories/use-lisbon-today";
 import { useSheetHistory } from "./calories/use-sheet-history";
 import { useUnsavedGuard } from "./calories/use-unsaved-guard";
 
@@ -60,7 +61,7 @@ export function CaloriesTracker({
   data,
   frequent,
   date,
-  today,
+  today: renderedToday,
   period,
   provider,
   weight,
@@ -83,6 +84,8 @@ export function CaloriesTracker({
     "Os campos foram mantidos; tenta novamente.",
   );
   const [navigating, startNavigation] = useTransition();
+  /** While another day loads, the one on screen is no longer the one named above. */
+  const busy = pending || navigating;
   // Shown ahead of the data so that quick taps on the arrows add up.
   const [shownDate, showDate] = useOptimistic(date);
   const [editor, setEditor] = useState<Partial<FoodProduct> | null>(null);
@@ -107,12 +110,27 @@ export function CaloriesTracker({
   const { editing } = draft;
   const history = useSheetHistory(() => requestCloseSheet(true));
 
+  const today = useLisbonToday(renderedToday, (newDay) => {
+    if (date !== renderedToday) return router.refresh();
+    // Something half filled stays where it was; the sheet then names its day.
+    if (sheet && draft.touched) return;
+    const reopen = sheet === "pick";
+    if (sheet) setSheet(null);
+    void history.leave().then(() => moveToDay(newDay, reopen));
+  });
+
   useEffect(() => {
     if (!pending) writingRef.current = false;
   }, [pending]);
   useEffect(() => {
     dirtyRef.current = sheet !== null && draft.touched;
   }, [sheet, draft.touched]);
+  useEffect(() => {
+    // The sheet covers the toast: its time only counts while it can be used.
+    if (!sheet) return;
+    holdToast();
+    return releaseToast;
+  }, [sheet]);
   useUnsavedGuard(dirtyRef, "Sair e descartar o que escreveste?");
   useEffect(() => {
     if (!openGoal) return;
@@ -153,10 +171,10 @@ export function CaloriesTracker({
   }, [addRequested]);
   useEffect(() => {
     // A disabled control cannot take focus, so wait for the write to settle.
-    if (sheet || pending || !returnFocusRef.current) return;
+    if (sheet || pending || navigating || !returnFocusRef.current) return;
     returnFocusRef.current.focus();
     returnFocusRef.current = null;
-  }, [sheet, pending]);
+  }, [sheet, pending, navigating]);
   useEffect(() => {
     // The message sits at the top; most actions are further down the page.
     if (error && !sheet) errorRef.current?.scrollIntoView({ block: "center" });
@@ -173,6 +191,15 @@ export function CaloriesTracker({
     startNavigation(() => {
       showDate(nextDate);
       router.push(`/calories?date=${nextDate}&period=${nextPeriod}`);
+    });
+  }
+  function moveToDay(day: string, openAdd: boolean) {
+    startNavigation(() => {
+      showDate(day);
+      router.replace(
+        `/calories?date=${day}&period=${period}${openAdd ? "&add=1" : ""}`,
+        { scroll: false },
+      );
     });
   }
   function save(
@@ -216,6 +243,10 @@ export function CaloriesTracker({
     return history.leave();
   }
   function startEntry() {
+    // Still on the day that was today when the page was rendered.
+    const now = lisbonDateKey();
+    if (date === renderedToday && now > renderedToday)
+      return moveToDay(now, true);
     dispatch({ type: "start", meal: currentMeal() });
     openSheet("pick", addButtonRef.current);
   }
@@ -243,7 +274,7 @@ export function CaloriesTracker({
   ) {
     rememberMeal(meal);
     showToast(
-      `Registado em ${meal}: ${name}.${created.reopened ? " Dia reaberto." : ""}`,
+      `Registado em ${meal}${date === lisbonDateKey() ? "" : ` de ${fmtDate(date)}`}: ${name}.${created.reopened ? " Dia reaberto." : ""}`,
       {
         label: "Anular",
         done: "Registo anulado.",
@@ -252,7 +283,11 @@ export function CaloriesTracker({
             id: created.id,
             completeDay: created.reopened,
           });
-          if (!result.error) router.refresh();
+          if (!result.error) {
+            router.refresh();
+            // The toast leaves with the button that had the focus.
+            addButtonRef.current?.focus({ preventScroll: true });
+          }
           return result;
         },
       },
@@ -288,7 +323,8 @@ export function CaloriesTracker({
           quantity: amount,
           portion: draftPortion(draft, details),
           meal: draft.meal,
-          date,
+          // The day on screen can change under an open edit.
+          date: editing?.date ?? date,
         });
         if ("id" in result) saved = result;
         return result;
@@ -373,7 +409,7 @@ export function CaloriesTracker({
     openSheet("quantity", addButtonRef.current);
   }
   return (
-    <div aria-busy={pending || navigating} className="flex flex-col gap-5">
+    <div aria-busy={busy} className="flex flex-col gap-5">
       <header>
         <h1 className="text-2xl font-bold">Calorias</h1>
         <p className="text-sm text-zinc-500">
@@ -402,7 +438,7 @@ export function CaloriesTracker({
         ))}
       </div>
       {error && !sheet && (
-        <p ref={errorRef} role="alert" className="text-sm text-red-600">
+        <p ref={errorRef} role="alert" className="text-sm text-red-700 dark:text-red-400">
           {error}
         </p>
       )}
@@ -419,15 +455,16 @@ export function CaloriesTracker({
             goal={goal}
             laterGoalFrom={goal ? null : (data.goals[0]?.effectiveFrom ?? null)}
             entryCount={entries.length}
+            unreadable={data.unreadableDates.filter((d) => d === date).length}
             complete={complete}
-            pending={pending}
+            pending={busy}
             goalDetailsRef={goalDetailsRef}
             goalFieldRef={goalFieldRef}
             onToggleComplete={toggleComplete}
           />
           <MealList
             entries={entries}
-            pending={pending}
+            pending={busy}
             onEdit={(entry, trigger) => {
               dispatch({ type: "edit", entry });
               openSheet("quantity", trigger);
@@ -436,6 +473,16 @@ export function CaloriesTracker({
               if (window.confirm("Eliminar este consumo?")) removeEntry(entry);
             }}
           />
+          {/* Before the goal form: sticky, it would cover its save button. */}
+          <button
+            ref={addButtonRef}
+            type="button"
+            className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 min-h-12 w-full shadow-lg"
+            disabled={busy}
+            onClick={startEntry}
+          >
+            + Adicionar comida
+          </button>
           <GoalForm
             date={date}
             today={today}
@@ -443,7 +490,7 @@ export function CaloriesTracker({
             currentGoal={currentGoal}
             weight={weight}
             openGoal={openGoal}
-            pending={pending}
+            pending={busy}
             goalDetailsRef={goalDetailsRef}
             goalFieldRef={goalFieldRef}
             onSave={(goal) =>
@@ -453,15 +500,6 @@ export function CaloriesTracker({
               )
             }
           />
-          <button
-            ref={addButtonRef}
-            type="button"
-            className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 min-h-12 w-full shadow-lg"
-            disabled={pending || navigating}
-            onClick={startEntry}
-          >
-            + Adicionar comida
-          </button>
         </>
       )}
       <AddFoodSheet
@@ -473,7 +511,7 @@ export function CaloriesTracker({
         dispatch={dispatch}
         derived={derived}
         provider={provider}
-        pending={pending}
+        pending={busy}
         error={error}
         onRequestClose={() => requestCloseSheet()}
         onStep={setSheet}

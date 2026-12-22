@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
+import { uncovered } from "./uncovered";
 
 // Every test uses its own new account, so nothing reaches the shared seed day.
 const today = () =>
@@ -65,6 +66,7 @@ test("um alimento frequente regista-se num toque a partir do painel e anula-se",
   await page.getByRole("button", { name: "Anular", exact: true }).click();
   const undoRequest = await undo;
   await expect(toast(page, "Registo anulado.")).toBeVisible();
+  await expect(add(page)).toBeFocused();
   await expect(article(page, "Arroz rápido")).toHaveCount(0);
   expect(await entriesOf(email, today())).toHaveLength(0);
   const [kept] = await entriesOf(email, daysAgo(1));
@@ -81,6 +83,26 @@ test("um alimento frequente regista-se num toque a partir do painel e anula-se",
   });
   await other.close();
   expect(await entriesOf(email, daysAgo(1))).toHaveLength(1);
+});
+
+test("um registo danificado ou uma porção que deixou de caber não derrubam o diário nem o painel", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const serving = (quantity: number) => ({ ...noDetails, nutritionReference: { kind: "serving", quantity, unit: "g", origin: "label" } });
+  await habit(email, "Drageia de vitamina", [0, 1], serving(1));
+  await habit(email, "Registo partido", [0]);
+  const owned = "user_id = (SELECT id FROM users WHERE email = ?)";
+  await queryE2e(`UPDATE food_entries SET snapshot = '{' WHERE snapshot LIKE '%Registo partido%' AND ${owned}`, [email]);
+  await queryE2e(`UPDATE food_entries SET quantity = 60, snapshot = json_set(snapshot, '$.portion', json('{"mode":"serving","amount":60}')) WHERE snapshot LIKE '%Drageia%' AND ${owned}`, [email]);
+  await queryE2e(`UPDATE food_products SET details = ? WHERE name = 'Drageia de vitamina' AND ${owned}`, [JSON.stringify(serving(200)), email]);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Hoje", exact: true })).toContainText("1 registo danificado fora dos totais.");
+  await page.goto("/calories");
+  await expect(page.getByText("1 registo danificado fora dos totais.", { exact: true })).toBeVisible();
+  await expect(article(page, "Drageia de vitamina")).toHaveCount(1);
+  await add(page).click();
+  await frequent(page, "Drageia de vitamina").click();
+  await expect(article(page, "Drageia de vitamina")).toHaveCount(2);
+  await expect(article(page, "Drageia de vitamina").first()).toContainText("60 porções");
 });
 
 test("num dia passado a folha diz a data, sugere a primeira refeição vazia e a meta desse dia mantém-se", async ({ page }) => {
@@ -229,15 +251,169 @@ test("a primeira fotografia espera pelo aviso; as seguintes são analisadas logo
   expect(requests).toBe(2);
 });
 
+/** An account on this device that already sent one photo. */
+async function consentToPhotos(page: Page, email: string) {
+  const [user] = await queryE2e("SELECT id FROM users WHERE email = ?", [email]);
+  await page.evaluate((id) => localStorage.setItem(`gym-tracker:food-photo-consent:user-${id}`, "openai"), Number(user.id));
+}
+
+test("retirar o consentimento enquanto a fotografia é preparada impede o envio", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      setTimeout(() => original.apply(this, args), 700);
+    };
+  });
+  await consentToPhotos(page, await registerFreshAccount(page));
+  let requests = 0;
+  await page.route("**/api/calories/recognize", (route) => { requests++; return route.abort(); });
+  await page.goto("/calories");
+  await firstProduct(page);
+  await page.getByText("Saber mais", { exact: true }).click();
+  await choosePhoto(page);
+  await page.getByRole("button", { name: "Perguntar antes de enviar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Analisar alimento", exact: true })).toBeEnabled();
+  expect(requests).toBe(0);
+});
+
+test("a resposta da IA não substitui o que se escreveu entretanto sem um toque", async ({ page }) => {
+  await consentToPhotos(page, await registerFreshAccount(page));
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/api/calories/recognize", async (route) => {
+    expect(route.request().headers()["x-ai-provider"]).toBe("openai");
+    await held;
+    await route.fulfill({ json: {
+      product: { name: "Nome da IA", brand: "", unit: "g", nutrients: nutrients(321), details: noDetails },
+      explanation: "Estimativa.", candidates: [],
+    } });
+  });
+  await page.goto("/calories");
+  await firstProduct(page);
+  await choosePhoto(page);
+  await expect(page.getByLabel("Análise IA em curso")).toBeVisible();
+  const name = page.getByLabel("Nome do alimento", { exact: true });
+  const kcal = page.getByLabel("Energia (kcal) por 100", { exact: true });
+  await name.fill("Nome meu");
+  await kcal.fill("100");
+  answer();
+  const use = page.getByRole("button", { name: "Usar valores da IA", exact: true });
+  await expect(use).toBeVisible();
+  await expect(name).toHaveValue("Nome meu");
+  await expect(kcal).toHaveValue("100");
+  await use.click();
+  await expect(name).toHaveValue("Nome da IA");
+  await expect(kcal).toHaveValue("321");
+  await expect(use).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+});
+
+test("uma app aberta desde a véspera passa para o novo dia e não esconde a data do registo", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Papas da véspera", [1]);
+  await page.goto("/calories");
+  // Only the browser moves on: the server still answers with its own today,
+  // which is what a page rendered the day before looks like.
+  await page.clock.setFixedTime(new Date(`${daysAgo(-1)}T09:00:00Z`));
+  const moved = page.waitForRequest((request) => request.url().includes(`date=${daysAgo(-1)}`));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await moved;
+  await expect(add(page)).toBeEnabled();
+  const reopened = page.waitForRequest((request) => request.url().includes(`date=${daysAgo(-1)}`) && request.url().includes("add=1"));
+  await add(page).click();
+  await reopened;
+  const [year, month, day] = today().split("-");
+  await expect(sheet(page).getByRole("heading", { name: `Adicionar a ${day}/${month}/${year}`, exact: true })).toBeVisible();
+  await frequent(page, "Papas da véspera").click();
+  await expect(toast(page, `de ${day}/${month}/${year}: Papas da véspera.`)).toBeVisible();
+});
+
+test("enquanto outro dia carrega não se altera o que está no ecrã, e editar mantém o dia do consumo", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Ovo de hoje", [0]);
+  await page.goto("/calories");
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/calories?date=${daysAgo(1)}*`, async (route) => { await held; await route.continue(); });
+  await page.getByRole("button", { name: "Dia anterior", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Concluir registo do dia", exact: true })).toBeDisabled();
+  await expect(article(page, "Ovo de hoje").getByRole("button", { name: "Editar consumo", exact: true })).toBeDisabled();
+  release();
+  await expect(article(page, "Ovo de hoje")).toHaveCount(0);
+  await page.getByRole("button", { name: "Dia seguinte", exact: true }).click();
+
+  // The product editor outlives the sheet, so the day can change under the edit.
+  await article(page, "Ovo de hoje").getByRole("button", { name: "Editar consumo", exact: true }).click();
+  await page.getByRole("button", { name: "Escolher outro alimento", exact: true }).click();
+  await sheet(page).getByRole("button", { name: "Criar ou fotografar", exact: true }).click();
+  await page.getByLabel("Nome do alimento", { exact: true }).fill("Tosta");
+  await page.getByLabel("Energia (kcal) por 100", { exact: true }).fill("200");
+  await page.getByRole("button", { name: "Diário", exact: true }).click();
+  await page.getByRole("button", { name: "Dia anterior", exact: true }).click();
+  await expect(article(page, "Ovo de hoje")).toHaveCount(0);
+  await page.getByRole("button", { name: "Produtos", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar produto", exact: true }).click();
+  await page.getByLabel("Quantidade consumida").fill("50");
+  await page.getByRole("button", { name: "Guardar consumo", exact: true }).click();
+  await expect(toast(page, "Consumo atualizado.")).toBeVisible();
+  expect(await entriesOf(email, today())).toHaveLength(1);
+  expect(await entriesOf(email, daysAgo(1))).toHaveLength(0);
+});
+
+test("no primeiro acesso, «+ Adicionar comida» não tapa «Guardar meta», nem depois de um erro", async ({ page }) => {
+  await registerFreshAccount(page);
+  const save = page.getByRole("button", { name: "Guardar meta", exact: true });
+  for (const height of [740, 844]) {
+    await page.setViewportSize({ width: height === 740 ? 360 : 390, height });
+    await page.goto("/calories?setup=goal");
+    const kcal = page.getByRole("textbox", { name: "Meta (kcal)", exact: true });
+    await expect(kcal).toBeFocused();
+    await expect(kcal).toBeInViewport();
+    await kcal.fill("2.200");
+    await kcal.press("Enter");
+    await expect(page.getByText("Escreve 2200, sem separador de milhares.", { exact: true })).toBeVisible();
+    await save.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    expect(await uncovered(save)).toBe(true);
+    // The sticky button comes first in the page, so it never slides over the form.
+    expect((await add(page).boundingBox())!.y).toBeLessThan((await kcal.boundingBox())!.y);
+  }
+});
+
+test("uma quantidade inválida explica o limite junto ao campo", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await habit(email, "Sumo porção", [1], { ...noDetails, nutritionReference: { kind: "serving", quantity: 200, unit: "g", origin: "label" } });
+  await page.goto("/calories");
+  await add(page).click();
+  await sheet(page).getByRole("region", { name: "Os teus produtos" }).getByRole("button", { name: "Sumo porção" }).click();
+  const quantity = page.getByLabel("Quantidade consumida", { exact: true });
+  await quantity.fill("51");
+  await expect(sheet(page).getByRole("alert")).toHaveText(/O máximo por registo é 10\s000\sg: 50 porções\./);
+  await expect(quantity).toHaveAttribute("aria-invalid", "true");
+  await quantity.fill("0");
+  await expect(sheet(page).getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
+  await expect(sheet(page).getByRole("alert")).toHaveText("Escreve uma quantidade maior do que 0.");
+  await expect(quantity).toBeFocused();
+  await quantity.fill("2");
+  await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
+  await expect(article(page, "Sumo porção")).toContainText("2 porções");
+});
+
 test("uma resposta da plataforma em texto simples não mostra o erro técnico", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await registerFreshAccount(page);
   await page.goto("/calories");
   await firstProduct(page);
   await page.route("**/api/calories/recognize", (route) =>
     route.fulfill({ status: 504, contentType: "text/plain", body: "An error occurred with your deployment\n\nFUNCTION_INVOCATION_TIMEOUT" }));
   await choosePhoto(page);
-  await page.getByRole("button", { name: "Analisar alimento", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Tenta mais tarde" })).toBeVisible();
+  const analyze = page.getByRole("button", { name: "Analisar alimento", exact: true });
+  // Choosing the photo brings the next step up, without scrolling by hand.
+  await expect.poll(async () => await analyze.isVisible() && await uncovered(analyze)).toBe(true);
+  await analyze.evaluate((button: HTMLElement) => button.click());
+  const alert = page.getByRole("alert").filter({ hasText: "Tenta mais tarde" });
+  await expect(alert).toBeVisible();
+  await expect.poll(() => uncovered(alert)).toBe(true);
   await expect(page.getByText(/JSON|Unexpected|FUNCTION_/)).toHaveCount(0);
 });
 
