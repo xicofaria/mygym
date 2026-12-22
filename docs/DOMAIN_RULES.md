@@ -59,10 +59,11 @@ estão em [AGENTS.md](../AGENTS.md).
   sessions with nothing but warm-ups. RIR is never suggested or copied to the
   next set.
 - Every suggestion has a `source`. `last` follows the date and the exercise;
-  `repeat` (the workout being repeated) follows the exercise only; `own` holds
-  the person's values (un-ticked, changed with ±, or copied from a typed set)
-  and nothing replaces or removes it. Un-ticking ✓ therefore means "not saved,
-  but still mine": the values turn grey and wait.
+  `repeat` (the workout being repeated) and `adjusted` (a suggestion changed
+  with ±) follow the exercise only; `own` holds values typed, already saved or
+  copied from them, and nothing replaces or removes it. Un-ticking ✓ turns the
+  values grey, not saved: typed ones become `own`, an unchanged suggestion keeps
+  its source. When editing, an un-ticked saved set is deleted, and the bar says so.
 - Changing the date drops `last` suggestions at once, so ✓ can never confirm a
   later session, and asks again. `suggestionsDate` in the draft says which date
   they belong to: a failed request is repeated later, even after a reload. Once

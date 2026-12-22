@@ -9,6 +9,7 @@ import type { WorkoutFormAction } from "./form-state";
 import { SetRow } from "./set-row";
 import {
   isPending,
+  NO_EXERCISE,
   setName,
   type RowError,
   type WorkoutRow,
@@ -30,6 +31,7 @@ export function SetGroup({
   lastPerformance,
   onConfirm,
   onAddSet,
+  onPhoto,
   dispatch,
 }: {
   /** 1 for the first exercise of the session. */
@@ -48,6 +50,8 @@ export function SetGroup({
   /** Validates the sets before marking them as done. */
   onConfirm: (indices: number[]) => void;
   onAddSet: (after: number) => void;
+  /** Takes the person to the photo card, below the sets. */
+  onPhoto: () => void;
   dispatch: Dispatch<WorkoutFormAction>;
 }) {
   // Row IDs, not indexes: removing a set would hand them to its neighbour.
@@ -98,6 +102,7 @@ export function SetGroup({
   return (
     <section
       aria-label={exerciseName ?? "Exercício por escolher"}
+      tabIndex={-1}
       className="border-t border-black/10 pt-4 dark:border-white/10"
       onKeyDown={nextField}
     >
@@ -117,6 +122,15 @@ export function SetGroup({
           })
         }
       />
+      {exerciseId === NO_EXERCISE && (
+        <button
+          type="button"
+          className="mt-1 min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+          onClick={onPhoto}
+        >
+          Fotografar máquina
+        </button>
+      )}
       {exerciseError && (
         <p
           id={exerciseErrorId}

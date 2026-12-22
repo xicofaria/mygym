@@ -199,6 +199,78 @@ test("a primeira série fica acima da barra fixa e o erro geral sai depois do �
   expect(field.y + field.height).toBeLessThan(button.y - 40);
 });
 
+test("o exercício escolhido por fotografia fica à vista e com foco", async ({ page }) => {
+  await registerFreshAccount(page);
+  const [{ id }] = await queryE2e(
+    "SELECT id FROM exercises WHERE name = 'Supino com barra' AND user_id IS NULL",
+  );
+  await page.route("**/api/exercises/recognize", (route) =>
+    route.fulfill({
+      json: {
+        candidates: [{ exerciseId: Number(id), confidence: "medium" }],
+        suggestion: null,
+        explanation: "Parece um supino.",
+      },
+    }),
+  );
+  await page.goto("/workouts/new");
+  await page.getByRole("button", { name: "Fotografar máquina", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tirar fotografia", exact: true })).toBeFocused();
+  await chooseExercise(page);
+  await expect(page.getByRole("button", { name: "Fotografar máquina", exact: true })).toHaveCount(0);
+  await weight(page, 1).fill("60");
+  await reps(page, 1).fill("8");
+  for (let set = 0; set < 4; set++) await addSet(page).click();
+
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 8;
+    canvas.getContext("2d")!.fillRect(0, 0, 8, 8);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByLabel("Escolher fotografia da máquina").setInputFiles({
+    name: "machine.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(base64, "base64"),
+  });
+  await page.getByRole("button", { name: "Analisar fotografia" }).click();
+  await page.getByRole("button", { name: /^Supino com barra/ }).click();
+  await expect(page.getByRole("region", { name: "Supino com barra", exact: true })).toBeFocused();
+  await expect(
+    page.getByLabel("Peso (kg) da série 1 de Supino com barra", { exact: true }),
+  ).toBeInViewport();
+});
+
+test("um rascunho de hoje sem sugestões recebe-as ao abrir", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "50");
+  await page.goto("/workouts/new");
+  await chooseExercise(page);
+  await weight(page, 2).fill("52");
+  await expect(page.getByText(/^Rascunho guardado neste dispositivo/)).toBeVisible();
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((name) => name.includes("workout-draft"))!;
+    const draft = JSON.parse(localStorage.getItem(key)!);
+    draft.data.suggestionsDate = null;
+    for (const row of draft.data.rows) delete row.suggestion;
+    localStorage.setItem(key, JSON.stringify(draft));
+  });
+  await page.reload();
+  await expect(weight(page, 2)).toHaveValue("52");
+  await expect(weight(page, 3)).toHaveAttribute("placeholder", "50");
+});
+
+test("ao editar, desmarcar uma série guardada avisa que vai ser removida", async ({ page }) => {
+  await registerFreshAccount(page);
+  await logSession(page, "2026-01-05", "50");
+  await page.getByRole("link", { name: "Editar" }).click();
+  await done(page, 3).click();
+  await addSet(page).click();
+  await expect(
+    page.getByText("1 série desmarcada vai ser removida · 1 série por fazer não fica guardada"),
+  ).toBeVisible();
+});
+
 test("Enter passa ao campo seguinte e nunca guarda; o erro leva ao campo", async ({ page }) => {
   await registerFreshAccount(page);
   await page.goto("/workouts/new");

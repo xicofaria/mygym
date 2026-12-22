@@ -48,6 +48,7 @@ import {
   confirmRow,
   groupRows,
   isPending,
+  NO_EXERCISE,
   readRow,
   readRows,
   setNumbers,
@@ -134,7 +135,8 @@ export function WorkoutForm({
   useEffect(() => {
     if (lastPerformance)
       dispatch({ type: "performance", date, performance: lastPerformance });
-  }, [date, lastPerformance]);
+    // A draft restored on the same date may still be missing its suggestions.
+  }, [date, lastPerformance, suggestionsDate]);
   const [pending, start] = useTransition();
   const submittingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -265,6 +267,25 @@ export function WorkoutForm({
       exerciseId,
       session: lastPerformance?.[exerciseId]?.sets,
     });
+  function addFromPhoto(exerciseId: number) {
+    const waiting = rows.findIndex(
+      (row) => row.exerciseId === NO_EXERCISE && isPending(row),
+    );
+    const at = waiting === -1 ? rows.length : waiting;
+    // The photo card is below the sets: go up to the ones it has just added.
+    flushSync(() => addExerciseRow(exerciseId));
+    const field = document.getElementById(`weight-${at}`);
+    field?.scrollIntoView({ block: "center" });
+    // The block, not the field: a phone would open its keyboard over the sets.
+    field?.closest("section")?.focus({ preventScroll: true });
+  }
+  function goToPhoto() {
+    const camera = formRef.current?.querySelector<HTMLButtonElement>(
+      '[aria-label="Identificação por fotografia"] button',
+    );
+    camera?.scrollIntoView({ block: "center" });
+    camera?.focus({ preventScroll: true });
+  }
   function chooseFromList() {
     // Render first, always: the photo card collapses and would move the target.
     flushSync(() => {
@@ -283,6 +304,8 @@ export function WorkoutForm({
 
   const numbers = setNumbers(rows);
   const pendingSets = rows.filter(isPending).length;
+  const deletedSets = rows.filter((row) => row.saved && isPending(row)).length;
+  const newPendingSets = pendingSets - deletedSets;
 
   function confirmSets(indices: number[]) {
     for (const index of indices) {
@@ -370,6 +393,7 @@ export function WorkoutForm({
             lastPerformance={lastPerformance}
             onConfirm={confirmSets}
             onAddSet={addSet}
+            onPhoto={goToPhoto}
             dispatch={dispatch}
           />
         ))}
@@ -392,7 +416,7 @@ export function WorkoutForm({
         provider={aiProvider}
         exercises={allExercises}
         disabled={pending}
-        onSelect={addExerciseRow}
+        onSelect={addFromPhoto}
         onChooseFromList={chooseFromList}
         onCreated={(exercise) => {
           setExtraExercises((current) =>
@@ -400,7 +424,7 @@ export function WorkoutForm({
               ? current
               : [...current, { ...exercise, userId }],
           );
-          addExerciseRow(exercise.id);
+          addFromPhoto(exercise.id);
         }}
       />
 
@@ -446,7 +470,14 @@ export function WorkoutForm({
         )}
         {pendingSets > 0 && pendingSets < rows.length && !error && (
           <p className="mb-2 text-xs text-zinc-600 dark:text-zinc-400">
-            {plural(pendingSets, "série por fazer não fica guardada", "séries por fazer não ficam guardadas")}
+            {[
+              deletedSets > 0 &&
+                plural(deletedSets, "série desmarcada vai ser removida", "séries desmarcadas vão ser removidas"),
+              newPendingSets > 0 &&
+                plural(newPendingSets, "série por fazer não fica guardada", "séries por fazer não ficam guardadas"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         )}
         <div className="flex gap-2">

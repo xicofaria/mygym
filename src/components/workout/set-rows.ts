@@ -12,10 +12,12 @@ type SetValues = { weight: string; reps: string };
  * Where a suggestion came from decides what may replace it:
  * - `last`: the last session before the workout date. Follows date and exercise.
  * - `repeat`: the workout being repeated. Follows the exercise only.
- * - `own`: the person's values, un-ticked, adjusted or copied by "+ Série".
- *   Nothing replaces or removes them.
+ * - `adjusted`: either of them after ±. Follows the exercise only: 2.5 kg more
+ *   on one machine say nothing about another.
+ * - `own`: values the person typed, un-ticked or copied by "+ Série". Nothing
+ *   replaces or removes them.
  */
-type SuggestionSource = "last" | "repeat" | "own";
+type SuggestionSource = "last" | "repeat" | "adjusted" | "own";
 
 /**
  * `weight` and `reps` hold only what the person did: typed or confirmed. What
@@ -26,6 +28,8 @@ export type WorkoutRow = SetValues & {
   id?: number;
   exerciseId: number;
   suggestion?: SetValues & { source: SuggestionSource };
+  /** Already on the server: leaving it un-ticked deletes it. */
+  saved?: boolean;
   /** Confirmed with ✓. A typed set is saved with or without it. */
   done?: boolean;
   /** Absent in blank rows and older drafts: the server defaults to working. */
@@ -76,16 +80,28 @@ export function confirmRow(row: WorkoutRow): WorkoutRow {
   return { ...row, ...shownValues(row), done: true };
 }
 
+/** Values nobody changed since they were suggested still belong to the app. */
+function sourceOf(row: WorkoutRow): SuggestionSource {
+  const { weight, reps } = shownValues(row);
+  const { suggestion } = row;
+  return suggestion?.weight === weight && suggestion.reps === reps
+    ? suggestion.source
+    : "own";
+}
+
 /**
- * Undo of ✓: grey again, so not saved, but still the person's values. No new
- * date or exercise may put others in their place.
+ * Undo of ✓: grey again, so not saved. What the person typed or had saved stays
+ * theirs; a suggestion ticked by mistake goes back to being one.
  */
 export function unconfirmRow(row: WorkoutRow): WorkoutRow {
   return {
     ...row,
     weight: "",
     reps: "",
-    suggestion: { ...shownValues(row), source: "own" },
+    suggestion: {
+      ...shownValues(row),
+      source: row.saved ? "own" : sourceOf(row),
+    },
     done: false,
   };
 }
@@ -97,13 +113,13 @@ export function unconfirmRow(row: WorkoutRow): WorkoutRow {
  */
 export function nextRow(row: WorkoutRow): WorkoutRow {
   const values = shownValues(row);
-  // A copy of a suggestion is as replaceable as the suggestion itself.
-  const source = isPending(row) ? (row.suggestion?.source ?? "own") : "own";
   return {
     ...emptyRow(row.exerciseId),
     kind: "working",
     suggestion:
-      values.weight || values.reps ? { ...values, source } : undefined,
+      values.weight || values.reps ? // A copy of a suggestion is as replaceable as the suggestion itself.
+          { ...values, source: sourceOf(row) }
+        : undefined,
   };
 }
 
@@ -120,15 +136,26 @@ export function adjustRow(
   const value = decimalInput(
     round(Math.min(max, Math.max(min, current + delta)), 3),
   );
-  return row[field].trim() || !row.suggestion
-    ? { ...row, [field]: value }
-    : {
-        ...row,
-        suggestion: { ...row.suggestion, [field]: value, source: "own" },
-      };
+  const { suggestion } = row;
+  const typed = row[field].trim();
+  return {
+    ...row,
+    [field]: typed ? value : row[field],
+    // Also under a ticked one, so un-ticking knows nothing was typed.
+    suggestion:
+      suggestion && (!typed || row[field] === suggestion[field])
+        ? {
+            ...suggestion,
+            [field]: value,
+            source: suggestion.source === "own" ? "own" : "adjusted",
+          }
+        : suggestion,
+  };
 }
 
-const suggestsLast = (row: WorkoutRow) => row.suggestion?.source === "last";
+/** A draft from before sources existed has none: the app may replace it. */
+const suggestsLast = (row: WorkoutRow) =>
+  row.suggestion != null && (row.suggestion.source ?? "last") === "last";
 
 /** Nothing in it, or only what a new date replaces. */
 const isOpen = (row: WorkoutRow) =>
@@ -144,7 +171,7 @@ function openRow(
   set: PerformedSet,
 ): WorkoutRow {
   const suggested = suggestedRow(exerciseId, set, "last");
-  return row ? { ...suggested, id: row.id, rir: row.rir } : suggested;
+  return row ? { ...suggested, id: row.id, rir: row.rir, saved: row.saved } : suggested;
 }
 
 /**
