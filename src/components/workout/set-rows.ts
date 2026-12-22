@@ -40,7 +40,21 @@ export type WorkoutRow = SetFields & {
   exerciseId: number;
   /** How its exercise is logged. Absent in older drafts, all in repetitions. */
   measure?: Measure;
-  suggestion?: SetFields & { source: SuggestionSource };
+  suggestion?: SetFields & {
+    source: SuggestionSource;
+    /**
+     * Whether the person set its weight, with ± or by typing it before taking ✓
+     * off. Absent in older drafts, where `source` is all there is to go by.
+     */
+    ownWeight?: boolean;
+    /** Its weight before `carryWeights` gave it that of a set above. */
+    original?: string;
+  };
+  /**
+   * The weight first planned for this set, once its suggestion no longer says
+   * it: sets planned alike change together.
+   */
+  plan?: string;
   /**
    * A set written in a form its exercise no longer has, such as repetitions on
    * a treadmill. Nobody can tell what they were, so it is never put in a field:
@@ -74,6 +88,15 @@ export function isPending(row: WorkoutRow): boolean {
   return isBlank(row) && !(row.old && row.done);
 }
 
+export const isWarmup = (row: WorkoutRow) => row.kind === "warmup";
+
+export const hasOwnWeight = ({ suggestion }: WorkoutRow): boolean =>
+  suggestion?.ownWeight ??
+  (suggestion?.source === "own" || suggestion?.source === "adjusted");
+
+export const planOf = ({ plan, suggestion }: WorkoutRow): string | undefined =>
+  plan ?? suggestion?.original ?? suggestion?.weight;
+
 /** The old set is what this row still stands for. */
 export const isOld = (row: WorkoutRow): row is WorkoutRow & { old: OldSet } =>
   row.old != null && isBlank(row);
@@ -86,6 +109,10 @@ export function isComplete(row: WorkoutRow): boolean {
       (measure !== "load" || row.weight.trim()),
   );
 }
+
+/** Done, with nothing missing. */
+export const isFinished = (row: WorkoutRow): boolean =>
+  Boolean(row.done) && (isComplete(row) || (isOld(row) && row.old.kept));
 
 /** What each field shows, typed or suggested. */
 export function shownValues(row: WorkoutRow): Required<SetFields> {
@@ -185,14 +212,14 @@ export function confirmRow(row: WorkoutRow): WorkoutRow {
   return { ...row, ...shownValues(row), done: true };
 }
 
-/** Values nobody changed since they were suggested still belong to the app. */
-function sourceOf(row: WorkoutRow): SuggestionSource {
+/** The suggestion, if the row still shows it: then it belongs to the app. */
+function unchangedSuggestion(row: WorkoutRow): WorkoutRow["suggestion"] {
   const shown = shownValues(row);
   const { suggestion } = row;
   return suggestion &&
     FIELD_NAMES.every((name) => shown[name] === (suggestion[name] ?? ""))
-    ? suggestion.source
-    : "own";
+    ? suggestion
+    : undefined;
 }
 
 /**
@@ -204,9 +231,14 @@ export function unconfirmRow(row: WorkoutRow): WorkoutRow {
   return {
     ...row,
     ...BLANK_FIELDS,
+    plan: planOf(row),
     suggestion: isBlank(values)
       ? undefined
-      : { ...values, source: row.saved ? "own" : sourceOf(row) },
+      : ((!row.saved && unchangedSuggestion(row)) || {
+          ...values,
+          source: "own",
+          ownWeight: true,
+        }),
     done: false,
   };
 }
@@ -218,13 +250,20 @@ export function unconfirmRow(row: WorkoutRow): WorkoutRow {
  */
 export function nextRow(row: WorkoutRow): WorkoutRow {
   const values = shownValues(row);
+  const unchanged = unchangedSuggestion(row);
   return {
     ...emptyRow(row.exerciseId, row.measure),
     kind: "working",
+    plan: planOf(row) ?? values.weight,
     // A copy of a suggestion is as replaceable as the suggestion itself.
     suggestion: isBlank(values)
       ? undefined
-      : { ...values, source: sourceOf(row) },
+      : {
+          ...values,
+          source: unchanged?.source ?? "own",
+          ownWeight: false,
+          original: unchanged?.original,
+        },
   };
 }
 
@@ -250,6 +289,7 @@ export function adjustRow(
   const typed = (row[field] ?? "").trim();
   return {
     ...row,
+    plan: planOf(row),
     [field]: typed ? value : row[field],
     // Also under a ticked one, so un-ticking knows nothing was typed.
     suggestion:
@@ -258,6 +298,7 @@ export function adjustRow(
             ...suggestion,
             [field]: value,
             source: suggestion.source === "own" ? "own" : "adjusted",
+            ownWeight: field === "weight" || hasOwnWeight(row),
           }
         : suggestion,
   };
@@ -295,6 +336,7 @@ export function dropLastSession(row: WorkoutRow): WorkoutRow {
   return {
     ...row,
     suggestion: undefined,
+    plan: undefined,
     // The warm-up mark of an untouched set came with the suggestion.
     kind: isPending(row) ? undefined : row.kind,
   };
@@ -312,6 +354,7 @@ export function refreshSession(
 ): WorkoutRow[] {
   const measure = measureOf(group[0]);
   const untouched = group.every((row) => isOpen(row) && row.rir == null);
+  const follows = group.some(isOpen);
   if (untouched && session.length > 0)
     return session.map((set, position) =>
       openRow(group[position], exerciseId, measure, set),
@@ -321,11 +364,20 @@ export function refreshSession(
     // Ticking an old set must not turn it into the one suggested.
     if (!set || row.old) return row;
     if (isOpen(row)) return openRow(row, exerciseId, measure, set);
-    return row.suggestion
-      ? row
-      : { ...row, suggestion: suggestionFrom(set, measure, "last") };
+    const suggestion = suggestionFrom(set, measure, "last");
+    if (!row.suggestion) return { ...row, suggestion };
+    // Changed with ±: the sets beside it now come from the new session.
+    return follows && row.suggestion.source === "adjusted" && hasOwnWeight(row)
+      ? { ...row, plan: suggestion?.weight }
+      : row;
   });
 }
+
+/** Typed or done by the person; not a copy of it still waiting in grey. */
+export const isStarted = (row: WorkoutRow) =>
+  !isPending(row) ||
+  row.old != null ||
+  (row.suggestion?.source === "own" && hasOwnWeight(row));
 
 /** Whether changing to an exercise logged like `measure` discards sets. */
 export const losesSets = (group: readonly WorkoutRow[], measure: Measure) =>
@@ -362,6 +414,7 @@ export function changeExercise(
       rows.push({
         ...fitted,
         exerciseId,
+        plan: undefined,
         suggestion:
           fitted.suggestion?.source === "own"
             ? fitted.suggestion
@@ -371,7 +424,7 @@ export function changeExercise(
     else if (set) rows.push(openRow(row, exerciseId, measure, set));
     // Blank rows came from the person; suggested ones leave with their session.
     else if (row && !row.suggestion && (started || session.length === 0))
-      rows.push({ ...row, exerciseId, measure });
+      rows.push({ ...row, exerciseId, measure, plan: undefined });
   }
   return rows.length > 0
     ? rows

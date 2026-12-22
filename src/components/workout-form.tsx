@@ -45,6 +45,10 @@ import {
   workoutFormReducer,
   type WorkoutStart,
 } from "./workout/form-state";
+import {
+  ChangeExerciseSheet,
+  type ExerciseChange,
+} from "./workout/change-exercise-sheet";
 import { ExerciseChoice } from "./workout/exercise-choice";
 import { SetGroup } from "./workout/set-group";
 import { pendingText } from "./workout/pending-text";
@@ -52,11 +56,13 @@ import {
   confirmRow,
   groupRows,
   isComplete,
+  isStarted,
   labelRows,
   losesSets,
   measureOf,
   readRow,
   readRows,
+  type RowError,
 } from "./workout/set-rows";
 import { WorkoutDate } from "./workout/workout-date";
 import { useLastPerformance } from "./workout/use-last-performance";
@@ -148,6 +154,7 @@ export function WorkoutForm({
   const [pending, start] = useTransition();
   /** Open below the sets, for whoever does not find the exercise. */
   const [helper, setHelper] = useState<"photo" | "create" | null>(null);
+  const [change, setChange] = useState<ExerciseChange | null>(null);
   const submittingRef = useRef(false);
   /** Kept in the draft: a reload, or another tab with it, saves the same workout. */
   const submissionIdRef = useRef("");
@@ -310,28 +317,47 @@ export function WorkoutForm({
         session: lastPerformance?.[exerciseId]?.sets,
       });
     });
-    const field = document.getElementById(`done-${at}`);
+    focusBlock(at);
+  }
+  function focusBlock(row: number) {
+    const field = document.getElementById(`done-${row}`);
     field?.scrollIntoView({ block: "center" });
     // The block, not the field: a phone would open its keyboard over the sets.
     field?.closest("section")?.focus({ preventScroll: true });
   }
   function changeExercise(indices: number[], exerciseId: number) {
-    const measure = measureById(exerciseId);
     const group = indices.map((index) => rows[index]);
-    if (
-      losesSets(group, measure) &&
-      !window.confirm(
-        `${exerciseNames.get(exerciseId)} regista-se de outra forma. O que escreveste em ${exerciseNames.get(group[0].exerciseId)} sai deste treino. Trocar de exercício?`,
-      )
-    )
-      return;
-    dispatch({
-      type: "setGroupExercise",
+    const from = group[0].exerciseId;
+    if (from === exerciseId) return;
+    if (!group.some(isStarted))
+      return applyChange("setGroupExercise", { indices, exerciseId });
+    setChange({
       indices,
       exerciseId,
-      measure,
-      session: lastPerformance?.[exerciseId]?.sets,
+      from: exerciseNames.get(from) ?? "outro exercício",
+      to: exerciseNames.get(exerciseId) ?? "",
+      loses: losesSets(group, measureById(exerciseId)),
     });
+  }
+  function applyChange(
+    type: "setGroupExercise" | "splitGroup",
+    { indices, exerciseId }: Pick<ExerciseChange, "indices" | "exerciseId">,
+  ) {
+    // Closed first: the sheet gives focus back to the list of exercises.
+    flushSync(() => {
+      setChange(null);
+      dispatch({
+        type,
+        indices,
+        exerciseId,
+        measure: measureById(exerciseId),
+        session: lastPerformance?.[exerciseId]?.sets,
+      });
+    });
+    if (type === "splitGroup")
+      focusBlock(
+        indices[0] + indices.filter((index) => isStarted(rows[index])).length,
+      );
   }
   function addCreated(exercise: {
     id: number;
@@ -380,20 +406,21 @@ export function WorkoutForm({
   const unsaved = pendingText(rows);
 
   function confirmSets(indices: number[]) {
+    const ready: number[] = [];
+    let missing: RowError | null = null;
     for (const index of indices) {
       const read = readRow(
         confirmRow(rows[index]),
         labels[index],
         exerciseNames.get(rows[index].exerciseId),
       );
-      if ("error" in read) {
-        dispatch({ type: "invalid", error: { ...read.error, index } });
-        return;
-      }
+      if (!("error" in read)) ready.push(index);
+      else missing ??= { ...read.error, index };
     }
-    dispatch({ type: "confirm", indices });
+    if (ready.length > 0) dispatch({ type: "confirm", indices: ready });
+    if (missing) dispatch({ type: "invalid", error: missing });
     // Nobody rests between sets of a treadmill.
-    if (indices.some((index) => measureOf(rows[index]) !== "cardio"))
+    if (ready.some((index) => measureOf(rows[index]) !== "cardio"))
       startRest();
   }
 
@@ -616,6 +643,12 @@ export function WorkoutForm({
         </div>
       </div>
       </fieldset>
+      <ChangeExerciseSheet
+        change={change}
+        onAdd={() => change && applyChange("splitGroup", change)}
+        onCorrect={() => change && applyChange("setGroupExercise", change)}
+        onCancel={() => setChange(null)}
+      />
     </form>
   );
 }

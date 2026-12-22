@@ -16,8 +16,9 @@ type WorkoutDraft = {
     weight: string;
     duration?: string;
     distance?: string;
-    suggestion?: { reps: string; weight: string; duration?: string; distance?: string; source: "last" | "repeat" | "own" };
+    suggestion?: { reps: string; weight: string; duration?: string; distance?: string; original?: string; ownWeight?: boolean; source: "last" | "repeat" | "own" };
     done?: boolean;
+    plan?: string;
     /** Absent in drafts from before exercises had one. */
     measure?: Measure;
     old?: SetValues & { kept: boolean };
@@ -53,13 +54,14 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
     draft.rows.every(row => row !== null && typeof row === "object" &&
       Number.isSafeInteger(row.exerciseId) && row.exerciseId >= 0 &&
       typeof row.reps === "string" && typeof row.weight === "string" &&
-      isOptionalText(row.duration) && isOptionalText(row.distance) &&
+      isOptionalText(row.plan) && isOptionalText(row.duration) && isOptionalText(row.distance) &&
       (row.measure === undefined || MEASURES.includes(row.measure)) &&
       (row.old === undefined || isOldSet(row.old)) &&
       (row.suggestion === undefined || (row.suggestion !== null &&
         typeof row.suggestion === "object" &&
         typeof row.suggestion.reps === "string" &&
         typeof row.suggestion.weight === "string" &&
+        isOptionalText(row.suggestion.original) &&
         isOptionalText(row.suggestion.duration) &&
         isOptionalText(row.suggestion.distance))));
 }
