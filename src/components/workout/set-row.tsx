@@ -21,13 +21,18 @@ function effortText(rir: number): string {
   return rir === 1 ? "sobra 1" : `sobram ${rir}`;
 }
 
-const WHAT = { reps: "as repetições", duration: "a duração" };
+const WHAT = {
+  load: "as repetições",
+  reps: "as repetições",
+  time: "o tempo",
+  cardio: "a duração",
+};
 
 /** Says what the old set was and what happens to it. */
 function oldText(old: OldSet, row: WorkoutRow): string {
   const text = setText(old, measureOf(row));
   if (!isOld(row)) return `Substitui o que estava: ${text}.`;
-  const missing = WHAT[mainField(measureOf(row))];
+  const missing = WHAT[measureOf(row)];
   if (!old.kept) return `Neste rascunho estava ${text}. Escreve ${missing}.`;
   return row.done
     ? `Guardado como ${text}. Fica assim enquanto não escreveres ${missing}.`
@@ -96,7 +101,8 @@ export function SetRow({
       "aria-label": `${text} ${of}`,
       "aria-invalid": invalid || undefined,
       "aria-describedby": invalid ? errorId : undefined,
-      className: FIELD,
+      // Next to three columns, on a narrow phone, the word needs less.
+      className: suggested ? FIELD : `${FIELD} placeholder:text-xs`,
       // Text, not number: a number field reports what it cannot parse as empty.
       type: "text",
       enterKeyHint: last && name === fields.at(-1)?.name ? "done" : "next",
