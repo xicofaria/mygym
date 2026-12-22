@@ -159,6 +159,12 @@ export function fmtShortDate(d: CalendarDate): string {
   return fmtDate(d).slice(0, 5);
 }
 
+/** "18 de janeiro" */
+export function fmtLongDay(d: CalendarDate): string {
+  const date = new Date(d);
+  return `${date.getUTCDate()} de ${MONTHS[date.getUTCMonth()]}`;
+}
+
 /** "ter" */
 export function fmtShortWeekday(d: CalendarDate): string {
   return WEEKDAYS[new Date(d).getUTCDay()].slice(0, 3);

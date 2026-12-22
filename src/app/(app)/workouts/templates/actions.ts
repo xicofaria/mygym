@@ -6,12 +6,17 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
   exercises,
+  plannedWorkoutGroups,
+  plannedWorkouts,
+  routineGroups,
+  routineTemplates,
   workoutTemplateExercises,
   workoutTemplates,
 } from "@/db/schema";
 import { visibleExercises } from "@/lib/exercise-access";
 import { requireUser } from "@/lib/auth";
 import { deleteOwnedRecord } from "@/lib/owned-resource";
+import { templateGroups } from "@/lib/routine";
 import { TransactionRollback } from "@/lib/transaction";
 
 const templateSchema = z.object({
@@ -97,6 +102,67 @@ export async function updateTemplate(id: number, input: TemplateInput) {
   return writeTemplate(parsedId.data, input);
 }
 
+/**
+ * Planned days and routine weekdays that only had this template would be left
+ * saying nothing, so they keep its muscle groups.
+ */
+async function replaceAndDelete(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  templateId: number,
+  userId: number,
+) {
+  const owned = and(
+    eq(workoutTemplates.id, templateId),
+    eq(workoutTemplates.userId, userId),
+  );
+  const template = await tx.query.workoutTemplates.findFirst({
+    where: owned,
+    with: {
+      items: {
+        orderBy: (item, { asc }) => [asc(item.position)],
+        with: { exercise: { columns: { muscleGroup: true } } },
+      },
+    },
+  });
+  if (!template) return;
+  const groups = templateGroups(
+    template.name,
+    template.items.map((item) => item.exercise.muscleGroup),
+  );
+
+  const plans = await tx.query.plannedWorkouts.findMany({
+    where: eq(plannedWorkouts.templateId, templateId),
+    columns: { id: true },
+    with: { groups: { columns: { id: true } } },
+  });
+  const planGroups = plans
+    .filter((plan) => plan.groups.length === 0)
+    .flatMap((plan) =>
+      groups.map((name, position) => ({
+        plannedWorkoutId: plan.id,
+        name,
+        position,
+      })),
+    );
+  if (planGroups.length > 0) {
+    await tx.insert(plannedWorkoutGroups).values(planGroups);
+  }
+
+  const days = await tx
+    .select({ weekday: routineTemplates.weekday })
+    .from(routineTemplates)
+    .where(eq(routineTemplates.templateId, templateId));
+  if (days.length > 0) {
+    await tx.insert(routineGroups).values(
+      days.flatMap(({ weekday }) =>
+        groups.map((name, position) => ({ userId, weekday, name, position })),
+      ),
+    );
+  }
+
+  await tx.delete(workoutTemplates).where(owned);
+}
+
 export async function deleteTemplate(id: number) {
   const user = await requireUser();
   await deleteOwnedRecord({
@@ -116,14 +182,7 @@ export async function deleteTemplate(id: number) {
       return template?.id ?? null;
     },
     deleteOwned: async (templateId, userId) => {
-      await db
-        .delete(workoutTemplates)
-        .where(
-          and(
-            eq(workoutTemplates.id, templateId),
-            eq(workoutTemplates.userId, userId),
-          ),
-        );
+      await db.transaction((tx) => replaceAndDelete(tx, templateId, userId));
     },
   });
   revalidatePath("/workouts", "layout");

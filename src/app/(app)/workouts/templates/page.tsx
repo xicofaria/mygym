@@ -67,7 +67,7 @@ export default async function TemplatesPage() {
                   <DeleteButton
                     action={deleteTemplate}
                     id={t.id}
-                    confirmText={`Eliminar o modelo «${t.name}»? Os treinos registados ficam. Os dias planeados com ele ficam sem a lista de exercícios.`}
+                    confirmText={`Eliminar o modelo «${t.name}»? Os treinos registados ficam. Na rotina e nos dias por fazer ficam só os grupos musculares.`}
                     doneText="Modelo eliminado."
                   />
                 </span>

@@ -27,6 +27,22 @@ estão em [AGENTS.md](../AGENTS.md).
   and `visibleExercises` to detail reads and all caller-supplied exercise IDs in favorites, workouts and templates. Never trust
   UI hiding or a caller-supplied owner. Account deletion cascades private exercises.
 
+## Routine and templates
+
+- A weekday has a template or muscle groups, never both; the template must belong
+  to the session user.
+- Planning the routine only creates plans on days without any plan, from today on
+  (from tomorrow when a workout was already logged today).
+- It also brings the plans it created itself (`routine_date` set) in line with the
+  current routine, however far ahead: changed days are updated, days that became
+  rest are removed. It never touches past days, completed plans, plans with notes,
+  or days where the person added another plan.
+- A plan deleted by hand is planned again the next time; the screen says so.
+- Editing a template changes what the routine and its open plans start from.
+- Deleting a template keeps every workout. In the same transaction, its routine
+  weekdays and the plans that had no groups get its muscle groups (most exercises
+  first), or its name when no exercise has a group.
+
 ## Body metric input
 
 - Use `bodyMetricInputSchema` in the client and Server Action: comma/dot decimals,
