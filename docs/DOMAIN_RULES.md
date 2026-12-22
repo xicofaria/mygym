@@ -195,6 +195,8 @@ the client, one per intention to save, unique per account.
   load, then more repetitions at a load already used (and not already done heavier),
   then a better 1RM estimate. Compare by exercise ID, never by name. Without earlier
   history the first session is the mark to beat and announces nothing.
+  The report compares the week with what came before it; the workout history compares
+  each workout with every earlier one, so a week can hold more marks there.
   Records are ranked by relative gain (a repetition counts what Epley gives it); page
   and email lead with `TOP_RECORDS` and always state the full count.
 - Only sets written as their exercise is measured today are compared (`fitsMeasure`).

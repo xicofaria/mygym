@@ -4,7 +4,6 @@ import { queryE2e, registerFreshAccount } from "./fresh-account";
 const today = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date());
 
-/** Longest header state: with a workout, /workouts also offers to repeat it. */
 async function accountWithWorkout(page: Page) {
   const email = await registerFreshAccount(page);
   const date = Date.parse(`${today()}T00:00:00Z`) / 1000;
@@ -66,15 +65,15 @@ test("selecionar um dia não empurra o calendário e os botões cabem com o text
     await page.goto("/workouts");
     const before = (await calendar.boundingBox())!.y;
     await page.goto(day);
-    await expect(page.getByRole("link", { name: "Ver todos", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Todos", exact: true })).toBeVisible();
     expect((await calendar.boundingBox())!.y).toBeLessThanOrEqual(before);
 
     for (const path of ["/workouts", day]) {
       await page.goto(path);
       await page.addStyleTag({ content: "html { font-size: 200% }" });
       for (const name of path === day
-        ? ["Ver todos", "+ Registar"]
-        : ["Rotina", "Repetir último", "+ Registar"]) {
+        ? ["Todos", "+ Registar"]
+        : ["Rotina", "+ Registar"]) {
         const box = (await page.getByRole("link", { name, exact: true }).boundingBox())!;
         expect(box.x, name).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, name).toBeLessThanOrEqual(width);
@@ -98,5 +97,5 @@ test("o Início mostra os dois últimos treinos e o caminho para todos", async (
     /07\/01\/2026/,
   ]);
   await page.getByRole("link", { name: "Ver todos", exact: true }).click();
-  await expect(page.getByRole("link", { name: /^Repetir treino de/ })).toHaveCount(3);
+  await expect(page.locator("[data-workout-id]")).toHaveCount(3);
 });

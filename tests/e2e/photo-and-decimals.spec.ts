@@ -1,6 +1,7 @@
 import { chooseExercise, openPhotoCard } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
 import { uncovered } from "./uncovered";
+import { openWorkout } from "./workouts-page";
 
 async function login(page: Page) {
   await page.goto("/login");
@@ -54,20 +55,20 @@ test("decimal weights survive save, edit and repeat; incomplete sets are not dro
   await page.getByLabel("Peso (kg) da série 2").fill("2.75");
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  let workout = page.locator(".card").filter({ hasText: notes });
+  let workout = await openWorkout(page, notes);
   await workout.getByRole("link", { name: "Editar" }).click();
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("2,8");
   await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2,75");
   await page.getByLabel("Peso (kg) da série 1").fill("3.8");
   await page.getByRole("button", { name: "Guardar alterações" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  await page.getByRole("link", { name: "Repetir último" }).click();
+  await (await openWorkout(page, notes)).getByRole("link", { name: /^Repetir/ }).click();
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveAttribute(
     "placeholder",
     "3,8",
   );
   await page.goto("/workouts");
-  workout = page.locator(".card").filter({ hasText: notes });
+  workout = await openWorkout(page, notes);
   page.once("dialog", (d) => d.accept());
   await workout.getByRole("button", { name: "Eliminar" }).click();
   await expect(workout).toHaveCount(0);

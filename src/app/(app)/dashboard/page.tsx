@@ -11,12 +11,17 @@ import { WorkoutCalendar } from "@/components/workout-calendar";
 import { GettingStarted } from "@/components/getting-started";
 import { TodayNutrition } from "@/components/today-nutrition";
 import { ResumeWorkout } from "@/components/resume-workout";
+import { getPendingPlans } from "@/lib/workout-queries";
+import { registerHref } from "@/lib/workouts-href";
 
 export const metadata = { title: "Início" };
 
 export default async function DashboardPage() {
   const me = await requireUser();
-  const data = await getDashboard(me.id);
+  const [data, pendingToday] = await Promise.all([
+    getDashboard(me.id),
+    getPendingPlans(me.id, 1),
+  ]);
   const hasWeight = data.latestWeight != null;
   const showSetup =
     !me.onboardingCompleted && !(hasWeight && (await hasCalorieGoal(me.id)));
@@ -34,7 +39,7 @@ export default async function DashboardPage() {
         title="O teu progresso"
         subtitle="Um resumo rápido de como estás a evoluir."
         action={
-          <Link href="/workouts/new" className="btn-primary shrink-0">
+          <Link href={registerHref(pendingToday)} className="btn-primary shrink-0">
             + Registar
           </Link>
         }

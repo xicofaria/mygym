@@ -1,22 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import type { MonthCalendarData, MonthCalendarDay } from "@/lib/month-calendar";
 import { fmtLongDate, fmtMonth, plural } from "@/lib/format";
+import { workoutsHref } from "@/lib/workouts-href";
 
 const WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-
-
-function workoutsHref(params: {
-  date?: string;
-  month?: string;
-  user?: number;
-}): string {
-  const search = new URLSearchParams();
-  if (params.date) search.set("date", params.date);
-  if (params.month) search.set("month", params.month);
-  if (params.user != null) search.set("user", String(params.user));
-  const query = search.toString();
-  return query ? `/workouts?${query}` : "/workouts";
-}
 
 function dayLabel(day: MonthCalendarDay, planLabel?: string): string {
   const parts = [
@@ -37,7 +27,11 @@ function dayClasses(day: MonthCalendarDay, isSelected: boolean): string {
   const classes = [
     "relative flex aspect-square items-center justify-center rounded-lg text-sm",
   ];
-  if (isSelected) {
+  if (!day.inMonth && !isSelected) {
+    classes.push("text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10");
+    if (day.workoutCount > 0) classes.push("bg-indigo-500/15");
+    else if (day.plannedCount > 0) classes.push("border border-dashed border-indigo-500/40");
+  } else if (isSelected) {
     // The fill marks the selection; the border keeps saying what the day holds.
     classes.push(
       "bg-zinc-900 font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900",
@@ -62,41 +56,74 @@ function dayClasses(day: MonthCalendarDay, isSelected: boolean): string {
   return classes.join(" ");
 }
 
+/** The week to keep in sight while the month is folded. */
+function focusWeek(calendar: MonthCalendarData, selectedDate: string | null) {
+  const { weeks } = calendar;
+  const has = (test: (day: MonthCalendarDay) => boolean) =>
+    weeks.findLastIndex((week) => week.some(test));
+  return [
+    has((day) => day.date === selectedDate),
+    has((day) => day.isToday),
+    has((day) => day.inMonth && day.workoutCount > 0),
+    0,
+  ].find((index) => index >= 0)!;
+}
+
+const ARROW =
+  "flex h-11 w-11 items-center justify-center rounded-lg text-lg text-zinc-500 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10";
+
+/**
+ * Jumps to a day or a month of the history. On a phone it folds to one week, so
+ * that the workouts are in sight; wide windows have room for the whole month.
+ */
 export function MonthCalendar({
   calendar,
   selectedDate,
-  viewedUserId,
+  exercise,
   planLabels = {},
 }: {
   calendar: MonthCalendarData;
   selectedDate: string | null;
-  viewedUserId?: number;
+  /** Kept when moving to another month. */
+  exercise?: number;
   /** Date key → what that day's plan trains, for the cell's label. */
   planLabels?: Record<string, string>;
 }) {
+  const [open, setOpen] = useState(false);
   const title = fmtMonth(`${calendar.month}-01`);
+  const visibleWeek = focusWeek(calendar, selectedDate);
+  const foldable = open ? "" : "max-lg:hidden";
 
   return (
-    <section className="card" aria-label={`Calendário de ${title}`}>
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <section className="card p-3" aria-label={`Calendário de ${title}`}>
+      <div className="mb-1 flex items-center">
         <Link
-          href={workoutsHref({
-            month: calendar.previousMonth,
-            user: viewedUserId,
-          })}
+          href={workoutsHref({ month: calendar.previousMonth, exercise })}
+          scroll={false}
+          onClick={() => setOpen(true)}
           aria-label="Mês anterior"
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-lg text-zinc-500 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+          className={ARROW}
         >
           ‹
         </Link>
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="flex-1 text-center text-sm font-semibold">{title}</h2>
         <Link
-          href={workoutsHref({ month: calendar.nextMonth, user: viewedUserId })}
+          href={workoutsHref({ month: calendar.nextMonth, exercise })}
+          scroll={false}
+          onClick={() => setOpen(true)}
           aria-label="Mês seguinte"
-          className="flex h-11 w-11 items-center justify-center rounded-lg text-lg text-zinc-500 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10"
+          className={ARROW}
         >
           ›
         </Link>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+          className="min-h-11 rounded-lg px-3 text-sm font-medium text-indigo-600 hover:bg-black/5 lg:hidden dark:text-indigo-400 dark:hover:bg-white/10"
+        >
+          {open ? "Ver semana" : "Ver mês"}
+        </button>
       </div>
 
       <div className="grid grid-cols-7 gap-1">
@@ -109,48 +136,42 @@ export function MonthCalendar({
             {label}
           </span>
         ))}
-        {calendar.weeks.flat().map((day) => {
-          if (!day.inMonth) {
+        {calendar.weeks.map((week, index) =>
+          week.map((day) => {
+            const isSelected = day.date === selectedDate;
             return (
-              <span
+              <Link
                 key={day.date}
-                className="flex aspect-square items-center justify-center text-sm text-zinc-300 dark:text-zinc-700"
-                aria-hidden="true"
+                href={workoutsHref(
+                  isSelected
+                    ? { month: calendar.month, exercise }
+                    : { date: day.date },
+                )}
+                scroll={false}
+                // The answer is below: fold the month so that it shows.
+                onClick={() => setOpen(false)}
+                className={`${dayClasses(day, isSelected)} ${index === visibleWeek ? "" : foldable}`}
+                aria-label={dayLabel(day, planLabels[day.date])}
+                title={planLabels[day.date]}
+                aria-current={isSelected ? "true" : undefined}
+                data-month-date={day.date}
+                data-workouts={day.workoutCount}
+                data-planned={day.plannedCount}
               >
                 {day.dayOfMonth}
-              </span>
+                {day.isToday && (
+                  <span
+                    className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-current"
+                    aria-hidden="true"
+                  />
+                )}
+              </Link>
             );
-          }
-          const isSelected = day.date === selectedDate;
-          return (
-            <Link
-              key={day.date}
-              href={workoutsHref({
-                date: isSelected ? undefined : day.date,
-                month: calendar.month,
-                user: viewedUserId,
-              })}
-              className={dayClasses(day, isSelected)}
-              aria-label={dayLabel(day, planLabels[day.date])}
-              title={planLabels[day.date]}
-              aria-current={isSelected ? "true" : undefined}
-              data-month-date={day.date}
-              data-workouts={day.workoutCount}
-              data-planned={day.plannedCount}
-            >
-              {day.dayOfMonth}
-              {day.isToday && (
-                <span
-                  className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-current"
-                  aria-hidden="true"
-                />
-              )}
-            </Link>
-          );
-        })}
+          }),
+        )}
       </div>
 
-      <div className="mt-3 flex items-center flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+      <div className={`mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-400 ${foldable}`}>
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-[3px] bg-indigo-600 dark:bg-indigo-500" />
           Treinado
