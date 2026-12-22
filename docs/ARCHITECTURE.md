@@ -93,7 +93,7 @@ rules are in [DOMAIN_RULES](DOMAIN_RULES.md#body-metric-input). In `ProgressChar
 `timeScale` spaces points by date and is opt-in: exercise charts stay per session.
 
 **Repeating a workout.** `/workouts/new?repeat=last` or `?repeat=<id>` (the "Repetir"
-link on every `WorkoutCard`) suggests its sets, still to be confirmed, through `getWorkoutForRepeat`, scoped
+link on every `WorkoutCard` and open `WorkoutRow`) suggests its sets, still to be confirmed, through `getWorkoutForRepeat`, scoped
 to the session user; an unknown or foreign ID opens the blank form. Warm-ups are kept
 and RIR is dropped. The draft scope carries the ID (`repeat:<id>`), so drafts of two
 repeated workouts never overwrite each other.
@@ -123,6 +123,17 @@ another date clears the link in the update action. `/workouts` accepts
 `?month=YYYY-MM` and `?date=YYYY-MM-DD`
 (both strictly validated); a selected future day offers `PlanWorkoutForm`, and
 "Registar" links to `/workouts/new?date=…&template=…`, which prefills both.
+
+**Workout history.** `/workouts` lists `WorkoutRow`s, two lines each with the sets and
+actions inside a `<details>`, ten at first. The whole view lives in the URL
+(`src/lib/workouts-href.ts`: `month`, `date`, `exercise`, `show`), so going back
+restores it. "Mostrar mais treinos" raises `show` and the server renders the longer list:
+rows added on the client would survive a deletion and vanish on going back. A past
+`month` is an upper bound, which reaches old workouts without listing the newer ones.
+Month totals are counted in SQL. Row texts and records are pure functions in
+`src/lib/workout-summary.ts`. Below 1024 px the calendar folds to one week; above, a page
+marked `data-wide` gets two columns from the app layout. `registerHref` sends
+"+ Registar" to today's pending plan, or to the day when there are several.
 
 **Muscle groups & the weekly routine.** A plan says *what* it trains
 (`plannedWorkoutGroups`) independently of *which exercises* it starts from (the

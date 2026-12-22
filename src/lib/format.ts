@@ -159,6 +159,11 @@ export function fmtShortDate(d: CalendarDate): string {
   return fmtDate(d).slice(0, 5);
 }
 
+/** "ter" */
+export function fmtShortWeekday(d: CalendarDate): string {
+  return WEEKDAYS[new Date(d).getUTCDay()].slice(0, 3);
+}
+
 /** "terça-feira, 15 de dezembro de 2026" */
 export function fmtLongDate(d: CalendarDate): string {
   const date = new Date(d);
