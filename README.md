@@ -44,7 +44,7 @@ Mais pormenores: [máquinas](docs/AI_RECOGNITION.md) e [alimentos](docs/CALORIES
 - **Metas** de energia e de proteína, em gramas ou por quilo de peso.
 - **Registo rápido:** os alimentos frequentes entram num toque, com «Anular».
 - **Produtos:** os teus, ou do Open Food Facts por nome e código de barras.
-- **Evolução** por dia, semana e mês, com a média dos dias concluídos.
+- **Evolução** por dia, semana e mês, com a média dos dias terminados.
 
 A app não calcula as tuas necessidades nem recomenda dietas.
 
