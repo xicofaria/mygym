@@ -5,6 +5,32 @@ O que muda para quem usa a app. Como publicar uma versão:
 
 ## Por publicar
 
+## 1.1.0 — 2026-12-24
+
+### Novo
+
+- **«Treinei!»:** ao acabar o treino, vê quanto levantaste comparado com um elefante, um carro e muito mais.
+- **Partilhar:** manda essa imagem para o Instagram, o WhatsApp ou outra app, mesmo de treinos antigos.
+- **Alimentos comuns:** 100 alimentos com a porção habitual, prontos a registar.
+- **Exercícios:** uma explicação curta em cada um e 14 novos, como caminhada, corrida e aula de grupo.
+- **Corpo:** já podes corrigir uma medição.
+
+### Melhorado
+
+- **Metas de calorias:** abaixo de 1200 kcal a app pede confirmação; o mínimo é 800 kcal.
+- **Registar treino:** ecrã mais curto, troca fácil de exercício e descanso lembrado por exercício.
+- **Planos:** «Fazer hoje» recupera um dia falhado, e o plano conta mesmo feito noutra data.
+- **Calorias:** diário e produtos mais compactos; a evolução anda por semanas e meses inteiros.
+- **Início, Corpo e relatório:** menos texto e o mais importante primeiro, com séries por músculo.
+- **Ecrã:** melhor com letra grande e no computador; o aviso de atualização já não tapa botões.
+
+### Corrigido
+
+- A app pergunta antes de gravar um peso improvável ou calorias que parecem kJ.
+- Já não se gravam treinos em dias que ainda não chegaram.
+- Depois de uma semana leve, são sugeridas de novo as cargas normais.
+- Uma carga nova com 1 ou 2 repetições conta como recorde.
+- As calorias somam certo em todo o lado, e o peso morto passou para Pernas.
 - O aviso antes de analisar a fotografia de um alimento é mais curto.
 
 ## 1.0.0 — 2026-12-22
