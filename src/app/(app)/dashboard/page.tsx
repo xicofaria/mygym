@@ -37,7 +37,7 @@ export default async function DashboardPage() {
               Outro treino
             </Link>
           ) : (
-            <Link href="/workouts/new" className="btn-primary">
+            <Link href="/workouts/new" data-register className="btn-primary">
               + Registar treino
             </Link>
           )

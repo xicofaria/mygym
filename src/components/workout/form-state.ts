@@ -21,6 +21,7 @@ import {
   isComplete,
   isPending,
   isStarted,
+  isWarmup,
   measureOf,
   planOf,
   nextRow,
@@ -57,6 +58,8 @@ export type WorkoutDraftData = {
   suggestionsDate?: string | null;
   /** Absent in older drafts. */
   trustedWeights?: TrustedWeights;
+  /** What it is called where it waits to be resumed. */
+  name?: string;
 };
 
 type FormRow = WorkoutRow & { id: number };
@@ -411,7 +414,7 @@ export function workoutFormReducer(
       return editRows(state, (rows) => {
         const source = rows[action.after];
         // Asking for another set is how a typed one is finished.
-        const above = isComplete(source) ? { ...source, done: true } : source;
+        const above = isComplete(source) ? confirmRow(source) : source;
         const added = nextRow(above);
         return [
           ...rows.slice(0, action.after),
@@ -467,10 +470,15 @@ export function workoutFormReducer(
         ...action.indices.map((index) => state.rows[index]).filter(isStarted),
       ];
       const after = state.rows.slice(at + action.indices.length);
+      const waiting = action.indices
+        .map((index) => state.rows[index])
+        .filter((row) => !isStarted(row) && !isWarmup(row));
       const next = withRows(state, [
         ...before,
         ...changeExercise(
-          [],
+          measure === "cardio"
+            ? []
+            : waiting.map(({ id }) => ({ ...emptyRow(exerciseId, measure), id })),
           exerciseId,
           measure,
           sessionAfter([...before, ...after], exerciseId, measure, session),

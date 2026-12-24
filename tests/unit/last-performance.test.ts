@@ -60,7 +60,19 @@ test("after a light session the last normal one is suggested", () => {
   ]);
   assert.equal(latest[1].date, "2026-12-22");
   assert.equal(latest[1].usual?.date, "2026-12-15");
+  assert.equal(latest[1].lighter, "weight");
   assert.equal(suggestedSets(latest, 1)?.[0].weight, 85);
+});
+
+test("the same or more weight for few repetitions is not called lighter", () => {
+  for (const weight of [85, 87.5]) {
+    const latest = latestPerformance([
+      day("2026-12-22", weight, 1),
+      day("2026-12-15", 85, 8),
+    ]);
+    assert.equal(latest[1].usual?.date, "2026-12-15");
+    assert.equal(latest[1].lighter, "reps");
+  }
 });
 
 test("a session is light by its effort, not by its kilos alone", () => {

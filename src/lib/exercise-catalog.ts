@@ -30,7 +30,10 @@ type Searchable = {
   aliases?: string;
   equipment?: string;
 };
-export type SearchableExercise = Searchable & { measure: Measure };
+export type SearchableExercise = Searchable & {
+  measure: Measure;
+  description?: string;
+};
 export function normalizeSearch(value: string) {
   return value
     .normalize("NFD")

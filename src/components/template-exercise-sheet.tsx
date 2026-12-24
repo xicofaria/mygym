@@ -5,7 +5,7 @@ import {
   matchesExercise,
   type SearchableExercise,
 } from "@/lib/exercise-catalog";
-import { STARTERS } from "@/lib/exercise-list";
+import { firstSentence, STARTERS, STARTERS_TITLE } from "@/lib/exercise-list";
 import { BottomSheet } from "./bottom-sheet";
 
 /**
@@ -19,6 +19,7 @@ export function TemplateExerciseSheet({
   favoriteIds,
   recentIds,
   single = false,
+  present = [],
   onToggle,
   onClose,
 }: {
@@ -29,6 +30,8 @@ export function TemplateExerciseSheet({
   recentIds: number[];
   /** The caller closes it on `onToggle`. */
   single?: boolean;
+  /** Already in the workout: said beside the name, still offered. */
+  present?: number[];
   onToggle: (id: number) => void;
   onClose: () => void;
 }) {
@@ -59,7 +62,7 @@ export function TemplateExerciseSheet({
       items: matching.filter((ex) => favoriteIds.includes(ex.id)),
     },
     {
-      title: "Bons para começar",
+      title: STARTERS_TITLE,
       items: starters.filter((ex) => !favoriteIds.includes(ex.id)),
     },
     {
@@ -106,10 +109,20 @@ export function TemplateExerciseSheet({
           <ul>
             {section.items.map((ex) => {
               const position = chosen.indexOf(ex.id) + 1;
+              const notes = [
+                // Who starts does not know the names; the whole list stays short.
+                section.title === STARTERS_TITLE &&
+                  ex.description &&
+                  firstSentence(ex.description),
+                present.includes(ex.id) && "Já está neste treino",
+              ].filter((note): note is string => Boolean(note));
+              const notesId = `exercise-notes-${ex.id}`;
               return (
                 <li key={ex.id}>
                   <button
                     type="button"
+                    aria-label={ex.name}
+                    aria-describedby={notes.length > 0 ? notesId : undefined}
                     aria-pressed={single ? undefined : position > 0}
                     onClick={() => onToggle(ex.id)}
                     className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
@@ -118,7 +131,21 @@ export function TemplateExerciseSheet({
                         : "hover:bg-black/5 dark:hover:bg-white/10"
                     }`}
                   >
-                    {ex.name}
+                    <span className="min-w-0">
+                      {ex.name}
+                      {notes.length > 0 && (
+                        <span id={notesId}>
+                          {notes.map((note) => (
+                            <span
+                              key={note}
+                              className={`mt-0.5 block text-xs ${position > 0 ? "text-white" : "text-zinc-600 dark:text-zinc-400"}`}
+                            >
+                              {note}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </span>
                     {position > 0 && (
                       <span
                         aria-hidden="true"

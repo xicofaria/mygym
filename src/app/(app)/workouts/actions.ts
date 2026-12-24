@@ -25,6 +25,7 @@ import { deleteOwnedRecord } from "@/lib/owned-resource";
 import { isSubmissionId } from "@/lib/submission-id";
 import { TransactionRollback } from "@/lib/transaction";
 import { buildWorkoutSetRows, MAX_SETS_PER_WORKOUT } from "@/lib/workout";
+import { getWorkoutName } from "@/lib/workout-queries";
 import {
   dateFromKey,
   isCurrentOrPastDateKey,
@@ -256,19 +257,15 @@ export async function createWorkout(
               .get();
       const repeated =
         titleTemplateId != null || repeatOf == null
-          ? undefined
-          : await tx
-              .select({ title: workouts.title })
-              .from(workouts)
-              .where(and(eq(workouts.id, repeatOf), eq(workouts.userId, user.id)))
-              .get();
+          ? null
+          : await getWorkoutName(tx, repeatOf, user.id);
 
       const workout = await tx
         .insert(workouts)
         .values({
           userId: user.id,
           date: workoutDate,
-          title: template?.name ?? repeated?.title ?? null,
+          title: template?.name ?? repeated,
           notes: notes || null,
           submissionId,
         })

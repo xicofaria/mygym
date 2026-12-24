@@ -103,6 +103,9 @@ export const STARTERS = [
   "Passadeira",
 ];
 export const STARTERS_TITLE = "Bons para começar";
+/** Of a description: how it is done. The rest says which muscles it trains. */
+export const firstSentence = (text: string) =>
+  `${text.split(". ")[0].replace(/\.$/, "")}.`;
 const SECTION_ROWS = 5;
 
 type Section<T> = { title: string | null; exercises: T[] };
