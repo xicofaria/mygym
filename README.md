@@ -52,7 +52,7 @@ Mais pormenores: [máquinas](docs/AI_RECOGNITION.md) e [alimentos](docs/CALORIES
 
 ## Nutrição
 
-- **Alimentos comuns:** 100 alimentos com a porção habitual, sem criar o produto.
+- **Alimentos comuns:** 114 alimentos com a porção habitual, sem criar o produto.
 - **Diário por refeição**, com calorias, proteína, hidratos e gorduras do dia.
 - **Metas** de energia e de proteína, em gramas ou por quilo de peso. Abaixo de
   1200 kcal a app pede confirmação; o mínimo é 800 kcal.

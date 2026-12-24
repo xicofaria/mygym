@@ -11,22 +11,23 @@ O que muda para quem usa a app. Como publicar uma versão:
 
 - **«Treinei!»:** ao acabar o treino, vê quanto levantaste comparado com um elefante, um carro e muito mais.
 - **Partilhar:** manda essa imagem para o Instagram, o WhatsApp ou outra app, mesmo de treinos antigos.
-- **Alimentos comuns:** 100 alimentos com a porção habitual, prontos a registar.
+- **Alimentos comuns:** 114 alimentos com a porção habitual, prontos a registar.
 - **Exercícios:** uma explicação curta em cada um e 16 novos, como caminhada, corrida e aula de grupo.
 - **Corpo:** já podes corrigir uma medição.
 
 ### Melhorado
 
-- **Metas de calorias:** abaixo de 1200 kcal a app pede confirmação; o mínimo é 800 kcal.
+- **Metas de calorias:** abaixo de 1200 kcal a app pede confirmação e o mínimo é 800 kcal. A margem já não aceita dias abaixo de 1200 kcal (800 em metas mais baixas).
 - **Registar treino:** ecrã mais curto, troca fácil de exercício e descanso lembrado por exercício.
+- **Treino a meio:** «Continuar treino» em destaque, e «Treinei!» pergunta se já acabaste quando falta muito.
 - **Planos:** «Fazer hoje» recupera um dia falhado, e o plano conta mesmo feito noutra data.
-- **Calorias:** diário e produtos mais compactos; a evolução anda por semanas e meses inteiros.
+- **Calorias:** diário e produtos mais compactos; ver semanas anteriores já não muda o dia do diário.
 - **Início, Corpo e relatório:** menos texto e o mais importante primeiro, com séries por músculo.
 - **Ecrã:** melhor com letra grande e no computador; o aviso de atualização já não tapa botões.
 
 ### Corrigido
 
-- A app pergunta antes de gravar um peso improvável ou calorias que parecem kJ.
+- A app pergunta antes de gravar um peso improvável, no treino ou na balança, e calorias que parecem kJ.
 - Já não se gravam treinos em dias que ainda não chegaram.
 - Depois de uma semana leve, são sugeridas de novo as cargas normais.
 - Uma carga nova com 1 ou 2 repetições conta como recorde.

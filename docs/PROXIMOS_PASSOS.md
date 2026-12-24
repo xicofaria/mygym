@@ -66,8 +66,17 @@ Melhorias técnicas pendentes: [IMPROVEMENTS.md](IMPROVEMENTS.md).
 - [x] «Please fill out this field.» em Novo exercício. (1.1.0)
 - [x] Cartão do peso: separar a média da variação. (1.1.0)
 - [x] Uma linha a explicar cada exercício; mais sinónimos e exercícios em falta («caminhada», «corrida», «aula de grupo», fundos na máquina, romeno com halteres, sumo…). (1.1.0)
-- [ ] Letra de 9–10 px e quadrados de 12 px no calendário; títulos e seletores com estilos diferentes.
-  Feito na 1.1.0: letra, calendário (toca-se na semana) e títulos. Falta um só estilo de seletor de período (Corpo e Evolução continuam diferentes).
+- [x] Letra de 9–10 px e quadrados de 12 px no calendário; títulos e seletores com estilos diferentes. (1.1.0)
+
+## 6. Ficou da revisão de 24/12/2026
+Quatro revisores novos (dois de UX, dois de PT) viram a 1.1.0 no browser. Nenhum achado
+bloqueava; os de gravidade média foram corrigidos antes de publicar. Falta:
+- [ ] Pratos e produtos portugueses que a tabela usada não tem: pastel de nata, broa, caldo verde, chouriço, alheira, bacalhau à Brás, arroz de pato, feijoada, francesinha, queijo fresco e requeijão. Precisam de outra fonte com licença compatível.
+- [ ] Num exercício sem histórico, um peso impossível (375 kg) entra sem pergunta.
+- [ ] Elevações assistidas na máquina: só com recordes em que menos peso é melhor.
+- [ ] Pesquisas sem resultado: press Arnold, good morning, burpees, kettlebell, natação, elástico.
+- [ ] «Sem ligação ao servidor.» continua a aparecer nos erros de rede.
+- [ ] Experimentar «Treinei!» e a partilha num iPhone e num Android reais.
 
 ## Não mexer (os revisores elogiaram)
 Alimentos frequentes num toque com «Anular», lista de Treinos, pesquisa de exercícios, «Última vez», cardio sem repetições, recuperação de rascunhos, tendência do peso em cor neutra.
