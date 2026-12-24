@@ -13,7 +13,7 @@ test("criar conta, sair e voltar a entrar", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Palavra-passe").fill("fresh-e2e-password-123");
   await page.getByRole("button", { name: "Iniciar sessão" }).click();
-  await expect(page.getByRole("heading", { name: "O teu progresso" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 });
 
 test("registar um treino com decimais", async ({ page }) => {

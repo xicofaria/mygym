@@ -74,26 +74,29 @@ server, ships no JS.
 
 **Body progress.** `src/lib/body-progress.ts` is a pure, unit-tested module that
 turns body-metric rows into per-measure progress over a range (`?range=`, one of
-`30d|3m|1y|all`, default `3m`; `?measure=` selects the expanded chart — both
-strictly validated). Two conventions matter. **The baseline for a range is the
+`30d|3m|1y|all`, default `3m`, strictly validated). **The baseline for a range is the
 last reading *before* the window** (falling back to the first inside it), so a
 range shows real change over it even when you measure rarely. **Each measure
-carries a `goal`** (`down` for waist and body fat, `up` for chest/arm/thigh,
-`neutral` for weight and hips, since those depend on cutting vs. bulking);
-`deltaTone()` maps a change plus its goal to good/bad/neutral colouring, so
-green never means "the number went down" by itself.
+carries a `goal`**: `down` for waist and body fat, `neutral` for all the others;
+`deltaTone()` maps a change plus its goal to good/bad/neutral colouring.
+A `MeasureRow` opens its chart under itself, with no navigation, so the page does not
+scroll. `src/lib/body-measurements.ts` holds the saved measurements as the client uses
+them: the page sends them all to `BodyMetricForm` (questions before saving) and to
+`BodyHistory`, which lists seven at first, whatever the range, and opens
+`BodyMetricEditor` in a sheet. Both forms share `BodyMetricFields`; its date is a
+`DateField`, pt-PT text under a transparent native field.
 
 **Weight trend.** The same module never presents the difference between two
 weigh-ins as weight change. `buildWeightTrend` feeds Corpo (selected range) and
-the dashboard (default range, three months): 7-day average as the line, one faded
-dot per weighed day. `weeklyWeightChange(weighIns, fromKey)` compares the seven
+draws the 7-day average as the line, one faded dot per weighed day; the dashboard only
+shows the weekly comparison. `weeklyWeightChange(weighIns, fromKey)` compares the seven
 days from `fromKey` with the seven before; pages pass "today minus six", a weekly
 report passes its Monday. Texts and card live in `weight-trend.tsx`; the counting
 rules are in [DOMAIN_RULES](DOMAIN_RULES.md#body-metric-input). In `ProgressChart`,
 `timeScale` spaces points by date and is opt-in: exercise charts stay per session.
 
 **Repeating a workout.** `/workouts/new?repeat=last` or `?repeat=<id>` (the "Repetir"
-link on every `WorkoutCard` and open `WorkoutRow`) suggests its sets, still to be confirmed, through `getWorkoutForRepeat`, scoped
+link on every open `WorkoutRow`) suggests its sets, still to be confirmed, through `getWorkoutForRepeat`, scoped
 to the session user; an unknown or foreign ID opens the blank form. Warm-ups are kept
 and RIR is dropped. The draft scope carries the ID (`repeat:<id>`), so drafts of two
 repeated workouts never overwrite each other.
@@ -114,7 +117,7 @@ initial value only applies on first mount).
 **Calendar & planned workouts.** All calendar date math uses the UTC-midnight
 convention (workout dates are stored as `new Date("YYYY-MM-DD")`, i.e. UTC
 midnight, so ISO `YYYY-MM-DD` keys and exact-equality date filters line up).
-`src/lib/workout-calendar.ts` (52-week dashboard heatmap + `readDateKey`
+`src/lib/workout-calendar.ts` (52-week dashboard heatmap, tapped by week, + `readDateKey`
 query-param validation) and `src/lib/month-calendar.ts` (month grid for
 `/workouts` + `readMonthKey`) are pure, unit-tested modules. `plannedWorkouts`
 (schema) schedules a workout on a date, optionally tied to one of the user's
@@ -187,10 +190,10 @@ A vista vive no URL (`q`, `filtro`, `todos`) e segue para `/exercises/<id>`, par
 (`bestText`). Criar abre `ExerciseForm` numa folha; editar está na página do exercício.
 Com `data-wide`, uma página usa a largura do computador (`(app)/layout.tsx`).
 
-**Feedback e preservação.** Os nomes em `WorkoutCard`
+**Feedback e preservação.** Os nomes em `WorkoutSets`
 ligam aos gráficos existentes: a linha do nome é tocável (mínimo 44 px), sem
 sublinhado, com chevron decorativo e foco visível por teclado. As séries ficam
-fora da ligação, com os aquecimentos numa linha própria; o cartão inteiro não é clicável. Peso corporal no dashboard mostra a variação da média semanal, em tom neutro.
+fora da ligação, com os aquecimentos numa linha própria; Peso corporal no dashboard mostra a variação da média semanal, em tom neutro.
 `WorkoutForm` mantém o rascunho durante a submissão e bloqueia os controlos com
 um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
 como exercício persistido. Campos, séries e estado do rascunho vivem num único
@@ -235,7 +238,7 @@ o contorno mantém a indicação de treinado ou planeado.
 O contexto original mantém-se na retoma. «Começar um treino hoje» usa `?session=`
 (identificador local, não sessão de autenticação) para não substituir o rascunho
 anterior. As autorizações de planos, exercícios e treinos continuam no servidor.
-Voltar e descartar têm ações distintas em treino e medidas.
+Voltar e descartar têm ações distintas no treino; nas medidas só há «Descartar».
 
 Os formulários públicos, `/conta`, medidas e modelos usam `components/form-field.tsx`:
 `useFieldErrors` mostra a mensagem em pt-PT no campo, foca o primeiro inválido e abre o

@@ -203,7 +203,7 @@ test("sem seletor de utilizador: ?user é ignorado e cada conta vê só os seus 
   }
 
   await page.goto("/dashboard?user=2");
-  await expect(page.getByText("O teu progresso", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Início", exact: true })).toBeVisible();
   await expect(page.getByText("E2E Partner")).toHaveCount(0);
   expect(await page.content()).not.toContain(PARTNER.email);
 

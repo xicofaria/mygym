@@ -69,7 +69,7 @@ test("uma medição corporal pode ser criada, isolada e eliminada", async ({
 
   // The fixture is backdated, so the full range is where its row shows up.
   await page.goto("/body?range=all");
-  const row = page.locator("tr").filter({ hasText: formattedDate });
+  const row = page.getByRole("button", { name: `Editar medição de ${formattedDate}` });
   await expect(row).toContainText("81,4");
   await expect(row).toContainText("88,5");
   await expect(page.getByText(notes)).toBeVisible();
@@ -85,10 +85,11 @@ test("uma medição corporal pode ser criada, isolada e eliminada", async ({
 
   await page.goto("/body?range=all");
   await expect(page.getByText(notes)).toBeVisible();
-  const ownedRow = page.locator("tr").filter({ hasText: formattedDate });
+  const ownedRow = page.getByRole("button", { name: `Editar medição de ${formattedDate}` });
+  await ownedRow.click();
   await confirmDeletion(
     page,
-    ownedRow.getByRole("button", { name: "Eliminar" }),
+    page.getByRole("dialog", { name: "Editar medição" }).getByRole("button", { name: "Eliminar" }),
   );
   await expect(page.getByText("Medição eliminada.")).toBeVisible();
   await expect(page.getByText(notes)).toHaveCount(0);

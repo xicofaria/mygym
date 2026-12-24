@@ -2,20 +2,30 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter, unstable_rethrow } from "next/navigation";
-import { FormError, FormField, useFieldErrors } from "@/components/form-field";
-import { createBodyMetric } from "@/app/(app)/body/actions";
+import type { z } from "zod";
+import { FormError, useFieldErrors } from "@/components/form-field";
+import { createBodyMetric, updateBodyMetric } from "@/app/(app)/body/actions";
+import {
+  BodyMetricFields,
+  SaveQuestion,
+  emptyDraft,
+  weightQuestion,
+  type BodyMetricDraft,
+} from "@/components/body-metric-fields";
+import {
+  measurementOn,
+  mergeIntoMeasurement,
+  unusualWeightAgainst,
+  type Measurement,
+} from "@/lib/body-measurements";
 import {
   BODY_METRIC_FIELDS as FIELDS,
   bodyMetricInputSchema,
   bodyMetricRules,
 } from "@/lib/body-metric-input";
 import { bodyMetricDraftKey } from "@/lib/body-metric-draft";
-import { toDateInputValue } from "@/lib/format";
-import {
-  DRAFT_NOT_KEPT_ON_LEAVE,
-  DRAFT_RESTORED,
-  draftFailureMessage,
-} from "@/lib/draft-messages";
+import { fmtKg, fmtShortDate } from "@/lib/format";
+import { DRAFT_RESTORED, draftFailureMessage } from "@/lib/draft-messages";
 import {
   readLocalDraft,
   removeLocalDraft,
@@ -23,21 +33,12 @@ import {
 } from "@/lib/local-draft";
 import { showToast } from "@/lib/toast";
 
-type FieldKey = (typeof FIELDS)[number]["key"];
-type BodyMetricDraft = {
-  date: string;
-  notes: string;
-  values: Record<FieldKey, string>;
-};
+type Input = z.infer<typeof bodyMetricInputSchema>;
+type Question =
+  | { kind: "weight"; input: Input; kg: number; lastKg: number }
+  | { kind: "day"; input: Input; saved: Measurement };
 
 const LEGACY_DRAFT_KEY = "gym-tracker:body-metric-draft";
-
-function emptyValues(): Record<FieldKey, string> {
-  return Object.fromEntries(FIELDS.map((f) => [f.key, ""])) as Record<
-    FieldKey,
-    string
-  >;
-}
 
 function isBodyMetricDraft(value: unknown): value is BodyMetricDraft {
   if (typeof value !== "object" || value === null) return false;
@@ -53,28 +54,36 @@ function isBodyMetricDraft(value: unknown): value is BodyMetricDraft {
   );
 }
 
-export function BodyMetricForm({ userId }: { userId: number }) {
+/** A date alone is nothing to lose. */
+const hasText = ({ notes, values }: BodyMetricDraft) =>
+  [notes, ...Object.values(values)].some((text) => text.trim() !== "");
+
+export function BodyMetricForm({
+  userId,
+  measurements,
+}: {
+  userId: number;
+  /** Everything saved, newest first. */
+  measurements: readonly Measurement[];
+}) {
   const router = useRouter();
   const draftKey = bodyMetricDraftKey(userId);
   const [open, setOpen] = useState(false);
-  const [otherMeasuresOpen, setOtherMeasuresOpen] = useState(false);
-  const [date, setDate] = useState(toDateInputValue());
-  const [values, setValues] = useState<Record<FieldKey, string>>(emptyValues);
-  const [notes, setNotes] = useState("");
+  const [draft, setDraft] = useState(emptyDraft);
   const [error, setError] = useState<string | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
   const [pending, start] = useTransition();
   const [draftReady, setDraftReady] = useState(false);
-  const [dirty, setDirty] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState(false);
   const fields = useFieldErrors(bodyMetricRules);
+  const written = hasText(draft);
 
-  function resetForm() {
-    setDate(toDateInputValue());
-    setValues(emptyValues());
-    setNotes("");
+  function close() {
+    removeLocalDraft(localStorage, draftKey);
+    setDraft(emptyDraft());
     setOpen(false);
     setError(null);
-    setDirty(false);
+    setQuestion(null);
     setRestoredDraft(false);
   }
 
@@ -82,18 +91,14 @@ export function BodyMetricForm({ userId }: { userId: number }) {
     // Never restore the pre-account draft: it may have been written by a
     // different user of this browser.
     removeLocalDraft(localStorage, LEGACY_DRAFT_KEY);
-    const draft = readLocalDraft(localStorage, draftKey, isBodyMetricDraft);
+    const saved = readLocalDraft(localStorage, draftKey, isBodyMetricDraft);
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      if (draft) {
-        setDate(draft.date);
-        setNotes(draft.notes);
-        setValues(draft.values);
+      if (saved && hasText(saved)) {
+        setDraft(saved);
         setOpen(true);
-        setDirty(true);
         setRestoredDraft(true);
-        setOtherMeasuresOpen(FIELDS.some(f => f.key !== "weightKg" && draft.values[f.key].trim() !== ""));
       }
       setDraftReady(true);
     });
@@ -103,49 +108,76 @@ export function BodyMetricForm({ userId }: { userId: number }) {
   }, [draftKey]);
 
   useEffect(() => {
-    if (!draftReady || !dirty || !open) return;
-    writeLocalDraft(localStorage, draftKey, { date, notes, values });
-  }, [date, dirty, draftKey, draftReady, notes, open, values]);
+    if (!draftReady || !open) return;
+    if (written) writeLocalDraft(localStorage, draftKey, draft);
+    else removeLocalDraft(localStorage, draftKey);
+  }, [draft, draftKey, draftReady, open, written]);
 
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="btn-primary w-full">
-        {dirty ? "Continuar medição" : "+ Adicionar medição"}
+        + Adicionar medição
       </button>
     );
   }
 
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function change(next: BodyMetricDraft) {
+    setDraft(next);
+    // The answer would be about what was there before.
+    setQuestion(null);
+  }
 
-    const parsed = bodyMetricInputSchema.safeParse({ date, ...values, notes });
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const parsed = bodyMetricInputSchema.safeParse({
+      date: draft.date,
+      ...draft.values,
+      notes: draft.notes,
+    });
     // The fields were checked before this runs; only the notes are left.
     if (!parsed.success) {
       setError("Verifica as notas da medição.");
       return;
     }
     setError(null);
+    const input = parsed.data;
+    const lastKg = unusualWeightAgainst(input.weightKg, input.date, measurements);
+    if (input.weightKg != null && lastKg != null)
+      setQuestion({ kind: "weight", input, kg: input.weightKg, lastKg });
+    else askAboutDay(input);
+  }
 
-    const draft = { date, notes, values };
-    writeLocalDraft(localStorage, draftKey, draft);
+  function askAboutDay(input: Input) {
+    const saved = measurementOn(measurements, input.date);
+    if (saved) setQuestion({ kind: "day", input, saved });
+    else save(() => createBodyMetric(input), "Medição guardada.");
+  }
 
+  function save(
+    action: () => Promise<{ error?: string | null }>,
+    done: string,
+  ) {
     start(async () => {
       try {
-        const res = await createBodyMetric(parsed.data);
-        if (res?.error) {
-          writeLocalDraft(localStorage, draftKey, draft);
+        const res = await action();
+        if (res.error) {
+          setQuestion(null);
           setError(res.error);
           return;
         }
-        removeLocalDraft(localStorage, draftKey);
-        resetForm();
-        showToast("Medição guardada.");
+        close();
+        showToast(done);
         router.refresh();
       } catch (cause) {
         // Not `useAction`: the message depends on whether the draft survived.
         unstable_rethrow(cause);
-        const saved = writeLocalDraft(localStorage, draftKey, draft);
-        setError(draftFailureMessage(cause, saved));
+        setQuestion(null);
+        setError(
+          draftFailureMessage(
+            cause,
+            writeLocalDraft(localStorage, draftKey, draft),
+          ),
+        );
       }
     });
   }
@@ -156,67 +188,15 @@ export function BodyMetricForm({ userId }: { userId: number }) {
       aria-busy={pending}
       className="card flex flex-col gap-3"
     >
-      <FormField
-        name="date"
-        id="body-metric-date"
-        label="Data"
-        type="date"
+      <BodyMetricFields
+        // The section of the other measures opens by itself for a restored draft.
+        key={String(restoredDraft)}
+        idPrefix="body-metric"
+        draft={draft}
+        onChange={change}
+        errors={fields.errors}
         disabled={pending}
-        value={date}
-        max={toDateInputValue()}
-        onChange={(e) => {
-          setDate(e.target.value);
-          setDirty(true);
-        }}
-        error={fields.errors.date}
       />
-
-      <p className="text-sm text-zinc-500 dark:text-zinc-400">Podes guardar só o peso. As outras medidas são opcionais.</p>
-      {[true, false].map((weightOnly) => {
-        const measures = FIELDS.filter(f => (f.key === "weightKg") === weightOnly).map((f) => (
-          <FormField
-            key={f.key}
-            name={f.key}
-            id={`body-metric-${f.key}`}
-            label={f.label}
-            required={false}
-            disabled={pending}
-            type="text"
-            inputMode="decimal"
-            value={values[f.key]}
-            onChange={(e) => {
-              setDirty(true);
-              setValues((v) => ({ ...v, [f.key]: e.target.value }));
-            }}
-            placeholder={f.key === "heightCm" ? "ex.: 178" : "—"}
-            error={fields.errors[f.key]}
-          />
-        ));
-        return weightOnly ? <div key="weight">{measures}</div> : (
-          <details key="other" open={otherMeasuresOpen} onToggle={e => setOtherMeasuresOpen(e.currentTarget.open)}>
-            <summary className="cursor-pointer py-3 text-sm font-medium">Outras medidas (opcional)</summary>
-            <p className="mb-3 text-xs text-zinc-500 dark:text-zinc-400">Preenche apenas o que mediste. Usa sempre o mesmo método e local de medição para poderes comparar.</p>
-            <div className="grid grid-cols-2 gap-3">{measures}</div>
-          </details>
-        );
-      })}
-
-      <div>
-        <label className="label" htmlFor="body-metric-notes">
-          Notas (opcional)
-        </label>
-        <input
-          disabled={pending}
-          maxLength={500}
-          id="body-metric-notes"
-          className="input"
-          value={notes}
-          onChange={(e) => {
-            setNotes(e.target.value);
-            setDirty(true);
-          }}
-        />
-      </div>
 
       <FormError message={error} />
 
@@ -226,37 +206,81 @@ export function BodyMetricForm({ userId }: { userId: number }) {
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn-primary flex-1" disabled={pending}>
-          {pending ? "A guardar…" : "Guardar"}
-        </button>
-        <button
-          type="button"
-          disabled={pending}
-          className="btn-ghost"
-          onClick={() => {
-            if (dirty && !writeLocalDraft(localStorage, draftKey, { date, notes, values })) {
-              setError(DRAFT_NOT_KEPT_ON_LEAVE);
-              return;
+      {question?.kind === "weight" && (
+        <SaveQuestion
+          text={weightQuestion(fmtKg(question.kg), fmtKg(question.lastKg))}
+        >
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={pending}
+            onClick={() => askAboutDay(question.input)}
+          >
+            {pending ? "A guardar…" : "Confirmar"}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={pending}
+            onClick={() => {
+              setQuestion(null);
+              document.getElementById("body-metric-weightKg")?.focus();
+            }}
+          >
+            Corrigir
+          </button>
+        </SaveQuestion>
+      )}
+      {question?.kind === "day" && (
+        <SaveQuestion
+          text={`Já tens uma medição de ${fmtShortDate(question.saved.date)}. Queres alterá-la?`}
+        >
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={pending}
+            onClick={() =>
+              save(
+                () =>
+                  updateBodyMetric(
+                    question.saved.id,
+                    mergeIntoMeasurement(question.saved, question.input),
+                  ),
+                "Medição alterada.",
+              )
             }
-            setOpen(false);
-          }}
-        >
-          Voltar — manter rascunho
-        </button>
-        <button
-          type="button"
-          disabled={pending}
-          className="btn-ghost"
-          onClick={() => {
-            if (dirty && !window.confirm("Descartar as alterações desta medição? O rascunho será removido deste dispositivo.")) return;
-            removeLocalDraft(localStorage, draftKey);
-            resetForm();
-          }}
-        >
-          Descartar alterações
-        </button>
-      </div>
+          >
+            {pending ? "A guardar…" : "Alterar"}
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={pending}
+            onClick={() =>
+              save(() => createBodyMetric(question.input), "Medição guardada.")
+            }
+          >
+            Guardar outra
+          </button>
+        </SaveQuestion>
+      )}
+      {!question && (
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="btn-primary flex-1" disabled={pending}>
+            {pending ? "A guardar…" : "Guardar"}
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            className="btn-ghost"
+            onClick={() => {
+              if (!written || window.confirm("Descartar esta medição?")) close();
+            }}
+          >
+            {written ? "Descartar" : "Cancelar"}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

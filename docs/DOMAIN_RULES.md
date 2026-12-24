@@ -54,7 +54,15 @@ estão em [AGENTS.md](../AGENTS.md).
   through it too before BMI: an implausible one is ignored, never displayed.
 - Weight change compares two 7-day averages, each with weigh-ins on at least two
   different days. Readings on one day are averaged into one; days without a reading
-  are never filled in. When a week is short, say what is missing, not a number.
+  are never filled in. When a week is short, say how often to weigh in, not a number.
+- Only waist and body fat changes are coloured. Weight, chest, arm, thigh and hips are
+  neutral: they also shrink when someone loses weight on purpose.
+- `updateBodyMetric` validates like creation, writes only a row of the session user and
+  replaces it whole: a blank field is erased.
+- Two questions, asked by the client only (`src/lib/body-measurements.ts`): a weight more
+  than 10 % away from the last one in the 90 days before it, and a day that already has a
+  measurement. "Alterar" writes what was typed over the latest one of that day and keeps
+  the rest; "Guardar outra" adds a second one, which stays valid.
 
 ## Workout input
 
@@ -109,7 +117,8 @@ estão em [AGENTS.md](../AGENTS.md).
   only for a chosen exercise: "+ Adicionar outro exercício" opens the choice, with
   nothing selected, and an empty workout shows only that choice. Older drafts lose
   their blank sets without an exercise, never typed ones.
-- Leaving the workout or body form keeps the local draft; discarding
+- Leaving the workout or body form keeps the local draft (the body form has no button
+  for it and says nothing); discarding
   modified input requires confirmation. Do not claim preservation when storage fails.
 - Recovery (Início and Treinos) lists only the session user's local keys,
   preserving their date/template/plan/repeat context. Its links carry `resume=1`,

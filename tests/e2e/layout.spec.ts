@@ -82,20 +82,53 @@ test("selecionar um dia não empurra o calendário e os botões cabem com o text
   }
 });
 
-test("o Início mostra os dois últimos treinos e o caminho para todos", async ({ page }) => {
+const insertDay = async (email: string, day: string, title: string | null = null) => {
+  const date = Date.parse(`${day}T00:00:00Z`) / 1000;
+  await queryE2e(
+    "INSERT INTO workouts (user_id, date, created_at, title) SELECT id, ?, ?, ? FROM users WHERE email = ?",
+    [date, date, title, email],
+  );
+};
+
+test("o Início mostra os treinos recentes numa linha e o caminho para todos", async ({ page }) => {
   const email = await registerFreshAccount(page);
-  for (const day of ["2026-01-05", "2026-01-07", "2026-01-09"]) {
-    const date = Date.parse(`${day}T00:00:00Z`) / 1000;
-    await queryE2e(
-      "INSERT INTO workouts (user_id, date, created_at) SELECT id, ?, ? FROM users WHERE email = ?",
-      [date, date, email],
-    );
-  }
+  for (const day of ["2026-01-05", "2026-01-07", "2026-01-09"]) await insertDay(email, day);
+  await insertDay(email, "2026-01-12", "Treino A");
   await page.goto("/dashboard");
-  await expect(page.getByRole("link", { name: /^Repetir treino de/ })).toHaveText([
-    /09\/01\/2026/,
-    /07\/01\/2026/,
+  const recent = page.getByRole("region", { name: "Treinos recentes" });
+  await expect(recent.getByRole("listitem")).toHaveText([
+    /^seg 12 jan.*Treino A$/,
+    /^sex 9 jan/,
+    /^qua 7 jan/,
   ]);
   await page.getByRole("link", { name: "Ver todos", exact: true }).click();
-  await expect(page.locator("[data-workout-id]")).toHaveCount(3);
+  await expect(page.locator("[data-workout-id]")).toHaveCount(4);
+});
+
+test("Hoje mostra o treino planeado e depois o que foi feito", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const card = page.getByRole("region", { name: "Hoje", exact: true });
+  await expect(card).toContainText("Sem treino planeado.");
+  await expect(page.getByRole("link", { name: "+ Registar treino", exact: true })).toHaveAttribute("href", "/workouts/new");
+
+  const [plan] = await queryE2e(
+    "INSERT INTO planned_workouts (user_id, date) SELECT id, ? FROM users WHERE email = ? RETURNING id",
+    [Date.parse(`${today()}T00:00:00Z`) / 1000, email],
+  );
+  await page.reload();
+  await expect(card.getByRole("link", { name: "Começar treino", exact: true })).toHaveAttribute(
+    "href",
+    `/workouts/new?date=${today()}&plan=${plan.id}`,
+  );
+  await expect(page.getByRole("link", { name: "Outro treino", exact: true })).toHaveAttribute("href", "/workouts/new");
+
+  await queryE2e("DELETE FROM planned_workouts WHERE id = ?", [Number(plan.id)]);
+  await insertDay(email, today(), "Treino B");
+  await page.reload();
+  await expect(card.getByRole("link", { name: /Treino B.*Treino feito/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Treinos recentes" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: /^Semana de .*: 1 treino$/ }).click();
+  await page.getByRole("region", { name: "Calendário de treinos" }).getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`/workouts\\?date=${today()}$`));
 });

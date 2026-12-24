@@ -16,38 +16,25 @@ async function readToday(userId: number) {
   }
 }
 
-/** Dashboard card: today's energy and protein, one tap away from logging food. */
+/** Food half of the dashboard's "Hoje": today's energy and protein, one tap away from logging food. */
 export async function TodayNutrition({ userId }: { userId: number }) {
   const today = await readToday(userId);
   if (!today)
     return (
-      <section aria-labelledby="today-nutrition-title" className="card">
-        <h2 id="today-nutrition-title" className="font-semibold">
-          Hoje
-        </h2>
-        <p className="mt-2 text-sm text-zinc-500">
-          Não foi possível ler o diário de hoje.{" "}
-          <Link
-            href="/calories"
-            className="inline-block py-3 font-medium text-indigo-600 underline dark:text-indigo-400"
-          >
-            Abrir Calorias
-          </Link>
-        </p>
-      </section>
+      <p className="text-sm text-zinc-500">
+        Não foi possível ler o diário de hoje.{" "}
+        <Link
+          href="/calories"
+          className="inline-block py-3 font-medium text-indigo-600 underline dark:text-indigo-400"
+        >
+          Abrir Calorias
+        </Link>
+      </p>
     );
   const { goal, totals, incomplete, unreadable } = today;
   const partial = incomplete.includes("protein") ? " (parcial)" : "";
   return (
-    <section aria-labelledby="today-nutrition-title" className="card">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id="today-nutrition-title" className="font-semibold">
-          Hoje
-        </h2>
-        <Link href="/calories?add=1" className="btn-primary min-h-11 shrink-0">
-          + Adicionar comida
-        </Link>
-      </div>
+    <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3">
         {goal ? (
           <GoalBar
@@ -86,6 +73,9 @@ export async function TodayNutrition({ userId }: { userId: number }) {
         )}
       </div>
       <UnreadableEntries count={unreadable} />
-    </section>
+      <Link href="/calories?add=1" className="btn-ghost min-h-11">
+        + Adicionar comida
+      </Link>
+    </div>
   );
 }

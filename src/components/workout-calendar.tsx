@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type {
   WorkoutCalendarData,
   WorkoutCalendarDay,
 } from "@/lib/workout-calendar";
-import { fmtLongDate, fmtShortMonth, plural } from "@/lib/format";
+import {
+  fmtDayRange,
+  fmtLongDate,
+  fmtShortMonth,
+  fmtWeekday,
+  plural,
+} from "@/lib/format";
+import { workoutsHref } from "@/lib/workouts-href";
 
 const DAY_LABELS = ["Seg", "", "Qua", "", "Sex", "", ""];
 const INTENSITY_CLASSES = [
@@ -26,19 +33,15 @@ function dayLabel(day: WorkoutCalendarDay): string {
   return `${fmtLongDate(day.date)}: ${workoutCountLabel(day.count)}`;
 }
 
-function workoutHref(date: string, viewedUserId?: number): string {
-  const params = new URLSearchParams({ date });
-  if (viewedUserId != null) params.set("user", String(viewedUserId));
-  return `/workouts?${params.toString()}`;
-}
-
 export function WorkoutCalendar({
   calendar,
-  viewedUserId,
 }: {
   calendar: WorkoutCalendarData;
-  viewedUserId?: number;
 }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const activeDays = calendar.weeks
+    .find((week) => week.startDate === selected)
+    ?.days.filter((day) => day.count > 0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -73,11 +76,11 @@ export function WorkoutCalendar({
         tabIndex={0}
       >
         <div className="min-w-max">
-          <div className="ml-8 flex h-4 gap-1" aria-hidden="true">
+          <div className="ml-10 flex h-5" aria-hidden="true">
             {calendar.weeks.map((week) => (
-              <div key={week.startDate} className="relative w-3 shrink-0">
+              <div key={week.startDate} className="relative w-6 shrink-0">
                 {week.monthStart && (
-                  <span className="absolute left-0 whitespace-nowrap text-[10px] capitalize text-zinc-500 dark:text-zinc-400">
+                  <span className="absolute left-0 whitespace-nowrap text-xs capitalize text-zinc-500 dark:text-zinc-400">
                     {fmtShortMonth(week.monthStart)}
                   </span>
                 )}
@@ -87,55 +90,57 @@ export function WorkoutCalendar({
 
           <div className="flex items-start">
             <div
-              className="sticky left-0 z-10 mr-2 grid grid-rows-7 gap-1 bg-white text-[9px] leading-3 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400"
+              className="sticky left-0 z-10 mr-1 grid grid-rows-7 gap-1 bg-white py-0.5 text-xs leading-5 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400"
               aria-hidden="true"
             >
               {DAY_LABELS.map((label, index) => (
-                <span key={index} className="h-3 w-6">
+                <span key={index} className="h-5 w-9">
                   {label}
                 </span>
               ))}
             </div>
 
-            <div className="flex gap-1">
+            <div className="flex">
               {calendar.weeks.map((week) => (
-                <div key={week.startDate} className="grid grid-rows-7 gap-1">
-                  {week.days.map((day) => {
-                    const className = `h-3 w-3 rounded-[3px] ${
-                      day.isFuture
-                        ? "bg-transparent ring-1 ring-inset ring-zinc-100 dark:ring-zinc-900"
-                        : INTENSITY_CLASSES[day.intensity]
-                    }`;
-
-                    return day.count > 0 ? (
-                      <Link
-                        key={day.date}
-                        href={workoutHref(day.date, viewedUserId)}
-                        className={`${className} outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-indigo-500 dark:ring-offset-zinc-900`}
-                        aria-label={dayLabel(day)}
-                        title={dayLabel(day)}
-                        data-workout-date={day.date}
-                        data-count={day.count}
-                      />
-                    ) : (
-                      <span
-                        key={day.date}
-                        className={className}
-                        title={day.isFuture ? undefined : dayLabel(day)}
-                        aria-hidden="true"
-                      />
-                    );
-                  })}
-                </div>
+                <Week
+                  key={week.startDate}
+                  days={week.days}
+                  isSelected={week.startDate === selected}
+                  onSelect={() =>
+                    setSelected(
+                      week.startDate === selected ? null : week.startDate,
+                    )
+                  }
+                />
               ))}
             </div>
           </div>
         </div>
       </div>
 
+      {activeDays && (
+        <ul className="mt-1 border-t border-black/5 dark:border-white/10">
+          {activeDays.map((day) => (
+            <li key={day.date}>
+              <Link
+                href={workoutsHref({ date: day.date })}
+                className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium text-indigo-600 dark:text-indigo-400"
+              >
+                {fmtWeekday(day.date)}
+                <span className="font-normal text-zinc-500 dark:text-zinc-400">
+                  {workoutCountLabel(day.count)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-        <span>Seleciona um dia colorido para ver os treinos.</span>
-        <div className="flex items-center gap-1.5" aria-label="Escala de intensidade">
+        {calendar.totalWorkouts > 0 && (
+          <span>Toca numa semana para veres os treinos.</span>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Escala de intensidade">
           <span>Menos</span>
           {INTENSITY_CLASSES.map((className, index) => (
             <span
@@ -151,5 +156,53 @@ export function WorkoutCalendar({
         </div>
       </div>
     </section>
+  );
+}
+
+/** A whole week is the target: a single day is too small for a finger. */
+function Week({
+  days,
+  isSelected,
+  onSelect,
+}: {
+  days: WorkoutCalendarDay[];
+  isSelected: boolean;
+  onSelect: () => void;
+}) {
+  const count = days.reduce((sum, day) => sum + day.count, 0);
+  const cells = days.map((day) => (
+    <span
+      key={day.date}
+      className={`h-5 w-5 rounded ${
+        day.isFuture
+          ? "ring-1 ring-inset ring-zinc-100 dark:ring-zinc-800"
+          : INTENSITY_CLASSES[day.intensity]
+      }`}
+      title={day.isFuture ? undefined : dayLabel(day)}
+      {...(day.count > 0 && {
+        "data-workout-date": day.date,
+        "data-count": day.count,
+      })}
+    />
+  ));
+  const className = "grid w-6 shrink-0 grid-rows-7 gap-1 p-0.5";
+  if (count === 0)
+    return (
+      <div className={className} aria-hidden="true">
+        {cells}
+      </div>
+    );
+  return (
+    <button
+      type="button"
+      aria-expanded={isSelected}
+      aria-label={`Semana de ${fmtDayRange(days[0].date, days[6].date)}: ${workoutCountLabel(count)}`}
+      onClick={onSelect}
+      className={`${className} cursor-pointer rounded-md outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+        isSelected ? "bg-black/15 dark:bg-white/25" : ""
+      }`}
+    >
+      {cells}
+    </button>
   );
 }

@@ -93,9 +93,13 @@ export function PwaRuntime() {
   return (
     <>
     {updateAvailable && (
-      <section aria-label="Atualização da aplicação" className={`fixed z-50 rounded-xl border border-indigo-200 bg-white p-3 shadow-lg dark:border-indigo-800 dark:bg-zinc-900 ${deferred ? "right-3 top-[calc(env(safe-area-inset-top)+4rem)] max-w-[calc(100vw-1.5rem)]" : "inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+6rem)] mx-auto max-w-md"}`}>
-        <p role="status" className="text-sm font-semibold">Atualização disponível</p>
-        {!deferred && <p className="my-2 text-xs">Atualiza quando terminares o registo. Esta ação recarrega a página.</p>}
+      // In the flow of the page, above the header: floating, it covered the
+      // button that saves the workout or the navigation.
+      <section aria-label="Atualização da aplicação" className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2">
+        <div className="min-w-0 flex-[1_1_10rem]">
+          <p role="status" className="text-sm font-semibold">Atualização disponível</p>
+          {!deferred && <p className="text-xs">Guarda primeiro o que estás a registar.</p>}
+        </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-ghost" onClick={() => {
             if (document.querySelector('[aria-busy="true"]')) {
@@ -111,7 +115,7 @@ export function PwaRuntime() {
           }}>Atualizar agora</button>
           {!deferred && <button type="button" className="btn-ghost" onClick={() => setDeferred(true)}>Mais tarde</button>}
         </div>
-        {updateNotice && <p role="alert" className="mt-2 text-xs">{updateNotice}</p>}
+        {updateNotice && <p role="alert" className="w-full text-xs">{updateNotice}</p>}
       </section>
     )}
     {connection === "offline" && <div
