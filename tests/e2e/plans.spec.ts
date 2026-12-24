@@ -205,3 +205,46 @@ test("não se grava um treino num dia que ainda não chegou, mas corrige-se um q
   await expect(page).toHaveURL(/\/workouts$/);
   expect(await savedWorkouts(email)).toMatchObject([{ date: seconds(today) }]);
 });
+
+test("repetir um treino mantém o nome, e só o de um treino da própria conta", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const [named] = await queryE2e(
+    "INSERT INTO workouts (user_id, date, title) SELECT id, ?, 'Superior B' FROM users WHERE email = ? RETURNING id",
+    [Date.parse(`${lisbonDateKey()}T00:00:00Z`) / 1000 - 86_400, email],
+  );
+  const id = Number(named.id);
+  await queryE2e(
+    "INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight) SELECT ?, id, 1, 8, 60 FROM exercises WHERE name = 'Supino com barra' AND user_id IS NULL",
+    [id],
+  );
+  const repeat = async () => {
+    await page.goto(`/workouts/new?repeat=${id}`);
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Repetições da série 1").fill("8");
+    await page.getByLabel("Peso (kg) da série 1").fill("60");
+  };
+  const titles = async () =>
+    (await queryE2e(
+      "SELECT title FROM workouts WHERE user_id = (SELECT id FROM users WHERE email = ?) ORDER BY id",
+      [email],
+    )).map((row) => row.title);
+
+  await repeat();
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await expect(page).toHaveURL(/\/treinei$/);
+  expect(await titles()).toEqual(["Superior B", "Superior B"]);
+
+  // The id comes from the browser: somebody else's workout lends no name.
+  await repeat();
+  await queryE2e(
+    "UPDATE workouts SET user_id = (SELECT id FROM users WHERE email = 'e2e-partner@example.com') WHERE id = ?",
+    [id],
+  );
+  try {
+    await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+    await expect(page).toHaveURL(/\/treinei$/);
+    expect(await titles()).toEqual(["Superior B", null]);
+  } finally {
+    await queryE2e("DELETE FROM workouts WHERE id = ?", [id]);
+  }
+});

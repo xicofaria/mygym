@@ -27,7 +27,7 @@ test("a confirmação sobrevive à navegação e não reaparece ao recarregar", 
   const toast = page.getByRole("status").filter({ hasText: "Treino guardado." });
   await expect(toast).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Treinos", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ver os meus treinos", exact: true })).toBeVisible();
   await expect(toast).toHaveCount(0);
 });
 
