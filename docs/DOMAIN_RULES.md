@@ -262,7 +262,8 @@ the client, one per intention to save, unique per account.
   food snapshot is logged but never complete; it must not break the report. The goal shown
   is the one in force on the last day of the week, even with no completed day; each
   day is judged against the goal of that day.
-- Averages are rounded once, to whole kcal and grams, from unrounded days like the diary.
+- Kcal are whole per entry (`entryKcal`), as in the diary and Evolução; averages are
+  rounded once, to whole kcal and grams. "0 kcal" is judged before that rounding.
 - Logged days are shown as "n de 7", or "n de 2 dias até hoje" while the week is running,
   without judging. The waist compares the last measurement of the week with the last one
   before it, whose date is named. Weight compares weekly averages
