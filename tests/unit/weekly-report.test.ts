@@ -155,8 +155,6 @@ test("averages use completed days only and say how many", () => {
       { dateKey: "2026-08-31", kcal: 1500, proteinG: 100 },
       { dateKey: "2026-08-31", kcal: 700, proteinG: 40 },
       { dateKey: "2026-09-01", kcal: 2600, proteinG: 90 },
-      // Coffee without a protein value hides nothing.
-      { dateKey: "2026-09-01", kcal: 0, proteinG: null },
       // Completed, but one food has no protein value.
       { dateKey: "2026-09-02", kcal: 1800, proteinG: 120 },
       { dateKey: "2026-09-02", kcal: 300, proteinG: null },
@@ -326,6 +324,31 @@ test("an average is rounded once, like the diary", () => {
     completedDays: ["2026-08-31"],
   });
   assert.deepEqual([nutrition.kcalAvg, nutrition.proteinAvg], [2177, 72]);
+});
+
+test("kcal are whole per entry, and protein is judged before rounding", () => {
+  const entry = (date: string, kcal: number, protein: number | null) =>
+    entryIntake({
+      date,
+      quantity: 100,
+      snapshot: JSON.stringify({ nutrients: { kcal, protein } }),
+    });
+  const { nutrition } = calculateWeeklyReport({
+    ...base,
+    intake: [
+      // Shown as 101 + 101, so the day is 202, not 201.
+      entry("2026-08-31", 100.5, 10),
+      entry("2026-08-31", 100.5, 10),
+      // Coffee without a protein value hides nothing.
+      entry("2026-08-31", 0, null),
+      entry("2026-09-01", 299, 20),
+      // Shown as 0 kcal, but it has energy: the protein stays unknown.
+      entry("2026-09-01", 0.4, null),
+    ],
+    completedDays: ["2026-08-31", "2026-09-01"],
+  });
+  const { kcalAvg, proteinAvg, proteinDays } = nutrition;
+  assert.deepEqual([kcalAvg, proteinAvg, proteinDays], [251, 20, 1]);
 });
 
 test("a waist measurement alone is worth a report", () => {

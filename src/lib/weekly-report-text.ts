@@ -101,8 +101,8 @@ export function waistText({ cm, previous }: Waist): string {
 /** The days behind an average: without them it cannot be judged. */
 export function averageBasis(days: number): string {
   return days === 0
-    ? "sem dias concluídos"
-    : `média de ${plural(days, "dia concluído", "dias concluídos")}`;
+    ? "sem dias terminados"
+    : `média de ${plural(days, "dia terminado", "dias terminados")}`;
 }
 
 export const fmtProtein = (grams: number) => fmtUnit(grams, "g", 0);
@@ -159,7 +159,7 @@ export function weeklyReportEmail(
     average("Proteína", nutrition.proteinAvg, nutrition.proteinDays, nutrition.goalProteinG, fmtProtein);
     if (nutrition.goalKcal != null && nutrition.completedDays > 0) {
       lines.push(
-        `- Dias na meta de calorias: ${nutrition.daysWithinGoal} de ${plural(nutrition.completedDays, "concluído", "concluídos")}`,
+        `- Dias na meta de calorias: ${nutrition.daysWithinGoal} de ${plural(nutrition.completedDays, "terminado", "terminados")}`,
       );
     }
   }

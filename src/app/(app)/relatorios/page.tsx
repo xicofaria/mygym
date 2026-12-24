@@ -307,12 +307,12 @@ function NutritionSection({
               <StatCard
                 label="Dias na meta"
                 value={nutrition.daysWithinGoal}
-                sub={`de ${plural(completedDays, "concluído", "concluídos")}`}
+                sub={`de ${plural(completedDays, "terminado", "terminados")}`}
               />
             )}
           </div>
           <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-            As médias usam só os dias que concluíste no diário, para um dia a
+            As médias usam só os dias que terminaste no diário, para um dia a
             meio não as baixar.
           </p>
         </>

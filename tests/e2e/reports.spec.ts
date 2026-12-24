@@ -62,7 +62,7 @@ test("o Início leva ao relatório, que mostra a semana vazia e a semana com tre
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
 
-  // Uma meta definida conta mesmo sem nenhum dia concluído.
+  // Uma meta definida conta mesmo sem nenhum dia terminado.
   await queryE2e(
     "INSERT INTO calorie_goals (user_id, effective_from, kcal, tolerance, protein_g) SELECT id, ?, 2200, 10, 150 FROM users WHERE email = ?",
     [isoDay(today()), email],
@@ -82,7 +82,7 @@ test("o Início leva ao relatório, que mostra a semana vazia e a semana com tre
   await expect(page.getByText("1 treino", { exact: true })).toBeVisible();
   await expect(card(page, "Séries por músculo").getByRole("listitem")).toHaveText(/^Costas1antes 0$/);
   await expect(page.getByText(/^Sem recordes esta semana\. É normal/)).toBeVisible();
-  await expect(card(page, "Calorias por dia")).toContainText(/—.*sem dias concluídos.*meta 2\s200\skcal/);
+  await expect(card(page, "Calorias por dia")).toContainText(/—.*sem dias terminados.*meta 2\s200\skcal/);
   const weekday = (new Date(today() * 1000).getUTCDay() + 6) % 7 + 1;
   await expect(card(page, "Dias registados")).toContainText(
     weekday === 7 ? "1de 7" : `1de ${weekday} ${weekday === 1 ? "dia" : "dias"} até hoje`,
@@ -93,7 +93,7 @@ test("o Início leva ao relatório, que mostra a semana vazia e a semana com tre
     [isoDay(today()), email],
   );
   await page.reload();
-  await expect(card(page, "Calorias por dia")).toContainText(/700\skcal.*média de 1 dia concluído/);
+  await expect(card(page, "Calorias por dia")).toContainText(/700\skcal.*média de 1 dia terminado/);
   await expect(card(page, "Proteína por dia")).toContainText(/16\sg.*meta 150\sg/);
 });
 

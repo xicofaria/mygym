@@ -8,6 +8,7 @@ import { isTimed, type Measure } from "./exercise-measure";
 import { round } from "./format";
 import { formatMuscleGroup, knownMuscleGroup } from "./muscle-groups";
 import {
+  entryKcal,
   goalForDate,
   nutrientsSchema,
   withinGoal,
@@ -132,7 +133,7 @@ export type EntryIntake = {
   dateKey: string;
   /** Null when the stored snapshot cannot be read. */
   kcal: number | null;
-  /** Null when the label lacks it. */
+  /** Null when the label lacks it and the entry has energy. */
   proteinG: number | null;
 };
 
@@ -155,12 +156,20 @@ export function entryIntake(entry: {
   snapshot: string;
 }): EntryIntake {
   const nutrients = readSnapshot(entry.snapshot);
-  const scale = (per100: number | null | undefined) =>
-    per100 == null ? null : (per100 * entry.quantity) / 100;
+  if (!nutrients) return { dateKey: entry.date, kcal: null, proteinG: null };
+  const { kcal, protein } = nutrients;
   return {
     dateKey: entry.date,
-    kcal: scale(nutrients?.kcal),
-    proteinG: scale(nutrients?.protein),
+    // Whole per entry, so the report adds up to what the diary shows.
+    kcal: entryKcal(nutrients, entry.quantity),
+    // Labels of water or coffee often omit protein; without energy there is
+    // none. Judged before rounding: 0,4 kcal is shown as 0 but is not nothing.
+    proteinG:
+      protein != null
+        ? (protein * entry.quantity) / 100
+        : kcal * entry.quantity === 0
+          ? 0
+          : null,
   };
 }
 
@@ -225,16 +234,14 @@ function intakePerDay(entries: WeeklyReportInput["intake"]): DayIntake[] {
       proteinG: 0,
       unreadable: false,
     };
-    // Labels of water or coffee often omit protein; without energy there is none.
-    const protein = proteinG ?? (kcal === 0 ? 0 : null);
     days.set(day, {
       dateKey: day,
       kcal: total.kcal + (kcal ?? 0),
       // One unknown makes the day unknown: missing protein is not zero.
       proteinG:
-        total.proteinG == null || protein == null
+        total.proteinG == null || proteinG == null
           ? null
-          : total.proteinG + protein,
+          : total.proteinG + proteinG,
       unreadable: total.unreadable || kcal == null,
     });
   }
