@@ -150,5 +150,5 @@ export async function shareImage(
     canvas.toBlob(resolve, "image/png"),
   );
   if (!blob) throw new Error("Canvas could not be encoded");
-  return new File([blob], "treinei.png", { type: "image/png" });
+  return new File([blob], "treino.png", { type: "image/png" });
 }

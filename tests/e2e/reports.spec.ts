@@ -59,7 +59,7 @@ test("o Início leva ao relatório, que mostra a semana vazia e a semana com tre
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("10");
   await page.getByLabel("Peso (kg) da série 1").fill("50");
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
 
@@ -117,7 +117,7 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await expect(page.getByRole("heading", { name: "Repetir treino", exact: true })).toBeVisible();
   // Repeated sets are suggestions until they are marked as done.
   await page.getByRole("button", { name: "Marcar todas como feitas: Prensa de pernas" }).click();
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
 

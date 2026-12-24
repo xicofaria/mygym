@@ -6,7 +6,7 @@ import { lisbonDateKey } from "@/lib/format";
 import { getWorkoutForShare } from "@/lib/share-queries";
 import { shareSummary } from "@/lib/share-summary";
 
-export const metadata = { title: "Treinei!" };
+export const metadata = { title: "Treino terminado" };
 
 export default async function WorkoutDonePage({
   params,

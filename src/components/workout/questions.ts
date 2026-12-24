@@ -16,7 +16,7 @@ export function countLeft(rows: readonly WorkoutRow[]): number {
   return left > rows.length - left ? left : 0;
 }
 
-/** "Treinei!" by accident, or half way, would drop most of the workout. */
+/** "Terminar treino" by accident, or half way, would drop most of the workout. */
 export function finishQuestion(rows: readonly WorkoutRow[]): QuestionText {
   const left = rows.filter(isPending);
   const sets = left.filter((row) => measureOf(row) !== "cardio").length;

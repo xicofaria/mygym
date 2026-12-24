@@ -54,12 +54,12 @@ test("decimal weights survive save, edit and repeat; incomplete sets are not dro
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
   await page.getByRole("button", { name: "+ Adicionar série de" }).click();
   await page.getByLabel("Repetições da série 2").fill("10");
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Falta o peso da série 2" }),
   ).toBeVisible();
   await page.getByLabel("Peso (kg) da série 2").fill("2.75");
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   let workout = await openWorkout(page, notes);
@@ -232,7 +232,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
   await page.getByLabel("Repetições da série 1").fill("10");
   await page.getByLabel("Peso (kg) da série 1").fill("40");
   await page
-    .getByRole("button", { name: "Treinei!", exact: true })
+    .getByRole("button", { name: "Terminar treino", exact: true })
     .click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");

@@ -108,7 +108,7 @@ estão em [AGENTS.md](../AGENTS.md).
   also more than 10 kg above the best. Without history nothing is asked. The answer goes in the draft
   (`trustedWeights`) and is not asked again up to that weight; it is only a client
   question, the server keeps its limits.
-- "Treinei!" asks one thing at a time (`workout/questions.ts`), in this order: with more
+- "Terminar treino" asks one thing at a time (`workout/questions.ts`), in this order: with more
   sets to do than done, "Já acabaste o treino?" (new workouts only); repetitions typed
   over an extra load in grey, "fizeste com +5 kg?", once per exercise; an unlikely
   weight. Fields with errors come first, and closing a question saves nothing.
@@ -345,17 +345,18 @@ their owner (anyone else gets "not found").
   ("45 min de cardio · 2 exercícios · 1 série").
 - Without load it tells minutes of cardio, else repetitions, else time held, else "mais um
   treino". Old records (`isOldRecord`) are never read as any of these. Never "0 kg".
-- No comment on the body. The page speaks to the person ("levantaste"); the picture and
-  the text speak for them ("levantei").
-- The picture and the text hold only the total, the comparison, counts, the date and the app
+- No comment on the body. The page speaks to the person ("levantaste"); the picture
+  speaks for them ("levantei").
+- The picture holds only the total, the comparison, counts, the date and the app
   name: no name, email, body weight, notes, exercise names or link. The picture is drawn on
   the phone and nothing is sent to the server.
 - The page, never the picture, also says "Treino guardado": it is the confirmation after
   saving, and stays true when opened from the history.
-- The web cannot post to Instagram: "Partilhar" opens the phone's own share sheet, and no
-  text may promise more. The picture is ready before the tap, because iOS refuses to share
+- The web cannot post to Instagram: "Partilhar no Instagram ou noutra app" opens the
+  phone's own share sheet, and no text may promise more. The picture is ready before the tap, because iOS refuses to share
   after waiting. Closing the sheet is not an error. Where files cannot be shared, or sharing
-  fails, the page offers saving the picture and a WhatsApp link with the text.
+  fails, "Partilhar no Instagram" saves the picture and opens Instagram, saying what to do
+  there; "Guardar imagem" only saves it. There is no text to share.
 
 ## Machine photo recognition
 

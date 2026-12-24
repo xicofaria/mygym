@@ -14,7 +14,7 @@ const options = (page: Page, row: number) => page.locator(`#options-${row - 1}`)
 const addSet = (page: Page) =>
   page.getByRole("button", { name: `+ Adicionar série de ${EXERCISE}`, exact: true });
 const rest = (page: Page) => page.getByRole("button", { name: /^Descanso \d/ });
-const save = (page: Page) => page.getByRole("button", { name: "Treinei!", exact: true });
+const save = (page: Page) => page.getByRole("button", { name: "Terminar treino", exact: true });
 
 /** The first session: a warm-up of 20 kg × 10 and two sets at `kg` × 8. */
 async function logSession(page: Page, date: string, kg: string) {

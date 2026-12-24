@@ -50,7 +50,7 @@ async function fillWorkout(page: Page, path: string) {
   await page.getByLabel("Peso (kg) da série 1").first().fill("60");
 }
 const save = (page: Page) =>
-  page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  page.getByRole("button", { name: "Terminar treino", exact: true }).click();
 
 /** Sends the next workout with other values, as a changed client could. */
 async function sendWith(page: Page, values: Record<string, unknown>) {
@@ -230,7 +230,7 @@ test("repetir um treino mantém o nome, e só o de um treino da própria conta",
     )).map((row) => row.title);
 
   await repeat();
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/treinei$/);
   expect(await titles()).toEqual(["Superior B", "Superior B"]);
 
@@ -241,7 +241,7 @@ test("repetir um treino mantém o nome, e só o de um treino da própria conta",
     [id],
   );
   try {
-    await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+    await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
     await expect(page).toHaveURL(/\/treinei$/);
     expect(await titles()).toEqual(["Superior B", null]);
   } finally {

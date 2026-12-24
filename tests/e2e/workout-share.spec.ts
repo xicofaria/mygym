@@ -50,7 +50,7 @@ async function withoutShareSheet(page: Page) {
   });
 }
 
-const shareButton = (page: Page) => page.getByRole("button", { name: "Partilhar", exact: true });
+const shareButton = (page: Page) => page.getByRole("button", { name: "Partilhar no Instagram ou noutra app", exact: true });
 const alternatives = (page: Page) => page.getByRole("link", { name: "Guardar imagem", exact: true });
 
 const SQUATS: StoredSet[] = [
@@ -64,7 +64,7 @@ test("o treino com peso compara-se com algo e partilha uma imagem", async ({ pag
   const email = await registerFreshAccount(page);
   const id = await storeWorkout(email, SQUATS);
   await page.goto(`/workouts/${id}/treinei`);
-  await expect(page).toHaveTitle("Treinei! — Gym Tracker");
+  await expect(page).toHaveTitle("Treino terminado — Gym Tracker");
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toContainText("Hoje levantaste o equivalente a");
   await expect(page.getByText("6 000 kg no total", { exact: true })).toBeVisible();
@@ -86,7 +86,7 @@ test("o treino com peso compara-se com algo e partilha uma imagem", async ({ pag
   await shareButton(page).click();
   await expect.poll(() => shared(page)).toHaveLength(1);
   const [file] = await shared(page);
-  expect(file).toMatchObject({ name: "treinei.png", type: "image/png", keys: ["files"] });
+  expect(file).toMatchObject({ name: "treino.png", type: "image/png", keys: ["files"] });
   expect(file.size).toBeGreaterThan(10_000);
   await expect(shareButton(page)).toBeFocused();
   await expect(alternatives(page)).toHaveCount(0);
@@ -112,7 +112,7 @@ test("fechar a partilha não é um erro; uma falha dá alternativas", async ({ p
   await expect(alternatives(page)).toBeVisible();
 });
 
-test("sem partilha no telemóvel guarda-se a imagem ou envia-se o texto", async ({ page }) => {
+test("sem partilha no telemóvel guarda-se a imagem e abre-se o Instagram", async ({ page }) => {
   await withoutShareSheet(page);
   const email = await registerFreshAccount(page);
   const id = await storeWorkout(email, SQUATS, Date.parse("2026-01-18") / 1000);
@@ -122,17 +122,23 @@ test("sem partilha no telemóvel guarda-se a imagem ou envia-se o texto", async 
   const waiting = page.waitForEvent("download");
   await alternatives(page).click();
   const download = await waiting;
-  expect(download.suggestedFilename()).toBe("treinei.png");
+  expect(download.suggestedFilename()).toBe("treino.png");
   const png = await readFile(await download.path());
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920]);
 
-  const href = await page.getByRole("link", { name: "Enviar texto por WhatsApp" }).getAttribute("href");
-  const url = new URL(href!);
-  expect(url.origin).toBe("https://wa.me");
-  const text = url.searchParams.get("text")!;
-  expect(text).toMatch(/^A 18 de janeiro levantei o equivalente a /);
-  expect(text).toMatch(/6\s000\skg no total · 1 exercício · 2 séries/);
-  expect(text).not.toMatch(/http|nota secreta|Conta E2E|@/);
+  // The site itself is never opened here.
+  await page.context().route("https://www.instagram.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "" }),
+  );
+  const [again, popup] = await Promise.all([
+    page.waitForEvent("download"),
+    page.waitForEvent("popup"),
+    page.getByRole("link", { name: "Partilhar no Instagram", exact: true }).click(),
+  ]);
+  expect(again.suggestedFilename()).toBe("treino.png");
+  expect(popup.url()).toBe("https://www.instagram.com/");
+  await expect(page.getByRole("status").filter({ hasText: "Imagem guardada." })).toBeVisible();
+  await expect(page.getByText("WhatsApp")).toHaveCount(0);
 });
 
 test("um treino só de cardio celebra os minutos e não fala de kg", async ({ page }) => {

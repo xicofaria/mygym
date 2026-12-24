@@ -5,6 +5,13 @@ O que muda para quem usa a app. Como publicar uma versão:
 
 ## Por publicar
 
+## 1.1.1 — 2026-12-24
+
+### Melhorado
+
+- O botão para acabar o treino chama-se agora «Terminar treino».
+- **Partilhar:** botão para o Instagram também no computador, onde guarda a imagem e abre o Instagram. Saiu o envio de texto por WhatsApp.
+
 ## 1.1.0 — 2026-12-24
 
 ### Novo

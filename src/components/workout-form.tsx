@@ -860,7 +860,7 @@ export function WorkoutForm({
           {pending
             ? "A guardar…"
             : workoutId == null
-              ? "Treinei!"
+              ? "Terminar treino"
               : "Guardar alterações"}
         </button>
         </div>

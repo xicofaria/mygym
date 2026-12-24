@@ -30,7 +30,7 @@ async function createWorkout(page: Page, notes: string) {
   await page.getByLabel("Repetições da série 1").fill("8");
   await page.getByLabel("Peso (kg) da série 1").fill("42.5");
   await page.getByPlaceholder("Como correu?").fill(notes);
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   return openWorkout(page, notes);

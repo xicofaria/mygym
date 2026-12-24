@@ -35,7 +35,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
 
   await page.goto("/workouts/new");
   await fillSet(page, "10");
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(
     page.getByText("Falta o peso da série 1 de Remada com barra."),
   ).toBeVisible();
@@ -43,7 +43,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await weight(page).fill("20");
   await page.getByLabel("Data").fill(workoutDate);
   await page.getByPlaceholder("Como correu?").fill(fixtureNotes);
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
 
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
@@ -106,7 +106,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await expect(
     page.getByText("Aquec.", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Ainda não há séries feitas" }),
   ).toBeVisible();
@@ -149,7 +149,7 @@ test("planear dois treinos para hoje, registar um e mudá-lo de dia", async ({
   await expect(page.getByLabel("Data")).toHaveValue(today);
   await fillSet(page, "10", "30");
   await page.getByPlaceholder("Como correu?").fill("Sessão");
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
 
@@ -218,7 +218,7 @@ test("um plano fica cumprido em qualquer dia em que o treino se faça", async ({
   await expect(page.getByLabel("Data")).toHaveValue(day(0));
   await expect(page.getByText(/^Plano de /)).toBeVisible();
   await fillSet(page, "10", "30");
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
 
@@ -226,7 +226,7 @@ test("um plano fica cumprido em qualquer dia em que o treino se faça", async ({
   await page.goto(`/workouts/new?plan=${planned[1]}&today=1`);
   await fillSet(page, "8", "25");
   await page.getByLabel("Data").fill(day(-1));
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   expect((await doneOn()).map((row) => [String(row.id), row.date])).toEqual([

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shareSummary, shareText, type ShareSet } from "../../src/lib/share-summary";
+import { shareSummary, type ShareSet } from "../../src/lib/share-summary";
 
 const set = (values: Partial<ShareSet>): ShareSet => ({
   exerciseId: 1,
@@ -40,7 +40,6 @@ test("with weight lifted, the cardio time goes on the line below", () => {
   const mixed = summary([curl, run]);
   assert.equal(mixed.total, `100${NBSP}kg no total`);
   assert.equal(mixed.tally, `45${NBSP}min de cardio · 2 exercícios · 1 série`);
-  assert.ok(shareText(mixed, mixed.scenes[0]).includes(mixed.tally));
   assert.equal(summary([curl]).tally, "1 exercício · 1 série");
 });
 
@@ -70,23 +69,11 @@ test("without load it tells minutes, repetitions or a hold, never 0 kg", () => {
   assert.equal(summary([set({ kind: "warmup", reps: 5, weight: 20 })]).tally, "");
 
   for (const result of [cardio, body, hold, old])
-    assert.doesNotMatch(shareText(result, result.scenes[0]), /\b0\s?kg/);
+    assert.doesNotMatch(JSON.stringify(result), /\b0\s?kg/);
 });
 
 test("a total under a kilo is told as it is", () => {
   const { scenes, total } = summary([set({ reps: 1, weight: 0.5 })]);
   assert.equal(scenes[0].headline, `0,5${NBSP}kg`);
   assert.equal(total, null);
-});
-
-test("the text holds the same facts as the picture, in the first person", () => {
-  const result = summary([set({ reps: 10, weight: 48 })]);
-  assert.equal(
-    shareText(result, {
-      ...result.scenes[0],
-      headline: "um piano de cauda",
-      emoji: "🎹",
-    }),
-    `Hoje levantei o equivalente a um piano de cauda 🎹\n480${NBSP}kg no total · 1 exercício · 1 série\nGym Tracker · 24 de dezembro de 2026`,
-  );
 });
