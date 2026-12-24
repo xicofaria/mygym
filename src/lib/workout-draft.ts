@@ -10,6 +10,7 @@ type WorkoutDraft = {
   date: string;
   notes: string;
   suggestionsDate?: string | null;
+  trustedWeights?: Record<string, number>;
   rows: {
     exerciseId: number;
     reps: string;
@@ -32,6 +33,12 @@ type WorkoutDraft = {
 const isOptionalText = (value: unknown) =>
   value === undefined || typeof value === "string";
 
+const isWeights = (value: unknown) =>
+  value === undefined ||
+  (typeof value === "object" &&
+    value !== null &&
+    Object.values(value).every((weight) => typeof weight === "number"));
+
 const isOldSet = (old: unknown) => {
   if (typeof old !== "object" || old === null) return false;
   const { reps, weight, durationS, distanceM } = old as Partial<SetValues>;
@@ -50,6 +57,7 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   // rejecting it here would delete the very data the person needs to correct.
   return typeof draft.date === "string" &&
     typeof draft.notes === "string" &&
+    isWeights(draft.trustedWeights) &&
     Array.isArray(draft.rows) &&
     draft.rows.every(row => row !== null && typeof row === "object" &&
       Number.isSafeInteger(row.exerciseId) && row.exerciseId >= 0 &&

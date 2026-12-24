@@ -1,6 +1,6 @@
 import { createClient } from "@libsql/client";
 import { expect, test, type Page } from "@playwright/test";
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseBlocks, exerciseSheet } from "./exercise-selection";
 
 async function register(page: Page) {
   const email = `ux-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
@@ -66,7 +66,7 @@ test("adiar onboarding é privado e não exige peso; meta vazia tem acesso diret
 test("treino exige exercício e conserva rascunho durante envio e falha", async ({ page }) => {
   await register(page);
   await page.goto("/workouts/new");
-  await expect(page.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
+  await expect(exerciseBlocks(page)).toHaveCount(0);
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Ainda não há séries feitas" })).toBeVisible();
@@ -82,7 +82,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page.getByRole("button", { name: "A guardar…", exact: true })).toBeDisabled();
   await expect(page.getByLabel("Peso (kg) da série 1")).toBeDisabled();
-  await expect(page.getByLabel("Exercício 1", { exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Trocar Remada com barra" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "+ Adicionar outro exercício", exact: true })).toBeDisabled();
   expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("gym-tracker:workout-draft:user-"))?.[1])).toContain('"40"');
   release();
@@ -128,8 +128,8 @@ test("catálogo mostra a última sessão e novo bloco não escolhe exercício", 
   await expect(page).toHaveURL(/\/workouts$/);
   await newWorkout(page, "2026-01-12", "30");
   await page.getByRole("button", { name: "+ Adicionar outro exercício", exact: true }).click();
-  await expect(page.getByLabel("Exercício 2", { exact: true })).toHaveValue("0");
-  await expect(page.getByLabel("Exercício 1", { exact: true })).not.toHaveValue("0");
+  await exerciseSheet(page).getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(exerciseBlocks(page)).toHaveCount(1);
   await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
   await page.goto("/exercises");
@@ -228,7 +228,7 @@ test("retoma encontra o contexto e distingue continuar de começar hoje sem perd
   await expect(page.getByRole("link", { name: /Continuar treino de/ })).toHaveCount(2);
   // "Continuar" already is the answer, here as in Início: it is not asked again.
   await page.goto("/workouts");
-  await expect(page.getByRole("region", { name: "Treino por guardar" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Treino a meio" })).toBeVisible();
   await resume.click();
   await expect(page.getByLabel("Peso (kg) da série 1")).toBeEnabled();
   await expect(page.getByRole("button", { name: "Continuar este treino", exact: true })).toHaveCount(0);

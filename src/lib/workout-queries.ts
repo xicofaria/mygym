@@ -212,6 +212,8 @@ type WorkoutFormData = {
   id: number;
   date: string;
   notes: string;
+  /** Name of the template it came from. */
+  title: string | null;
   entries: (SetValues & {
     exerciseId: number;
     kind: SetKind;
@@ -231,6 +233,7 @@ async function workoutToFormData(
     id: row.id,
     date: row.date.toISOString().slice(0, 10),
     notes: row.notes ?? "",
+    title: row.title,
     entries: row.sets.map((set) => ({
       exerciseId: set.exerciseId,
       reps: set.reps,

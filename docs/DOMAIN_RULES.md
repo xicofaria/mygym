@@ -71,7 +71,10 @@ estão em [AGENTS.md](../AGENTS.md).
 - Suggestions come from the last session of the exercise strictly before the
   workout date, never from the workout being edited, one row per set with
   warm-ups kept as warm-ups. "Última vez" lists its working sets only and skips
-  sessions with nothing but warm-ups. Effort (`rir`) is never suggested or copied
+  sessions with nothing but warm-ups. When the best set of that session (weight ×
+  repetitions as in Epley) is over 10% below the best of the 6 weeks before it, the
+  last normal session is suggested instead and both lines are shown ("mais leve",
+  "Antes disso"). A third light session in a row is the new normal. Effort (`rir`) is never suggested or copied
   to the next set.
 - Every suggestion has a `source`. `last` follows the date and the exercise;
   `repeat` (the workout being repeated) and `adjusted` (a suggestion changed
@@ -84,6 +87,16 @@ estão em [AGENTS.md](../AGENTS.md).
   (`workout/carry-weight.ts`), extra load included. It is worked out on every change:
   correcting the set corrects them, clearing it brings their suggestion back. Warm-ups,
   earlier sets, ticked or typed weights and sets planned with another weight never change.
+- A `load` weight above 1.5× the best one ever logged in that exercise is asked about
+  ("375 kg?", "Corrigir" / "Está certo") on ✓, "Marcar todas", "+ Adicionar série" and
+  save. Without history nothing is asked. The answer goes in the draft
+  (`trustedWeights`) and is not asked again up to that weight; it is only a client
+  question, the server keeps its limits.
+- A date after today (Europe/Lisbon) shows why under the field and is not sent.
+  It is not refused while typing: a day is typed before its month.
+- An open plan is completed whatever the date of the workout. `?plan=<id>&today=1`
+  starts today for a plan of another day; a plan or date still to come always starts
+  today. The draft keeps the scope of the plan's own day, so it is found either way.
 - "Marcar todas como feitas" does what ✓ does in each set, half-typed ones included. A
   set with a value missing stays unticked with its error, and the button stays.
 - Changing the date drops `last` suggestions at once, so ✓ can never confirm a
@@ -96,7 +109,8 @@ estão em [AGENTS.md](../AGENTS.md).
   with the values of the set above, always as a working set. On screen working sets
   are numbered 1..n per exercise and warm-ups show "Aquec." without a number.
 - The interface never says "RIR": it asks "Quantas repetições ainda conseguias
-  fazer?" in the options of a working set and shows "sobram 2" on the row.
+  fazer?" in the options of a working set and shows "Ainda conseguias mais 2
+  repetições" below the row.
   Marking a set as warm-up clears it.
 - Nothing in the form submits it: Enter moves to the next field and only the
   save button saves.
@@ -106,9 +120,14 @@ estão em [AGENTS.md](../AGENTS.md).
 - Choosing exercises alone does not create a draft; doing, typing or changing
   the date does.
 - Disable all set/date/exercise editing during submission. Sets exist
-  only for a chosen exercise: "+ Adicionar outro exercício" opens the choice, with
-  nothing selected, and an empty workout shows only that choice. Older drafts lose
-  their blank sets without an exercise, never typed ones.
+  only for a chosen exercise: "Escolher exercício", "+ Adicionar outro exercício" and
+  "Trocar" open the same sheet as the templates (`template-exercise-sheet.tsx`).
+  Older drafts lose their blank sets without an exercise, never typed ones.
+- One exercise is in use: the last one touched, or the first with something to do
+  (`workout/block-in-use.ts`). Only it has ± buttons, and a finished one folds to one
+  line once another is in use, never under the finger. What folds above keeps the
+  touched block in place, by hand: Safari has no scroll anchoring.
+- The choice of a template disappears once there are sets started.
 - Leaving the workout or body form keeps the local draft; discarding
   modified input requires confirmation. Do not claim preservation when storage fails.
 - Recovery (Início and Treinos) lists only the session user's local keys,
@@ -148,9 +167,11 @@ estão em [AGENTS.md](../AGENTS.md).
   A group selector updates that block only.
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
   saves or mutates workout sets. Use elapsed wall time, not interval counts.
-  Confirming a set starts it unless the person turned that off, and only when
+  Confirming a working set starts it (never a warm-up) unless the person turned that off, and only when
   the workout date is today, or yesterday until 6:00 for a session that crossed
-  midnight. Vibration only where the browser supports it.
+  midnight; on any other date the timer is not shown. The last length chosen is kept
+  per exercise, on this device and account; an exercise without one gets the last
+  chosen for any. Vibration only where the browser supports it.
 - A private exercise with the name of a common one is shown as "Nome (meu)" in
   pick lists (`labelOwnDuplicates`); stored names never change.
 - Catalogue search includes aliases, equipment and translated muscle groups.

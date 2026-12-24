@@ -1,4 +1,10 @@
-import { chooseExercise, openPhotoCard } from "./exercise-selection";
+import {
+  chooseExercise,
+  exerciseBlocks,
+  exerciseSheet,
+  openPhotoCard,
+} from "./exercise-selection";
+import { queryE2e } from "./fresh-account";
 import { expect, test, type Page } from "@playwright/test";
 import { uncovered } from "./uncovered";
 import { openWorkout } from "./workouts-page";
@@ -82,13 +88,10 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("12");
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
-  const id = Number(
-    await page
-      .getByLabel("Exercício 1")
-      .locator("option")
-      .filter({ hasText: /^Prensa de pernas$/ })
-      .getAttribute("value"),
+  const [press] = await queryE2e(
+    "SELECT id FROM exercises WHERE name = 'Prensa de pernas' AND user_id IS NULL",
   );
+  const id = Number(press.id);
   let calls = 0;
   await page.route("**/api/exercises/recognize", async (route) => {
     calls++;
@@ -111,9 +114,12 @@ test("photo suggests catalog exercise, requires confirmation and preserves fille
   await expect(
     page.getByText("Confirma o exercício", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByLabel("Exercício 2")).toHaveCount(0);
+  await expect(exerciseBlocks(page)).toHaveCount(1);
   await page.getByRole("button", { name: /Usar Prensa de pernas/ }).click();
-  await expect(page.getByLabel("Exercício 2")).toHaveValue(String(id));
+  await expect(exerciseBlocks(page).getByRole("heading")).toHaveText([
+    "Remada com barra",
+    "Prensa de pernas",
+  ]);
   await expect(
     page.getByLabel("Peso (kg) da série 1 de Remada com barra"),
   ).toHaveValue("2,8");
@@ -145,19 +151,19 @@ test("photo no match, service error and cancel leave manual selection available"
       .getByRole("button", { name: "Criar exercício" }),
   ).toHaveCount(0);
 
-  // The manual list is the way out: a set without exercise is ready to search.
+  // The manual list is the way out.
   await page.getByRole("button", { name: "Escolher da lista" }).click();
   await expect(
     page.getByAltText("Fotografia da máquina a identificar"),
   ).toHaveCount(0);
-  const search = page.getByLabel("Pesquisar catálogo: 1");
-  await expect(search).toBeFocused();
-  await expect(search).toBeInViewport();
-  await chooseExercise(page);
+  const sheet = exerciseSheet(page);
+  await sheet.getByRole("button", { name: "Remada com barra", exact: true }).click();
+  await expect(exerciseBlocks(page)).toHaveCount(1);
   await upload(page);
   await page.getByRole("button", { name: "Analisar fotografia" }).click();
   await page.getByRole("button", { name: "Escolher da lista" }).click();
-  await expect(page.getByLabel("Pesquisar catálogo: 2")).toBeFocused();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Fechar", exact: true }).click();
 
   await upload(page);
   await page.getByRole("button", { name: "Analisar fotografia" }).click();
@@ -177,7 +183,7 @@ test("photo no match, service error and cancel leave manual selection available"
   await expect(
     page.getByAltText("Fotografia da máquina a identificar"),
   ).toHaveCount(0);
-  await expect(page.getByLabel("Exercício 1")).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Trocar Remada com barra" })).toBeEnabled();
 });
 
 test("photo suggestion creates a private exercise and adds it to the set", async ({
@@ -220,14 +226,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
   await expect(
     page.getByText("criado e adicionado ao treino"),
   ).toBeVisible();
-  const select = page.getByLabel("Exercício 1");
-  const createdId = Number(
-    await select
-      .locator("option")
-      .filter({ hasText: /^Pec Deck E2E$/ })
-      .getAttribute("value"),
-  );
-  await expect(select).toHaveValue(String(createdId));
+  await expect(exerciseBlocks(page).getByRole("heading")).toHaveText(["Pec Deck E2E"]);
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("10");
   await page.getByLabel("Peso (kg) da série 1").fill("40");

@@ -6,7 +6,9 @@ import {
   isRestTimer,
   isTrainingDay,
   pauseRest,
+  rememberRest,
   resetRest,
+  restOf,
   restView,
   startRest,
 } from "../../src/lib/rest-timer";
@@ -46,6 +48,7 @@ test("stored timers from another version are not trusted", () => {
   assert.ok(isRestTimer(startRest(DEFAULT_REST, T0)));
   assert.ok(!isRestTimer({ deadline: null, remaining: 90 }));
   assert.ok(!isRestTimer({ ...DEFAULT_REST, deadline: Number.NaN }));
+  assert.ok(!isRestTimer({ ...DEFAULT_REST, byExercise: { 1: "90" } }));
 });
 
 test("a workout begun before midnight still rests after it, old ones do not", () => {
@@ -55,4 +58,21 @@ test("a workout begun before midnight still rests after it, old ones do not", ()
   assert.equal(isTrainingDay("2026-12-22", at("2026-12-22T00:10:00Z")), true);
   assert.equal(isTrainingDay("2026-12-21", at("2026-12-22T08:00:00Z")), false);
   assert.equal(isTrainingDay("2026-12-23", at("2026-12-22T20:00:00Z")), false);
+});
+
+test("each exercise keeps its own rest, and the others the last one chosen", () => {
+  const squat = rememberRest({ ...DEFAULT_REST, duration: 180 }, 1);
+  const both = resetRest(rememberRest({ ...squat, duration: 60 }, 2));
+  assert.ok(isRestTimer(both));
+  assert.equal(restOf(both, 1, T0).duration, 180);
+  assert.equal(restOf(both, 2, T0).duration, 60);
+  assert.equal(restOf(both, 3, T0).duration, 60);
+  // Starting the one of the squat does not make it the one of the others.
+  const started = startRest(restOf(both, 1, T0), T0);
+  assert.equal(restView(started, T0).seconds, 180);
+  assert.equal(restOf(resetRest(started), 3, T0).duration, 60);
+  // Looking at another exercise does not change the rest going on.
+  assert.equal(restOf(started, 2, T0), started);
+  // Saved before exercises had one.
+  assert.equal(restOf({ ...DEFAULT_REST, duration: 120, remaining: 120 }, 1, T0).duration, 120);
 });

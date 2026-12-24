@@ -198,7 +198,7 @@ test("treino planeado com a resposta perdida: o rascunho retoma-se e o plano fic
   await fillWorkout(page, `/workouts/new?plan=${plan.id}`);
   await saveWithoutAnswer(page);
   await page.goto("/workouts");
-  await page.getByRole("region", { name: "Treino por guardar" }).getByRole("link").click();
+  await page.getByRole("region", { name: "Treino a meio" }).getByRole("link").click();
   await expect(field(page, "Peso (kg)")).toHaveValue("62,5");
   await saveWorkout(page).click();
   await expect(page).toHaveURL(/\/workouts$/);
@@ -230,7 +230,7 @@ test("um rascunho de um plano que outro treino concluiu guarda-se sem plano, exc
 
   // Saved by a version without ids: it may be this very workout.
   await page.goto("/workouts");
-  await page.getByRole("region", { name: "Treino por guardar" }).getByRole("link").click();
+  await page.getByRole("region", { name: "Treino a meio" }).getByRole("link").click();
   await saveWorkout(page).click();
   await expect(page.getByRole("alert").filter({ hasText: "muda a data para o guardares" })).toBeVisible();
   expect(await savedWorkouts(email)).toEqual([]);
@@ -243,5 +243,5 @@ test("um rascunho de um plano que outro treino concluiu guarda-se sem plano, exc
   expect(
     await queryE2e("SELECT workout_id FROM planned_workouts WHERE id = ?", [Number(plan.id)]),
   ).toMatchObject([{ workout_id: other.id }]);
-  await expect(page.getByRole("region", { name: "Treino por guardar" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Treino a meio" })).toHaveCount(0);
 });

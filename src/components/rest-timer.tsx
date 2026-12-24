@@ -17,7 +17,9 @@ import {
   fmtRest,
   isRestTimer,
   pauseRest,
+  rememberRest,
   resetRest,
+  restOf,
   REST_PRESETS,
   restView,
   startRest,
@@ -28,8 +30,8 @@ import {
 const VIBRATION_WINDOW_MS = 3000;
 
 export type RestTimerHandle = {
-  /** A set was finished: starts the rest unless automatic start is off. */
-  setDone: () => void;
+  /** A set was finished: starts its rest unless automatic start is off. */
+  setDone: (exerciseId: number) => void;
 };
 
 /**
@@ -38,14 +40,17 @@ export type RestTimerHandle = {
  */
 export function RestTimer({
   userId,
+  exerciseId,
   ref,
 }: {
   userId: number;
+  /** The one in use: a length chosen now is remembered for it. */
+  exerciseId?: number;
   ref: Ref<RestTimerHandle>;
 }) {
   const key = `gym-tracker:rest:user-${userId}`;
   const panelId = useId();
-  const [timer, setTimer] = useState(DEFAULT_REST);
+  const [stored, setTimer] = useState(DEFAULT_REST);
   const [now, setNow] = useState(0);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
@@ -70,6 +75,7 @@ export function RestTimer({
     };
   }, [key]);
 
+  const timer = restOf(stored, exerciseId, now);
   const { deadline } = timer;
   useEffect(() => {
     if (deadline === null) return;
@@ -109,15 +115,21 @@ export function RestTimer({
   useImperativeHandle(
     ref,
     () => ({
-      setDone: () => {
-        if (timer.autoStart) change(startRest(timer, Date.now()));
+      setDone: (id) => {
+        if (!stored.autoStart) return;
+        const instant = Date.now();
+        change(startRest(restOf(resetRest(stored), id, instant), instant));
       },
     }),
-    [change, timer],
+    [change, stored],
   );
 
   const { phase, seconds } = restView(timer, now);
   const running = phase === "running";
+  function extend(instant: number, delta: number) {
+    const next = extendRest(timer, instant, delta);
+    change(phase === "idle" ? rememberRest(next, exerciseId) : next);
+  }
   const tone =
     phase === "finished"
       ? "bg-emerald-700 text-white"
@@ -156,7 +168,12 @@ export function RestTimer({
                 aria-label={`Descansar ${duration} segundos`}
                 aria-pressed={timer.duration === duration}
                 onClick={() => {
-                  change(startRest({ ...timer, duration }, Date.now()));
+                  change(
+                    startRest(
+                      rememberRest({ ...timer, duration }, exerciseId),
+                      Date.now(),
+                    ),
+                  );
                   close();
                 }}
               >
@@ -209,7 +226,7 @@ export function RestTimer({
           className="w-11 rounded-l-xl text-sm font-medium disabled:opacity-50"
           aria-label="Menos 15 segundos de descanso"
           disabled={!ready}
-          onClick={() => change(extendRest(timer, Date.now(), -15))}
+          onClick={() => extend(Date.now(), -15)}
         >
           −15
         </button>
@@ -231,7 +248,7 @@ export function RestTimer({
           className="w-11 rounded-r-xl text-sm font-medium disabled:opacity-50"
           aria-label="Mais 15 segundos de descanso"
           disabled={!ready}
-          onClick={() => change(extendRest(timer, Date.now(), 15))}
+          onClick={() => extend(Date.now(), 15)}
         >
           +15
         </button>

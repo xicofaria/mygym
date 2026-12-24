@@ -1,4 +1,4 @@
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseBlocks } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { expect, test, type Page } from "@playwright/test";
 import { openWorkout } from "./workouts-page";
@@ -131,7 +131,7 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await registerFreshAccount(stranger);
   await stranger.goto(`/workouts/new?repeat=${older}`);
   await expect(stranger.getByRole("heading", { name: "Registar treino", exact: true })).toBeVisible();
-  await expect(stranger.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
+  await expect(exerciseBlocks(stranger)).toHaveCount(0);
   await expect(stranger.getByLabel(/^Peso/)).toHaveCount(0);
   await context.close();
 });

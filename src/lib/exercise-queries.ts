@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, lt, max, ne } from "drizzle-orm";
+import { and, asc, desc, eq, max, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { exercises, exerciseFavorites, sets, workouts } from "@/db/schema";
 import { requireUser } from "./auth";
@@ -65,7 +65,6 @@ export async function getLastPerformanceByExercise(
     .where(
       and(
         eq(workouts.userId, userId),
-        before && lt(workouts.date, before),
         excludeWorkoutId == null
           ? undefined
           : ne(workouts.id, excludeWorkoutId),
@@ -73,7 +72,7 @@ export async function getLastPerformanceByExercise(
     )
     .orderBy(desc(workouts.date), desc(workouts.id), asc(sets.setNumber))
     .all();
-  return latestPerformance(rows);
+  return latestPerformance(rows, before);
 }
 
 export type ExerciseStat = {

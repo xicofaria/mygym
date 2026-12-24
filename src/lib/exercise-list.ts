@@ -91,7 +91,7 @@ export function exercisesHref(view: ExercisesView, exerciseId?: number): string 
 }
 
 /** Stable, easy to learn and together they train nearly the whole body. */
-const STARTERS = [
+export const STARTERS = [
   "Prensa de pernas",
   "Press de peito na máquina",
   "Puxada à frente",

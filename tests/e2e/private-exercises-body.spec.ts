@@ -1,4 +1,4 @@
-import { chooseExercise } from "./exercise-selection";
+import { addExercise, exerciseSheet } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { createClient } from "@libsql/client";
 import { expect, test, type Page, type Request } from "@playwright/test";
@@ -101,18 +101,19 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   await partner.goto(`/exercises/${id}`);
   await expect(partner.getByRole("heading", { name })).toHaveCount(0);
   await partner.goto("/workouts/new");
+  await partner.waitForLoadState("networkidle");
+  await partner.getByRole("button", { name: "Escolher exercício", exact: true }).click();
   await expect(
-    partner
-      .getByLabel("Exercício 1", { exact: true })
-      .locator(`option[value="${id}"]`),
+    exerciseSheet(partner).getByRole("button", { name: "Supino com barra", exact: true }),
+  ).toBeVisible();
+  await expect(
+    exerciseSheet(partner).getByRole("button", { name, exact: true }),
   ).toHaveCount(0);
   const partnerId = await createExercise(partner, name);
   expect(partnerId).not.toBe(id);
   await page.goto("/workouts/new");
-  await page
-    .getByLabel("Exercício 1", { exact: true })
-    .selectOption(String(id));
-  await chooseExercise(page);
+  await page.waitForLoadState("networkidle");
+  await addExercise(page, name);
   await page.getByLabel("Repetições da série 1").fill("12");
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
   const workoutPromise = page.waitForRequest(actionRequest);
