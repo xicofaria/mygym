@@ -89,7 +89,7 @@ export function DaySummary({
                 ? `${fmtKcal(-left)} acima da meta · `
                 : ""}
             Meta:{" "}
-            {goal.tolerance > 0 ? `${fmtNumber(range.min, 0)} a ` : ""}
+            {range.min < range.max ? `${fmtNumber(range.min, 0)} a ` : ""}
             {fmtKcal(range.max)}
           </p>
         </>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  KJ_PER_KCAL,
   emptyProductDetails,
   foodStores,
   productSchema,
@@ -38,7 +39,7 @@ export function parseOpenFoodProduct(
       ? round(p.nutriments[key] as number, digits)
       : null;
   const kj = number("energy-kj_100g");
-  const energy = number("energy-kcal_100g") ?? (kj === null ? null : kj / 4.184);
+  const energy = number("energy-kcal_100g") ?? (kj === null ? null : kj / KJ_PER_KCAL);
   if (energy === null) return null;
   // Exactly 0 kcal means that missing macros are zero, so 0.4 must not become 0.
   const kcal = round(energy, energy < 0.5 ? 2 : 0);

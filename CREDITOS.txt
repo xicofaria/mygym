@@ -10,7 +10,7 @@ Licença: Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)
          https://creativecommons.org/licenses/by/4.0/
 Consulta: 2026-12-24
 
-Alterações feitas neste projeto: seleção de 100 alimentos, nomes e sinónimos em
+Alterações feitas neste projeto: seleção de 114 alimentos, nomes e sinónimos em
 português, porções caseiras aproximadas, tratamento dos valores em falta e
 energia calculada nos alimentos em que a fonte não a indica. Os pormenores estão
 em docs/CALORIES.md.

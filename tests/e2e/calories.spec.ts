@@ -49,7 +49,7 @@ async function openSheet(page: Page) {
 }
 async function newProduct(page: Page) {
   await openSheet(page);
-  await sheet(page).getByRole("button", { name: /^Criar (o primeiro produto|ou fotografar)$/ }).click();
+  await sheet(page).getByRole("button", { name: /^Criar (produto|ou fotografar)$/ }).click();
   await expect(sheet(page)).toHaveCount(0);
 }
 async function chooseProduct(page: Page, name: string) {
@@ -627,7 +627,7 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  await page.getByText("Definir meta diária", { exact: true }).click();
+  await page.getByRole("button", { name: "Definir a minha meta", exact: true }).click();
   await page.getByLabel("Meta (kcal)", { exact: true }).fill("1000");
   await page.getByRole("button", { name: "Guardar meta", exact: true }).click();
   await page.getByRole("button", { name: "Guardar mesmo assim", exact: true }).click();

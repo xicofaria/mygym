@@ -301,6 +301,20 @@ test("the goal range is compared as it is shown", () => {
   // An old goal with decimals and no margin can still be met.
   assert.equal(withinGoal(2001, { ...goal, kcal: 2000.5, tolerance: 0 }), true);
 });
+test("the margin never reaches below the low-goal limits", () => {
+  const range = (kcal: number, tolerance = 30) => goalRange({ kcal, tolerance });
+  // 500 was saved before the minimum existed: no room below, never inverted.
+  assert.deepEqual(range(500), { min: 500, max: 650 });
+  assert.deepEqual(range(800), { min: 800, max: 1040 });
+  assert.deepEqual(range(1000), { min: 800, max: 1300 });
+  assert.deepEqual(range(1000, 10), { min: 900, max: 1100 });
+  assert.deepEqual(range(1200), { min: 1200, max: 1560 });
+  assert.deepEqual(range(1300), { min: 1200, max: 1690 });
+  assert.deepEqual(range(2000), { min: 1400, max: 2600 });
+  const goal = { effectiveFrom: "2026-12-01", kcal: 1200, tolerance: 30 };
+  assert.equal(dayResult(871, goal, true, true), "Abaixo da meta");
+  assert.equal(dayResult(1200, goal, true, true), "Dentro da meta");
+});
 test("a new goal has a floor of 800 kcal", () => {
   assert.equal(goalInputSchema.safeParse({ kcal: 799, tolerance: 10 }).success, false);
   assert.equal(goalInputSchema.safeParse({ kcal: 800, tolerance: 10 }).success, true);

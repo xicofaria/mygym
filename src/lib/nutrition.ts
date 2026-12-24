@@ -333,11 +333,16 @@ export type DailyGoal = CalorieGoal & {
   proteinG: number | null;
   proteinPerKg: number | null;
 };
+/** No new goal goes below this, nor does the tolerance band. */
+export const MIN_GOAL_KCAL = 800;
 /** Below this a goal is only saved after a warning: too little for most adults. */
 export const LOW_GOAL_KCAL = 1200;
+/** Above this a goal is only saved after a question: probably typed in kJ. */
+export const HIGH_GOAL_KCAL = 5000;
+export const KJ_PER_KCAL = 4.184;
 // Input only: goals saved under an earlier, lower minimum are never parsed again.
 export const goalInputSchema = z.object({
-  kcal: z.number().finite().min(800).max(10000),
+  kcal: z.number().finite().min(MIN_GOAL_KCAL).max(10000),
   tolerance: z.number().finite().min(0).max(30),
   // Absent keeps the target in force; "none" removes it from today on.
   protein: z
@@ -409,10 +414,16 @@ export function goalForDate<T extends { effectiveFrom: string }>(
   );
 }
 /** The goal's tolerance band in whole kcal, as shown and as compared. */
-export function goalRange(goal: CalorieGoal): { min: number; max: number } {
+export function goalRange(
+  goal: Pick<CalorieGoal, "kcal" | "tolerance">,
+): { min: number; max: number } {
   const kcal = Math.round(goal.kcal);
   const margin = Math.round((kcal * goal.tolerance) / 100);
-  return { min: kcal - margin, max: kcal + margin };
+  // The margin must not praise a day that is too low to be accepted as a goal.
+  // Goals saved before the minimum existed start at themselves, never inverted.
+  const floor =
+    kcal >= LOW_GOAL_KCAL ? LOW_GOAL_KCAL : Math.min(kcal, MIN_GOAL_KCAL);
+  return { min: Math.max(kcal - margin, floor), max: kcal + margin };
 }
 /** True when the day's intake sits inside the goal's tolerance band. */
 export function withinGoal(kcal: number, goal: CalorieGoal): boolean {
