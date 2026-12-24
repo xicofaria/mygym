@@ -137,6 +137,14 @@ Month totals are counted in SQL. Row texts and records are pure functions in
 marked `data-wide` gets two columns from the app layout. `registerHref` sends
 "+ Registar" to today's pending plan, or to the day when there are several.
 
+**Finished workout.** `/workouts/[id]/treinei` reads only what it shows
+(`getWorkoutForShare` in `src/lib/share-queries.ts`, no notes), turns it into plain texts on
+the server (`share-summary.ts`, `lifted-comparison.ts`: pure, unit-tested) and hands them to
+`components/workout-share/`. The card is HTML and SVG; `share-image.ts` draws the same
+barbell (`barbell.ts`) on a 1080 × 1920 canvas, clear of Instagram's own controls, and
+shares it as a file with the Web Share API. The CSP and `Permissions-Policy` needed no change. Rules in
+[DOMAIN_RULES](DOMAIN_RULES.md#finished-workout-and-sharing).
+
 **Muscle groups & the weekly routine.** A plan says *what* it trains
 (`plannedWorkoutGroups`) independently of *which exercises* it starts from (the
 optional template). Groups are plain labels, not an entity — `MUSCLE_GROUP_SUGGESTIONS`
