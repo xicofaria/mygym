@@ -459,6 +459,15 @@ their owner (anyone else gets "not found").
   product while active (same unit), or the entry's own snapshot once archived, and
   keeps the count and unit weight. If the count no longer fits the limits with the
   current serving, the entry is repeated from its own snapshot. The original entry and the catalogue never change.
+- Built-in foods (`src/lib/base-foods.ts`) are read-only and shared. Logging one sends
+  only its slug; the server finds or creates the account's private product, with its own
+  values, in the transaction that writes the entry. `details.baseFood` marks that copy:
+  only the server writes it and `saveFoodProduct` always removes it. Never add a
+  `source` value for it: version 1.0.0 rejects unknown sources, so a rollback would make
+  those rows unreadable. The usual portion is stored as a serving. Published slugs are
+  never renamed or reused.
+- Built-in foods whose energy was calculated show as an estimate. The source credit
+  lives in `CREDITOS.txt` and, by the owner's decision, is not shown in the app.
 - Frequent foods are private, ranked over the latest 200 entries and independent of
   the day on screen. Undo deletes one entry by id and owner, and completes the day
   again only when that logging reopened it. Double taps are ignored while writing.

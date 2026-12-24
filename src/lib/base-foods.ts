@@ -1,6 +1,11 @@
 import { baseFoodChoices, type BaseFoodChoice } from "./base-food-list";
 import sourceFoods from "./base-food-nutrients.json";
-import type { Nutrients } from "./nutrition";
+import {
+  emptyProductDetails,
+  productSchema,
+  type EntrySnapshot,
+  type Nutrients,
+} from "./nutrition";
 import { normalizeTextMatch } from "./text-match";
 
 // Values under CC BY 4.0: keep the attribution in CREDITOS.txt.
@@ -30,6 +35,30 @@ const bySlug = new Map(baseFoods.map((food) => [food.slug, food]));
 
 export function findBaseFood(slug: string): BaseFood | null {
   return bySlug.get(slug) ?? null;
+}
+
+/** The private product an account gets when it logs a built-in food. */
+export function baseFoodProduct(food: BaseFood): Omit<EntrySnapshot, "portion"> {
+  return productSchema.parse({
+    name: food.name,
+    brand: "",
+    unit: food.unit,
+    nutrients: food.nutrients,
+    details: {
+      ...emptyProductDetails,
+      nutritionReference: {
+        kind: "serving",
+        quantity: food.portion.grams,
+        unit: food.unit,
+        origin: "manual",
+      },
+      nutrientEstimates: food.kcalCalculated ? ["kcal"] : [],
+      baseFood: food.slug,
+    },
+    source: "manual",
+    sourceUrl: "",
+    imageUrl: "",
+  });
 }
 
 /**

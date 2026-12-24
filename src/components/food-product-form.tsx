@@ -395,6 +395,7 @@ export function FoodProductForm({
           details={details}
           source={source}
           confirmed={confirmed}
+          nutritionChanged={nutritionChanged}
           onApplyReference={(next, convert) => {
             setError("");
             setFieldErrors({});

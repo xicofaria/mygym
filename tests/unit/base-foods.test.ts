@@ -1,7 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { baseFoods, findBaseFood, searchBaseFoods } from "../../src/lib/base-foods";
-import { nutrientsSchema } from "../../src/lib/nutrition";
+import {
+  deriveEntry,
+  draftPortion,
+  draftReducer,
+  type EntryDraft,
+} from "../../src/components/calories/entry-draft";
+import { consumedLabel } from "../../src/components/calories/portion-label";
+import {
+  baseFoodProduct,
+  baseFoods,
+  findBaseFood,
+  searchBaseFoods,
+} from "../../src/lib/base-foods";
+import {
+  applyDiaryPortion,
+  emptyProductDetails,
+  energyEstimated,
+  energyFromMacros,
+  nutrientsSchema,
+} from "../../src/lib/nutrition";
 
 const slugs = (query: string) => searchBaseFoods(query).map((food) => food.slug);
 
@@ -66,4 +84,44 @@ test("search ignores accents and case and matches whole word starts", () => {
   assert.equal(slugs("ovo").includes("polvo-cozido"), false);
   assert.deepEqual(slugs("  "), []);
   assert.deepEqual(slugs("xyz"), []);
+});
+
+test("a logged base food becomes an ordinary product with its usual portion", () => {
+  for (const food of baseFoods) {
+    const product = baseFoodProduct(food);
+    assert.equal(product.details.baseFood, food.slug);
+    assert.equal(product.source, "manual");
+    assert.equal(energyEstimated(product), food.kcalCalculated, food.slug);
+    const eaten = applyDiaryPortion(product, 1, { mode: "serving", amount: 2 });
+    assert.equal(eaten.quantity, food.portion.grams * 2, food.slug);
+  }
+});
+
+test("only the base foods of alcohol could look like a kJ mistake", () => {
+  const suspicious = baseFoods.filter(({ nutrients }) => energyFromMacros(nutrients, 100) !== null);
+  assert.deepEqual(suspicious.map((food) => food.slug), ["vinho-tinto"]);
+});
+
+test("the diary names the usual portion", () => {
+  const label = (slug: string, amount: number) => {
+    const { snapshot, quantity } = applyDiaryPortion(
+      baseFoodProduct(findBaseFood(slug)!), 1, { mode: "serving", amount },
+    );
+    return consumedLabel(snapshot, quantity).replace(/\s/g, " ");
+  };
+  assert.equal(label("pao", 1), "1 pão · 50 g");
+  assert.equal(label("ovo-cozido", 3), "3 × 1 ovo · 150 g");
+  assert.equal(label("arroz-branco-cozido", 2), "2 porções · 300 g");
+});
+
+test("choosing a base food prepares one portion, and a product replaces it", () => {
+  const start = draftReducer({} as EntryDraft, { type: "start", meal: "Almoço" });
+  const base = draftReducer(start, { type: "choose-base", slug: "pao" });
+  assert.equal(base.touched, false);
+  const derived = deriveEntry(base, []);
+  assert.equal(derived.amount, 50);
+  assert.equal(derived.preview?.kcal, 138);
+  assert.deepEqual(draftPortion(base, derived.details!), { mode: "serving", amount: 1 });
+  const other = draftReducer(base, { type: "choose", productId: 3, details: emptyProductDetails });
+  assert.deepEqual([other.productId, other.baseFood], ["3", ""]);
 });

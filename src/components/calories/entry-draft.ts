@@ -3,6 +3,7 @@ import { useReducer } from "react";
 import { decimalInput, fmtUnit } from "@/lib/format";
 import { parseWeight } from "@/lib/decimal";
 import type { getCalorieData } from "@/lib/calorie-queries";
+import { baseFoodProduct, findBaseFood } from "@/lib/base-foods";
 import { countLabel } from "./portion-label";
 import {
   MAX_ENTRY_QUANTITY,
@@ -28,6 +29,8 @@ type PortionOverride = {
 /** Everything the add sheet needs, and that the catalogue and the product editor also write to. */
 export type EntryDraft = {
   productId: string;
+  /** Slug of a built-in food not yet among the products; empty otherwise. */
+  baseFood: string;
   quantity: string;
   quantityMode: QuantityMode;
   meal: string;
@@ -40,6 +43,7 @@ export type EntryDraft = {
 export type DraftAction =
   | { type: "start"; meal: Meal }
   | { type: "choose"; productId: number; details: FoodProduct["details"] }
+  | { type: "choose-base"; slug: string }
   | { type: "edit"; entry: FoodEntry }
   | { type: "quantity"; value: string }
   | { type: "mode"; value: QuantityMode }
@@ -48,6 +52,7 @@ export type DraftAction =
 
 const initial: EntryDraft = {
   productId: "",
+  baseFood: "",
   quantity: "",
   quantityMode: "weight",
   meal: meals[0],
@@ -83,12 +88,23 @@ export function draftReducer(
       return {
         ...state,
         productId: String(action.productId),
+        baseFood: "",
         portionOverride: null,
         quantityMode: mode,
         quantity: mode === "weight" ? "" : "1",
         touched: state.editing !== null,
       };
     }
+    case "choose-base":
+      return {
+        ...state,
+        productId: "",
+        baseFood: action.slug,
+        portionOverride: null,
+        quantityMode: "serving",
+        quantity: "1",
+        touched: state.editing !== null,
+      };
     case "edit": {
       const { portion } = action.entry.snapshot;
       return {
@@ -132,12 +148,14 @@ export function useEntryDraft() {
  */
 export function deriveEntry(draft: EntryDraft, products: CalorieData["products"]) {
   const { editing } = draft;
-  const chosen =
-    // As text: an entry whose product is gone has no id to compare as a number.
+  const baseFood = draft.baseFood ? findBaseFood(draft.baseFood) : null;
+  const chosen = baseFood
+    ? baseFoodProduct(baseFood)
+    : // As text: an entry whose product is gone has no id to compare as a number.
     editing && String(editing.productId) === draft.productId
       ? editing.snapshot
       : products.find((p) => p.id === Number(draft.productId));
-  const portionKey = `${draft.productId}:${editing?.id ?? "new"}:${draft.quantityMode}`;
+  const portionKey = `${draft.productId}${draft.baseFood}:${editing?.id ?? "new"}:${draft.quantityMode}`;
   const override =
     draft.portionOverride?.key === portionKey ? draft.portionOverride : null;
   const details = chosen

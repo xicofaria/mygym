@@ -101,6 +101,10 @@ export function AddFoodSheet({
               });
               onStep("quantity");
             }}
+            onChooseBase={(food) => {
+              dispatch({ type: "choose-base", slug: food.slug });
+              onStep("quantity");
+            }}
             onCreate={onCreate}
             onBarcode={onBarcode}
           />
