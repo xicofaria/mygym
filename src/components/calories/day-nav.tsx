@@ -1,4 +1,6 @@
 "use client";
+import { fmtDayRange, fmtMonth } from "@/lib/format";
+import { periodDates, shiftPeriod, type Period } from "@/lib/nutrition";
 import { addUtcDays, dateFromKey } from "@/lib/workout-calendar";
 
 const shift = (date: string, days: number) =>
@@ -70,6 +72,47 @@ export function DayNav({
         path="m9 5 7 7-7 7"
         disabled={date >= today}
         onClick={() => onDate(shift(date, 1))}
+      />
+    </div>
+  );
+}
+
+/** The same arrows over a whole week or month. */
+export function PeriodNav({
+  date,
+  today,
+  period,
+  onDate,
+}: {
+  date: string;
+  today: string;
+  period: Period;
+  onDate: (date: string) => void;
+}) {
+  const dates = periodDates(date, period);
+  const last = dates[dates.length - 1];
+  const year = last.slice(0, 4);
+  const [previous, next] =
+    period === "week"
+      ? ["Semana anterior", "Semana seguinte"]
+      : ["Mês anterior", "Mês seguinte"];
+  return (
+    <div className="flex items-center gap-2">
+      <Arrow
+        label={previous}
+        path="m15 5-7 7 7 7"
+        onClick={() => onDate(shiftPeriod(date, period, -1, today))}
+      />
+      <p role="status" className="min-w-0 flex-1 text-center font-medium">
+        {period === "month"
+          ? fmtMonth(date)
+          : `${fmtDayRange(dates[0], last)}${year === today.slice(0, 4) ? "" : ` ${year}`}`}
+      </p>
+      <Arrow
+        label={next}
+        path="m9 5 7 7-7 7"
+        disabled={last >= today}
+        onClick={() => onDate(shiftPeriod(date, period, 1, today))}
       />
     </div>
   );

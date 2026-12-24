@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 async function login(page: Page, partner = false) {
   await page.goto("/login");
   await page
@@ -56,6 +56,17 @@ async function chooseProduct(page: Page, name: string) {
   await openSheet(page);
   await sheet(page).getByRole("region", { name: "Os teus produtos", exact: true })
     .getByRole("button", { name }).click();
+}
+/** The row opens the entry, which holds the delete button. */
+async function deleteEntry(page: Page, entry: Locator) {
+  page.once("dialog", (dialog) => dialog.accept());
+  await entry.getByRole("button").click();
+  await sheet(page).getByRole("button", { name: "Eliminar", exact: true }).click();
+}
+async function productAction(product: Locator, name: string) {
+  const row = product.getByRole("button").first();
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+  await product.getByRole("button", { name, exact: true }).click();
 }
 const frequentFood = (page: Page, name: string) =>
   sheet(page).getByRole("region", { name: "Frequentes", exact: true }).getByRole("button", { name });
@@ -140,7 +151,7 @@ test("nutrition reference survives editing; catalogue context, repetition and co
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.getByRole("button", { name: "Produtos", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await product.getByRole("button", { name: "Editar produto", exact: true }).click();
+  await productAction(product, "Editar");
   await expect(page.getByLabel("Energia (kcal) por 125", { exact: true })).toHaveValue("95");
   await page.getByLabel("No rótulo, os valores são por…", { exact: true }).selectOption("standard");
   await page.getByRole("button", { name: "Guardar produto", exact: true }).click();
@@ -148,17 +159,17 @@ test("nutrition reference survives editing; catalogue context, repetition and co
   await page.getByRole("button", { name: "Converter os valores", exact: true }).click();
   await expect(page.getByLabel("Energia (kcal) por 100", { exact: true })).toHaveValue("76");
   await page.getByRole("button", { name: "Guardar produto", exact: true }).click();
-  await product.getByRole("button", { name: "Consumir", exact: true }).click();
+  await productAction(product, "Adicionar ao diário");
   await expect(page.getByLabel("Quantidade consumida", { exact: true })).toHaveValue("1");
   await expect(page.getByRole("status").filter({ hasText: "95 kcal para 125 g" })).toBeVisible();
   await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
   const entries = page.getByRole("article", { name: "Iogurte referência E2E", exact: true });
   await expect(entries).toHaveCount(1);
-  await page.getByRole("region", { name: "Resumo do dia", exact: true }).getByRole("button", { name: "Concluir registo do dia", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Reabrir dia", exact: true })).toBeVisible();
+  await page.getByRole("region", { name: "Resumo do dia", exact: true }).getByRole("button", { name: "Terminei o dia", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Produtos", exact: true }).click();
   page.once("dialog", (dialog) => dialog.accept());
-  await product.getByRole("button", { name: "Arquivar", exact: true }).click();
+  await productAction(product, "Arquivar");
   await expect(product).toHaveCount(0);
   await page.getByRole("button", { name: "Diário", exact: true }).click();
   // Archived meanwhile: the entry's own snapshot is what gets repeated.
@@ -169,7 +180,7 @@ test("nutrition reference survives editing; catalogue context, repetition and co
   const repeatRequest = await submitted;
   await expect(entries).toHaveCount(2);
   await expect(entries.first()).toContainText("95 kcal");
-  await expect(page.getByRole("button", { name: "Concluir registo do dia", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Terminei o dia", exact: true })).toBeVisible();
   const otherContext = await browser.newContext();
   const other = await otherContext.newPage();
   await login(other, true);
@@ -190,14 +201,13 @@ test("nutrition reference survives editing; catalogue context, repetition and co
     await page.getByRole("button", { name: "Diário", exact: true }).click();
     const leftovers = page.getByRole("article", { name: "Iogurte referência E2E", exact: true });
     for (let n = await leftovers.count(); n > 0; n--) {
-      page.once("dialog", (dialog) => dialog.accept());
-      await leftovers.first().getByRole("button", { name: "Eliminar consumo", exact: true }).click();
+      await deleteEntry(page, leftovers.first());
       await expect(leftovers).toHaveCount(n - 1);
     }
     await page.getByRole("button", { name: "Produtos", exact: true }).click();
     if (await leftovers.count()) {
       page.once("dialog", (dialog) => dialog.accept());
-      await leftovers.getByRole("button", { name: "Arquivar", exact: true }).click();
+      await productAction(leftovers, "Arquivar");
       await expect(leftovers).toHaveCount(0);
     }
   }
@@ -331,10 +341,7 @@ test("280 g package suggestion is visible, persists and converts whole and half 
   await expect(entry).toContainText("71 kcal");
   await page.reload();
   await expect(entry).toContainText("71 kcal");
-  page.once("dialog", (d) => d.accept());
-  await entry
-    .getByRole("button", { name: "Eliminar consumo", exact: true })
-    .click();
+  await deleteEntry(page, entry);
   await expect(entry).toHaveCount(0);
 });
 
@@ -458,10 +465,7 @@ test("missing unit weights are resolved inside diary and remembered only on cons
   page.once("dialog", (d) => d.accept());
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toHaveCount(0);
-  page.once("dialog", (d) => d.accept());
-  await entry
-    .getByRole("button", { name: "Eliminar consumo", exact: true })
-    .click();
+  await deleteEntry(page, entry);
   await expect(entry).toHaveCount(0);
 });
 test("thinking indicator shows elapsed time, supports reduced motion and cancels without clearing fields", async ({
@@ -612,17 +616,9 @@ test("one photo picker fills nutrition and estimated portions; units and half pa
     .getByRole("button", { name: "Registar consumo", exact: true })
     .click();
   await expect(entries).toHaveCount(2);
-  page.once("dialog", (d) => d.accept());
-  await entries
-    .first()
-    .getByRole("button", { name: "Eliminar consumo", exact: true })
-    .click();
+  await deleteEntry(page, entries.first());
   await expect(entries).toHaveCount(1);
-  page.once("dialog", (d) => d.accept());
-  await entries
-    .first()
-    .getByRole("button", { name: "Eliminar consumo", exact: true })
-    .click();
+  await deleteEntry(page, entries.first());
   await expect(entries).toHaveCount(0);
 });
 test("calorie diary persists decimal quantities, private photos, immutable nutrition and period goals", async ({
@@ -632,10 +628,11 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.getByText("Definir meta diária", { exact: true }).click();
-  await page.getByLabel("Meta (kcal)", { exact: true }).fill("250");
+  await page.getByLabel("Meta (kcal)", { exact: true }).fill("1000");
   await page.getByRole("button", { name: "Guardar meta", exact: true }).click();
+  await page.getByRole("button", { name: "Guardar mesmo assim", exact: true }).click();
   await expect(
-    page.getByText("Meta atual: 250 kcal.", { exact: false }),
+    page.getByText(/Meta atual: 1\s000\skcal\./),
   ).toBeVisible();
   await newProduct(page);
   await upload(page);
@@ -653,9 +650,9 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
   await expect(
     page.getByRole("form", { name: "Adicionar ao diário" }),
   ).toBeVisible();
-  await page.getByLabel("Quantidade consumida").fill("125,5");
+  await page.getByLabel("Quantidade consumida").fill("500,5");
   await expect(
-    page.getByRole("status").filter({ hasText: "251 kcal" }),
+    page.getByRole("status").filter({ hasText: /1\s001\skcal/ }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Registar consumo", exact: true })
@@ -664,8 +661,8 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
     name: "Produto calorias E2E",
     exact: true,
   });
-  await expect(entry).toContainText("251 kcal");
-  await page.getByRole("button", { name: "Concluir registo do dia" }).click();
+  await expect(entry).toContainText(/1\s001\skcal/);
+  await page.getByRole("button", { name: "Terminei o dia" }).click();
   await expect(page.getByLabel("Resumo do dia")).toContainText(
     "Dentro da meta",
   );
@@ -674,12 +671,12 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
     name: "Produto calorias E2E",
     exact: true,
   });
-  const photo = await product.getByRole("img").getAttribute("src");
+  const photo = await product.locator("img").getAttribute("src");
   expect(photo).toMatch(/^\/api\/calories\/photos\/\d+$/);
   const otherContext = await browser.newContext();
   const other = await otherContext.newPage();
   await login(other, true);
-  await expect(other.getByLabel("Resumo do dia")).toContainText("Sem registos");
+  await expect(other.getByText("Ainda não registaste alimentos neste dia.")).toBeVisible();
   await other.getByRole("button", { name: "Produtos", exact: true }).click();
   await expect(
     other.getByRole("article", { name: "Produto calorias E2E", exact: true }),
@@ -691,27 +688,23 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
     (await other.request.get(photo!, { headers: { Cookie: cookie } })).status(),
   ).toBe(404);
   await otherContext.close();
-  await product
-    .getByRole("button", { name: "Editar produto", exact: true })
-    .click();
+  await productAction(product, "Editar");
   await page.getByLabel("Energia (kcal) por 100").fill("400");
   await page
     .getByRole("button", { name: "Guardar produto", exact: true })
     .click();
   await expect(page.getByRole("button", { name: "Produtos", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Diário", exact: true }).click();
-  await expect(entry).toContainText("251 kcal");
-  await entry
-    .getByRole("button", { name: "Editar consumo", exact: true })
-    .click();
+  await expect(entry).toContainText(/1\s001\skcal/);
+  await entry.getByRole("button").click();
   await page.getByLabel("Quantidade consumida").fill("100");
   await page
     .getByRole("button", { name: "Guardar consumo", exact: true })
     .click();
   await expect(entry).toContainText("200 kcal");
-  await expect(page.getByLabel("Resumo do dia")).toContainText("Por completar");
+  await expect(page.getByRole("button", { name: "Terminei o dia", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Evolução", exact: true }).click();
-  await page.getByRole("button", { name: "Semana", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Semana", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Resumo do período")).toContainText(
     "0 dias dentro da meta",
   );
@@ -735,10 +728,7 @@ test("calorie diary persists decimal quantities, private photos, immutable nutri
     animations: "disabled",
     fullPage: true,
   });
-  page.once("dialog", (d) => d.accept());
-  await entry
-    .getByRole("button", { name: "Eliminar consumo", exact: true })
-    .click();
+  await deleteEntry(page, entry);
   await expect(entry).toHaveCount(0);
 });
 test("food AI is opt-in, suggestions require review and unreadable labels keep manual entry", async ({
@@ -867,7 +857,7 @@ test("external product lookup is explicitly reviewed and missing AI key is handl
   await page
     .getByRole("button", { name: "Guardar produto", exact: true })
     .click();
-  await page.getByRole("article", { name: "Produto OFF de teste", exact: true }).getByRole("button", { name: "Consumir", exact: true }).click();
+  await productAction(page.getByRole("article", { name: "Produto OFF de teste", exact: true }), "Adicionar ao diário");
   await page.getByLabel("Quantidade consumida").fill("250");
   await expect(
     page.getByRole("status").filter({ hasText: "100 kcal para 250 ml" }),

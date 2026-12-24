@@ -27,6 +27,7 @@ export function AddFoodSheet({
   onMeal,
   onLog,
   onSubmit,
+  onDelete,
   onCreate,
   onBarcode,
 }: {
@@ -47,6 +48,7 @@ export function AddFoodSheet({
   onMeal: (meal: string) => void;
   onLog: (food: FrequentFood) => void;
   onSubmit: () => void;
+  onDelete: () => void;
   onCreate: (name: string) => void;
   onBarcode: () => void;
 }) {
@@ -115,6 +117,7 @@ export function AddFoodSheet({
           onMeal={onMeal}
           onSubmit={onSubmit}
           onSwap={() => onStep("pick")}
+          onDelete={onDelete}
         />
       )}
     </BottomSheet>

@@ -403,7 +403,7 @@ export async function setFoodDayComplete(date: unknown, completed: unknown) {
           ),
         )
         .get();
-      if (!any) return { error: "Adiciona alimentos antes de concluir o dia." };
+      if (!any) return { error: "Adiciona alimentos antes de terminar o dia." };
     }
     await tx
       .insert(foodDays)

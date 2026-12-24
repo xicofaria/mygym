@@ -21,10 +21,8 @@ export default async function CaloriesPage({
   const today = lisbonDateKey();
   const date =
     isDateKey(params.date) && params.date <= today ? params.date : today;
-  const period =
-    params.period === "week" || params.period === "month"
-      ? params.period
-      : "day";
+  // The diary shows one day of it; the rest is what Evolução opens with.
+  const period = params.period === "month" ? "month" : "week";
   const dates = periodDates(date, period);
   const [data, weight, frequent] = await Promise.all([
     getCalorieData(user.id, dates[0], dates.at(-1)!),

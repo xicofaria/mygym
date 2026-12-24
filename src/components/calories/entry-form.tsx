@@ -48,6 +48,7 @@ export function EntryForm({
   onMeal,
   onSubmit,
   onSwap,
+  onDelete,
 }: {
   draft: EntryDraft;
   dispatch: Dispatch<DraftAction>;
@@ -59,6 +60,7 @@ export function EntryForm({
   onMeal: (meal: string) => void;
   onSubmit: () => void;
   onSwap: () => void;
+  onDelete: () => void;
 }) {
   const { editing, productId, quantity, quantityMode, meal } = draft;
   const { chosen, portionKey, amount, preview } = derived;
@@ -211,7 +213,7 @@ export function EntryForm({
         />
       )}
       {preview && (
-        <details className="text-sm">
+        <details className="text-sm" open={editing !== null}>
           <summary className="cursor-pointer py-1 text-zinc-500">
             Nutrientes desta quantidade
           </summary>
@@ -249,16 +251,25 @@ export function EntryForm({
             {error}
           </p>
         )}
-        <button
-          className="btn-primary min-h-12 w-full"
-          disabled={pending}
-        >
-          {pending
-            ? "A guardar…"
-            : editing
-              ? "Guardar consumo"
-              : "Registar consumo"}
-        </button>
+        <div className="flex gap-2">
+          {editing && (
+            <button
+              type="button"
+              className="btn-danger min-h-12"
+              disabled={pending}
+              onClick={onDelete}
+            >
+              Eliminar
+            </button>
+          )}
+          <button className="btn-primary min-h-12 flex-1" disabled={pending}>
+            {pending
+              ? "A guardar…"
+              : editing
+                ? "Guardar consumo"
+                : "Registar consumo"}
+          </button>
+        </div>
       </div>
     </form>
   );

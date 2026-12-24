@@ -367,6 +367,15 @@ their owner (anyone else gets "not found").
   their goal. A day counts towards milestones only when explicitly completed
   and inside the user-configured range; missing days are not successes. Edits and
   deletions reopen the affected day. No calorie recommendations or deficit rewards.
+- New goals accept 800–10000 kcal, enforced on the server. Under 1200 the form asks
+  for confirmation first (client only). Lower goals saved earlier stay readable: never
+  parse stored goals with `goalInputSchema`.
+- Energy is added in whole kcal per entry (`entryKcal`, `nutritionTotal`), so entries,
+  meals, days and periods add up and one day reads the same on every page. Round an
+  average only once, when showing it. `goalRange` is the band shown and compared.
+  Whether an entry has no energy is decided on the unrounded value.
+- Energy far from 4P + 4C + 9F (over 30% and 40 kcal per 100 g/ml, fibre at 0–2 kcal/g)
+  shows a possible-kJ notice. It never blocks saving nor changes a value.
 - `calorie_goals.protein_g` is the optional protein target in force from that day,
   always in grams: comparisons read only this column. For a g/kg target,
   `protein_per_kg` records the ratio and `protein_g` the grams resolved from the

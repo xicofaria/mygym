@@ -1,15 +1,26 @@
 "use client";
+import type { ReactNode } from "react";
 import {
   aboveGoal,
   dayResult,
   goalForDate,
   nutritionTotal,
   periodDates,
+  type Period,
 } from "@/lib/nutrition";
-import { fmtDate, fmtKcal, fmtNumber, fmtShortDate, plural } from "@/lib/format";
+import {
+  fmtDate,
+  fmtKcal,
+  fmtNumber,
+  fmtShortDate,
+  fmtUnit,
+  plural,
+} from "@/lib/format";
 import type { CalorieData } from "./entry-draft";
+import { UnreadableEntries } from "./unreadable-entries";
 
 export function OverviewTab({
+  nav,
   data,
   date,
   today,
@@ -17,22 +28,25 @@ export function OverviewTab({
   onPeriod,
   onSelectDay,
 }: {
+  nav: ReactNode;
   data: CalorieData;
   date: string;
   today: string;
-  period: "day" | "week" | "month";
-  onPeriod: (period: "day" | "week" | "month") => void;
+  period: Period;
+  onPeriod: (period: Period) => void;
   onSelectDay: (day: string) => void;
 }) {
   const dates = periodDates(date, period).filter((d) => d <= today);
   const summary = dates.map((day) => {
     const rows = data.entries.filter((e) => e.date === day);
-    const kcal = nutritionTotal(rows).totals.kcal;
+    const { totals, incomplete } = nutritionTotal(rows);
+    const { kcal } = totals;
     const target = goalForDate(data.goals, day);
     const closed = data.days.some((d) => d.date === day && d.completed);
     return {
       day,
       kcal,
+      protein: incomplete.includes("protein") ? null : totals.protein,
       target,
       closed,
       hasEntries: rows.length > 0,
@@ -40,10 +54,16 @@ export function OverviewTab({
     };
   });
   const within = summary.filter((d) => d.result === "Dentro da meta").length;
-  // Same base as the weekly report: a day still being filled in, or with only
-  // water in it, would pull the average down.
-  const completed = summary.filter((d) => d.closed && d.kcal > 0);
+  // Same base as the weekly report: a day still being filled in, with an
+  // entry that cannot be read, or with only water in it, would pull the average down.
+  const unreadable = data.unreadableDates.filter((d) => dates.includes(d));
+  const completed = summary.filter(
+    (d) => d.closed && d.kcal > 0 && !unreadable.includes(d.day),
+  );
   const completedKcal = completed.reduce((sum, d) => sum + d.kcal, 0);
+  const protein = completed.flatMap((d) => d.protein ?? []);
+  const withoutProtein = completed.length - protein.length;
+  const hasGoal = summary.some((d) => d.target);
   const recorded = summary.filter((d) => d.hasEntries).length;
   const totalKcal = summary.reduce((sum, d) => sum + d.kcal, 0);
   return (
@@ -51,7 +71,6 @@ export function OverviewTab({
       <div className="flex gap-2">
         {(
           [
-            ["day", "Dia"],
             ["week", "Semana"],
             ["month", "Mês"],
           ] as const
@@ -68,17 +87,16 @@ export function OverviewTab({
           </button>
         ))}
       </div>
+      {nav}
       <section aria-label="Resumo do período">
-        <p className="text-sm text-zinc-500">
-          {dates.length > 0 &&
-            `${fmtDate(dates[0])} — ${fmtDate(dates[dates.length - 1])}`}
-        </p>
-        <p className="my-3 text-4xl font-semibold">
-          {within}{" "}
-          <span className="text-base font-normal text-zinc-500">
-            {within === 1 ? "dia" : "dias"} dentro da meta
-          </span>
-        </p>
+        {hasGoal && (
+          <p className="mb-3 text-4xl font-semibold">
+            {within}{" "}
+            <span className="text-base font-normal text-zinc-500">
+              {within === 1 ? "dia" : "dias"} dentro da meta
+            </span>
+          </p>
+        )}
         {completed.length > 0 ? (
           <p>
             Média de{" "}
@@ -86,25 +104,38 @@ export function OverviewTab({
               {fmtKcal(completedKcal / completed.length)}
             </strong>{" "}
             por dia em{" "}
-            {plural(completed.length, "dia concluído", "dias concluídos")}
+            {plural(completed.length, "dia terminado", "dias terminados")}
           </p>
         ) : (
           recorded > 0 && (
-            <p>Conclui o registo de um dia para veres a média.</p>
+            <p>Termina um dia no Diário para veres a média.</p>
           )
+        )}
+        {protein.length > 0 && (
+          <p className="text-sm">
+            Proteína: média de{" "}
+            {fmtUnit(
+              protein.reduce((sum, grams) => sum + grams, 0) / protein.length,
+              "g",
+              0,
+            )}
+            {withoutProtein > 0 &&
+              ` · ${plural(withoutProtein, "dia", "dias")} sem proteína completa`}
+          </p>
         )}
         <p className="mt-2 text-sm text-zinc-500">
           {fmtKcal(totalKcal)} registadas · {plural(recorded, "dia", "dias")} com registos ·{" "}
           {dates.length - recorded} sem registos
-          {completed.length > 0 && completed.length < recorded &&
-            ". Os dias por concluir não entram na média."}
         </p>
-        <progress
-          aria-label="Dias dentro da meta"
-          className="nutrition-progress mt-3 h-2 w-full"
-          max={Math.max(dates.length, 1)}
-          value={within}
-        />
+        <UnreadableEntries count={unreadable.length} />
+        {hasGoal && (
+          <progress
+            aria-label="Dias dentro da meta"
+            className="nutrition-progress mt-3 h-2 w-full"
+            max={Math.max(dates.length, 1)}
+            value={within}
+          />
+        )}
       </section>
       <div className="divide-y divide-black/5 dark:divide-white/10">
         {summary.map((day) => (
@@ -133,8 +164,7 @@ export function OverviewTab({
         ))}
       </div>
       <p className="text-xs text-zinc-500">
-        Apenas dias concluídos com meta definida podem contar como cumpridos. A
-        margem é configurada por ti. Dias futuros não entram nos marcos.
+        Só os dias terminados contam para as médias e para a meta.
       </p>
     </>
   );
