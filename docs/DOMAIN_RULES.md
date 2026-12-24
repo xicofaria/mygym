@@ -255,6 +255,34 @@ the client, one per intention to save, unique per account.
   7 before, so both can differ and each text names its window.
 - The email links to `/relatorios?semana=<Monday>`, so it opens the same week later on.
 
+## Finished workout and sharing
+
+`/workouts/<id>/treinei` tells a saved workout as something to be proud of. It is worked
+out from the stored sets on every visit, so it also exists for old workouts, and only for
+their owner (anyone else gets "not found").
+
+- The total is `setsVolume`: repetitions × load as recorded, without warm-ups. It is never
+  more than what was lifted. Dumbbells are recorded "por halter" and lunges "por perna", and
+  the total counts one of each, because the set does not say how many were used. The
+  extra load of `reps` and `time` work is left out, as in every volume of the app.
+  Decimals are dropped, not rounded.
+- `src/lib/lifted-comparison.ts` holds the things to compare with, their typical weights
+  and where each came from. A total is told as a count up to 20% below it, or as "quase"
+  within 7% above it; beyond the table, as "mais de". Never as more than was lifted.
+  Halves exist only for objects. The workout ID picks the first comparison, so a
+  reload repeats it and the next workout tells another.
+- Without load it tells minutes of cardio, else repetitions, else time held, else "mais um
+  treino". Old records (`isOldRecord`) are never read as any of these. Never "0 kg".
+- No comment on the body. The page speaks to the person ("levantaste"); the picture and
+  the text speak for them ("levantei").
+- The picture and the text hold only the total, the comparison, counts, the date and the app
+  name: no name, email, body weight, notes, exercise names or link. The picture is drawn on
+  the phone and nothing is sent to the server.
+- The web cannot post to Instagram: "Partilhar" opens the phone's own share sheet, and no
+  text may promise more. The picture is ready before the tap, because iOS refuses to share
+  after waiting. Closing the sheet is not an error. Where files cannot be shared, or sharing
+  fails, the page offers saving the picture and a WhatsApp link with the text.
+
 ## Machine photo recognition
 
 - Entry UI: `src/components/machine-photo-picker.tsx`, used by `WorkoutForm`.
