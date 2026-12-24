@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { baseFoods, findBaseFood, searchBaseFoods } from "../../src/lib/base-foods";
+import { nutrientsSchema } from "../../src/lib/nutrition";
+
+const slugs = (query: string) => searchBaseFoods(query).map((food) => food.slug);
+
+test("base foods have unique identities", () => {
+  assert.ok(baseFoods.length >= 60 && baseFoods.length <= 100);
+  for (const key of ["slug", "ciqual", "name"] as const)
+    assert.equal(new Set(baseFoods.map((food) => food[key])).size, baseFoods.length, key);
+  for (const { slug } of baseFoods) assert.match(slug, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+});
+
+test("base foods fit the product contract and physical limits", () => {
+  for (const { slug, name, nutrients: n, portion } of baseFoods) {
+    assert.ok(nutrientsSchema.safeParse(n).success, slug);
+    assert.ok(name.length <= 120, slug);
+    assert.ok(n.kcal <= 902, slug);
+    assert.ok(portion.label && portion.grams > 0 && portion.grams <= 300, slug);
+    const total = (n.protein ?? 0) + (n.carbs ?? 0) + (n.fat ?? 0) + (n.fiber ?? 0) + (n.salt ?? 0);
+    assert.ok(total <= 103, `${slug}: ${total} g`);
+    // Separate analyses: the parts may exceed the whole by rounding only.
+    assert.ok((n.saturated ?? 0) <= (n.fat ?? 100) + 0.1, slug);
+    assert.ok((n.sugars ?? 0) <= (n.carbs ?? 100) + 0.1, slug);
+  }
+});
+
+test("energy agrees with the macronutrients", () => {
+  // Alcohol has energy but is not one of the app's nutrients.
+  const alcoholic = ["cerveja", "vinho-tinto"];
+  for (const { slug, nutrients: n } of baseFoods) {
+    const energy =
+      4 * (n.protein ?? 0) + 4 * (n.carbs ?? 0) + 9 * (n.fat ?? 0) + 2 * (n.fiber ?? 0);
+    if (alcoholic.includes(slug)) assert.ok(n.kcal > energy + 20, slug);
+    // 6 kcal covers amounts reported only as "less than 0.5 g" and organic acids.
+    else
+      assert.ok(
+        Math.abs(n.kcal - energy) <= Math.max(6, n.kcal * 0.03),
+        `${slug}: ${n.kcal} vs ${energy}`,
+      );
+  }
+});
+
+test("values keep the source's units and unknowns", () => {
+  assert.deepEqual(findBaseFood("ovo-cozido")?.nutrients, {
+    kcal: 134, protein: 13.5, carbs: 0.52, fat: 8.62,
+    saturated: 2.55, sugars: 0.52, fiber: 0, salt: 0.31,
+  });
+  // Source: "< 0.85" carbohydrate and no salt measured, neither of them zero.
+  assert.equal(findBaseFood("espinafres-cozidos")?.nutrients.carbs, null);
+  assert.equal(findBaseFood("carapau-cru")?.nutrients.salt, null);
+  assert.equal(findBaseFood("amendoas")?.kcalCalculated, true);
+  assert.equal(findBaseFood("nao-existe"), null);
+});
+
+test("search ignores accents and case and matches whole word starts", () => {
+  assert.ok(slugs("arroz").includes("arroz-branco-cozido"));
+  assert.ok(slugs("PÃO").includes("pao"));
+  assert.deepEqual(slugs("pao"), slugs("Pão"));
+  // "macarrão" is an alias of pasta, so it also matches, but further down.
+  assert.equal(slugs("maca")[0], "maca-crua");
+  assert.ok(slugs("frango").includes("peito-de-frango-cozinhado"));
+  assert.deepEqual(slugs("frango peito cru"), ["peito-de-frango-cru"]);
+  assert.ok(slugs("esparguete").includes("massa-cozida"));
+  assert.equal(slugs("ovo").includes("polvo-cozido"), false);
+  assert.deepEqual(slugs("  "), []);
+  assert.deepEqual(slugs("xyz"), []);
+});

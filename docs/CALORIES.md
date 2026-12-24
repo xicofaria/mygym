@@ -251,6 +251,46 @@ IA foram mantidos, e a pesquisa textual falha em silêncio. Não se afirma que o
 testes simulados validam disponibilidade real, imagens atuais das lojas ou a
 precisão visual da IA.
 
+## Alimentos base
+
+`src/lib/base-foods.ts` tem 100 alimentos comuns, só de leitura e iguais para todas as
+contas, com valores por 100 g de parte edível. Ainda não estão ligados à interface.
+
+- **Fonte:** tabela [CIQUAL 2020](https://doi.org/10.5281/zenodo.4770202) da Anses
+  (França), ficheiro `Table Ciqual 2020_ENG_2020 07 07.xls`, consultado em 2026-12-24.
+  Citação pedida: «Anses. 2020. Ciqual French food composition table.»
+- **Licença:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) no depósito da
+  Anses no Zenodo; [Licence Ouverte](https://www.data.gouv.fr/datasets/table-de-composition-nutritionnelle-des-aliments-ciqual-2020)
+  no data.gouv.fr. Permitem redistribuir com indicação da fonte, que tem de aparecer
+  onde os valores forem mostrados (`baseFoodSource`). Alterações nossas: seleção,
+  nomes em português e as regras abaixo.
+- **Versão:** a Anses publicou a CIQUAL 2025, que substitui esta. O repositório
+  oficial estava em manutenção na data da consulta e não foi possível confirmar a
+  licença nem descarregar os dados; fica por atualizar.
+- **Outras fontes:** as condições da tabela portuguesa (INSA/PortFIR) não puderam ser
+  confirmadas (sítio inacessível), por isso não foi usada. A USDA FoodData Central é
+  CC0, mas os hidratos incluem a fibra, ao contrário dos rótulos europeus.
+
+O que é da fonte está em `base-food-nutrients.json`, com o código e o nome originais:
+
+- energia do Regulamento (UE) 1169/2011, proteína N × 6,25, hidratos sem fibra e sal já
+  em gramas (não se converte sódio);
+- «-» é desconhecido (`null`); «traces» é 0; «< x» é 0 só até 0,5 g (0,1 g nos
+  saturados e 0,013 g no sal) e desconhecido acima disso;
+- quando a fonte não indica a energia por faltarem polióis ou ácidos orgânicos,
+  calcula-se com os fatores publicados pela própria CIQUAL e marca-se `kcalCalculated`.
+
+O que é escolha nossa está em `base-food-list.ts`: nomes, sinónimos e porções caseiras,
+que são pesos aproximados. A CIQUAL não dá densidades, por isso as bebidas também
+estão em gramas.
+
+Para regenerar os nutrientes depois de mudar a lista:
+
+```bash
+soffice --headless --convert-to csv "Table Ciqual 2020_ENG_2020 07 07.xls"
+node --import tsx scripts/generate-base-foods.ts "Table Ciqual 2020_ENG_2020 07 07.csv"
+```
+
 ## Migração e validação
 
 Aplicar `npm run db:migrate` antes de iniciar a versão. A migração 0003 acrescenta
