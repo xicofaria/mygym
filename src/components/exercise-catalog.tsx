@@ -95,7 +95,7 @@ export function ExerciseCatalog({
   );
 
   return (
-    <div data-wide className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Exercícios"
         action={
@@ -244,7 +244,7 @@ function ExerciseSection({
           {title}
         </h2>
       )}
-      <div className="grid lg:grid-cols-2 lg:gap-x-8">{children}</div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-8">{children}</div>
     </section>
   );
 }

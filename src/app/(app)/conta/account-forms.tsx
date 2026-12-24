@@ -100,7 +100,7 @@ export function AccountForms({
           error={pwFields.errors.newPassword}
         />
         <Feedback state={pwForm.state} />
-        <button type="submit" className="btn-primary" disabled={pwForm.pending}>
+        <button type="submit" className="btn-ghost" disabled={pwForm.pending}>
           {pwForm.pending ? "A guardar…" : "Alterar palavra-passe"}
         </button>
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -154,7 +154,7 @@ export function AccountForms({
           error={emailFields.errors.password}
         />
         <Feedback state={emailForm.state} />
-        <button type="submit" className="btn-primary" disabled={emailForm.pending}>
+        <button type="submit" className="btn-ghost" disabled={emailForm.pending}>
           {emailForm.pending ? "A guardar…" : "Alterar email"}
         </button>
       </form>

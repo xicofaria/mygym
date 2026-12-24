@@ -138,8 +138,8 @@ restores it. "Mostrar mais treinos" raises `show` and the server renders the lon
 rows added on the client would survive a deletion and vanish on going back. A past
 `month` is an upper bound, which reaches old workouts without listing the newer ones.
 Month totals are counted in SQL. Row texts and records are pure functions in
-`src/lib/workout-summary.ts`. Below 1024 px the calendar folds to one week; above, a page
-marked `data-wide` gets two columns from the app layout. `headerAction` decides the
+`src/lib/workout-summary.ts`. Below 1024 px the calendar folds to one week; above, it has
+a column of its own. `headerAction` decides the
 button at the top of Treinos, so that a day with a pending plan has no way around it;
 `registerHref` sends the one on Início to today's pending plan, or to the day when there
 are several. `workouts.title` is the template's name when the workout was saved, shown
@@ -201,7 +201,11 @@ começar; o resto só a pedido. Um filtro junta os grupos que as pessoas veem co
 A vista vive no URL (`q`, `filtro`, `todos`) e segue para `/exercises/<id>`, para que
 «Voltar» devolva a mesma lista. Cada linha mostra a melhor série da última sessão
 (`bestText`). Criar abre `ExerciseForm` numa folha; editar está na página do exercício.
-Com `data-wide`, uma página usa a largura do computador (`(app)/layout.tsx`).
+
+**Moldura.** Acima de 1024 px todas as páginas autenticadas e a barra inferior têm a
+mesma largura, 896 px, para nada saltar ao mudar de separador; os formulários ficam a
+576 px dentro dela (`globals.css`). Quando os cinco nomes da barra não cabem, como com
+texto ampliado, ficam só os ícones e os nomes mantêm-se acessíveis.
 
 **Feedback e preservação.** Os nomes em `WorkoutSets`
 ligam aos gráficos existentes: a linha do nome é tocável (mínimo 44 px), sem
