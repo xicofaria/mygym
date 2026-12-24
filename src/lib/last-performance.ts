@@ -20,6 +20,8 @@ export type LastPerformance = Record<
   Session & {
     /** The session to go back to, when the latest one was a lighter one. */
     usual?: Session;
+    /** What made the latest one lighter than `usual`. */
+    lighter?: "weight" | "reps";
     /** Heaviest working set ever, also after the date asked for; 0 without load. */
     bestWeight: number;
   }
@@ -45,6 +47,9 @@ const LIGHT_WINDOW_MS = 6 * 7 * 24 * 60 * 60_000;
 const LIGHT_RATIO = 0.9;
 /** A light week has one or two sessions; a third one is the new normal. */
 const MAX_LIGHT_SESSIONS = 2;
+
+const topWeight = (session: readonly PerformedRow[]) =>
+  Math.max(...session.filter(countsForProgress).map(({ weight }) => weight));
 
 /**
  * How hard the best set was. Repetitions count too: by weight alone, a single
@@ -103,10 +108,11 @@ export function latestPerformance(
     const usual = usualSession(earlier);
     latest[exerciseId] = {
       ...toSession(earlier[0]),
-      ...(usual && { usual: toSession(usual) }),
-      bestWeight: Math.max(
-        ...trained.flat().filter(countsForProgress).map((set) => set.weight),
-      ),
+      ...(usual && {
+        usual: toSession(usual),
+        lighter: topWeight(earlier[0]) < topWeight(usual) ? "weight" : "reps",
+      }),
+      bestWeight: topWeight(trained.flat()),
     };
   }
   return latest;

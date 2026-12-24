@@ -28,12 +28,17 @@ function readPositiveInteger(
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+type Plan = NonNullable<Awaited<ReturnType<typeof getPlannedWorkout>>>;
+
+const planName = (plan: Plan): string | undefined =>
+  plan.template?.name ?? (plan.groups.join(" · ") || undefined);
+
 /** "Plano: Peito · Tríceps", with its day when the workout is of another one. */
 function planText(
-  plan: NonNullable<Awaited<ReturnType<typeof getPlannedWorkout>>>,
+  plan: Plan,
   otherDay: boolean,
 ): string | null {
-  const name = plan.template?.name ?? plan.groups.join(" · ");
+  const name = planName(plan);
   if (!otherDay) return name ? `Plano: ${name}` : null;
   return `Plano de ${fmtWeekday(plan.date)}${name ? `: ${name}` : ""}`;
 }
@@ -253,6 +258,11 @@ export default async function NewWorkoutPage({
         plannedWorkoutId={linkedPlan?.id}
         templateId={activeTemplate?.id}
         repeatOf={repeatedWorkout?.id}
+        name={
+          activeTemplate?.name ??
+          repeatedWorkout?.title ??
+          (linkedPlan ? planName(linkedPlan) : undefined)
+        }
         todayHref={
           linkedPlan && linkedPlan.workoutId == null
             ? workoutHref(activeTemplate?.id, true)

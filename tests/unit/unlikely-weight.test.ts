@@ -21,13 +21,27 @@ test("only a weight far above the best one is asked about", () => {
     exerciseId: 1,
     weight: 375,
     best: 36.25,
+    extra: false,
   });
   assert.equal(findUnlikelyWeight(load("54,375"), performance, {}), null);
   assert.equal(findUnlikelyWeight(load(""), performance, {}), null);
-  // No history, or extra load on bodyweight.
+  // No history.
   assert.equal(findUnlikelyWeight(load("375", 2), performance, {}), null);
-  const pullUp = { ...emptyRow(1, "reps"), weight: "375", reps: "8" };
-  assert.equal(findUnlikelyWeight([{ index: 0, row: pullUp }], performance, {}), null);
+});
+
+test("extra load is only asked about far above the best and by more than 10 kg", () => {
+  const asks = (weight: string, bestWeight: number, exerciseId = 1) =>
+    findUnlikelyWeight(
+      [{ index: 0, row: { ...emptyRow(exerciseId, "reps"), weight, reps: "8" } }],
+      { 1: { ...session, bestWeight } },
+      {},
+    ) != null;
+  assert.equal(asks("10", 0), false);
+  assert.equal(asks("50", 0), true);
+  assert.equal(asks("15", 5), false);
+  assert.equal(asks("50", 5), true);
+  assert.equal(asks("55", 40), false);
+  assert.equal(asks("50", 0, 2), false);
 });
 
 test("a weight said to be right is not asked again, a heavier one is", () => {

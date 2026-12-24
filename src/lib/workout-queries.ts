@@ -265,6 +265,28 @@ export async function getWorkoutForEdit(
 }
 
 /**
+ * What the list calls it: its title or, from before workouts had one, the
+ * template of the plan it completed.
+ */
+export async function getWorkoutName(
+  executor: Pick<typeof db, "select">,
+  id: number,
+  userId: number,
+): Promise<string | null> {
+  const row = await executor
+    .select({ title: workouts.title, planned: workoutTemplates.name })
+    .from(workouts)
+    .leftJoin(plannedWorkouts, eq(plannedWorkouts.workoutId, workouts.id))
+    .leftJoin(
+      workoutTemplates,
+      eq(plannedWorkouts.templateId, workoutTemplates.id),
+    )
+    .where(and(eq(workouts.id, id), eq(workouts.userId, userId)))
+    .get();
+  return row?.title ?? row?.planned ?? null;
+}
+
+/**
  * One of the user's own workouts (the latest without an `id`) to start a new
  * session from. RIR describes how that day felt, so it is not carried over.
  */
@@ -286,6 +308,7 @@ export async function getWorkoutForRepeat(
   return (
     workout && {
       ...workout,
+      title: await getWorkoutName(db, workout.id, userId),
       entries: workout.entries.map((entry) => ({ ...entry, rir: null })),
     }
   );

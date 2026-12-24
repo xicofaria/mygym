@@ -1,6 +1,13 @@
 "use client";
 
-import { useRef, useState, type Dispatch, type KeyboardEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Dispatch,
+  type KeyboardEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import type { SearchableExercise } from "@/lib/exercise-catalog";
 import { fmtShortDate, plural } from "@/lib/format";
@@ -110,6 +117,16 @@ export function SetGroup({
   const exerciseErrorId = `exercise-error-${position}`;
   const folded = !inUse && unfinished.length === 0;
 
+  const addRef = useRef<HTMLButtonElement>(null);
+  const markAll = !cardio && indices.length > 1 && offersAll;
+  const offered = useRef(markAll);
+  useLayoutEffect(() => {
+    // "Marcar todas" went away with the focus in it: on to the next step.
+    if (offered.current && !markAll && document.activeElement === document.body)
+      addRef.current?.focus({ preventScroll: true });
+    offered.current = markAll;
+  }, [markAll]);
+
   function unfold() {
     // The button goes away: focus stays with its exercise.
     flushSync(onUse);
@@ -154,7 +171,7 @@ export function SetGroup({
       ref={sectionRef}
       aria-label={exerciseName ?? "Exercício por escolher"}
       tabIndex={-1}
-      className={`card ${folded ? "p-0" : "p-3"}`}
+      className={`card @container ${folded ? "p-0" : "p-3"}`}
       onKeyDown={nextField}
       // Not on focus: a block folding above between touch and click would move
       // the button from under the finger.
@@ -220,7 +237,8 @@ export function SetGroup({
           {last && (
             <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
               Última vez ({fmtShortDate(last.date)})
-              {last.usual && ", mais leve"}: {last.summary}
+              {last.lighter === "weight" && ", mais leve"}
+              {last.lighter === "reps" && ", poucas repetições"}: {last.summary}
             </p>
           )}
           {last?.usual && (
@@ -229,8 +247,9 @@ export function SetGroup({
             </p>
           )}
           <div
-            className="mt-3 grid items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400"
-            style={{ gridTemplateColumns: columns }}
+            // With large text each field has its own title (`set-row.tsx`).
+            className="mt-3 grid grid-cols-(--set-columns) items-center gap-1.5 text-xs text-zinc-600 @max-[16rem]:hidden dark:text-zinc-400"
+            style={{ "--set-columns": columns } as CSSProperties}
             aria-hidden="true"
           >
             {!cardio && <span className="text-center">Série</span>}
@@ -277,7 +296,7 @@ export function SetGroup({
               }
             />
           )}
-          {!cardio && indices.length > 1 && offersAll && (
+          {markAll && (
             <button
               type="button"
               className="btn-ghost mt-2 min-h-11 w-full"
@@ -292,6 +311,7 @@ export function SetGroup({
           )}
           {!cardio && (
             <button
+              ref={addRef}
               type="button"
               className="mt-1 min-h-11 w-full rounded-xl text-sm font-semibold text-indigo-600 hover:bg-black/5 dark:text-indigo-400 dark:hover:bg-white/10"
               aria-label={

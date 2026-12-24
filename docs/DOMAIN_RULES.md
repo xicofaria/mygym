@@ -88,8 +88,8 @@ estão em [AGENTS.md](../AGENTS.md).
   warm-ups kept as warm-ups. "Última vez" lists its working sets only and skips
   sessions with nothing but warm-ups. When the best set of that session (weight ×
   repetitions as in Epley) is over 10% below the best of the 6 weeks before it, the
-  last normal session is suggested instead and both lines are shown ("mais leve",
-  "Antes disso"). A third light session in a row is the new normal. Effort (`rir`) is never suggested or copied
+  last normal session is suggested instead and both lines are shown ("mais leve", or
+  "poucas repetições" when its heaviest set was no lighter; "Antes disso"). A third light session in a row is the new normal. Effort (`rir`) is never suggested or copied
   to the next set.
 - Every suggestion has a `source`. `last` follows the date and the exercise;
   `repeat` (the workout being repeated) and `adjusted` (a suggestion changed
@@ -104,9 +104,14 @@ estão em [AGENTS.md](../AGENTS.md).
   earlier sets, ticked or typed weights and sets planned with another weight never change.
 - A `load` weight above 1.5× the best one ever logged in that exercise is asked about
   ("375 kg?", "Corrigir" / "Está certo") on ✓, "Marcar todas", "+ Adicionar série" and
-  save. Without history nothing is asked. The answer goes in the draft
+  save. Extra load of `reps` work is asked about ("50 kg de peso extra?") only when it is
+  also more than 10 kg above the best. Without history nothing is asked. The answer goes in the draft
   (`trustedWeights`) and is not asked again up to that weight; it is only a client
   question, the server keeps its limits.
+- "Treinei!" asks one thing at a time (`workout/questions.ts`), in this order: with more
+  sets to do than done, "Já acabaste o treino?" (new workouts only); repetitions typed
+  over an extra load in grey, "fizeste com +5 kg?", once per exercise; an unlikely
+  weight. Fields with errors come first, and closing a question saves nothing.
 - A date after today (Europe/Lisbon) shows why under the field and is not sent.
   It is not refused while typing: a day is typed before its month.
 - An open plan is completed whatever the date of the workout. `?plan=<id>&today=1`
@@ -138,6 +143,9 @@ estão em [AGENTS.md](../AGENTS.md).
   only for a chosen exercise: "Escolher exercício", "+ Adicionar outro exercício" and
   "Trocar" open the same sheet as the templates (`template-exercise-sheet.tsx`).
   Older drafts lose their blank sets without an exercise, never typed ones.
+- An exercise already in the workout is marked "Já está neste treino", and choosing it
+  (list or photo, new or "Trocar") goes to its block and changes nothing. Cardio is the
+  exception: two entries on one machine are two efforts.
 - One exercise is in use: the last one touched, or the first with something to do
   (`workout/block-in-use.ts`). Only it has ± buttons, and a finished one folds to one
   line once another is in use, never under the finger. What folds above keeps the
@@ -171,7 +179,8 @@ estão em [AGENTS.md](../AGENTS.md).
 - Each row carries the `measure` of its exercise, which decides its fields
   (`workout/set-fields.ts`): `reps` asks for repetitions first and an optional extra
   load, `time` for seconds, `cardio` for minutes and an optional distance. An empty
-  optional field in a done set means none, whatever was suggested in grey.
+  optional field in a done set means none, whatever was suggested in grey. One typed but
+  never ticked is asked about on save; "+ Adicionar série" ticks it like ✓ does.
 - Cardio has no sets: one entry is one block, even twice in a row on one machine, with
   no number, warm-up, effort, "+ Adicionar série" or automatic rest. A block takes one
   entry of the last session. Warm-up and effort are not offered for `time` either.
@@ -183,7 +192,8 @@ estão em [AGENTS.md](../AGENTS.md).
 - Changing the exercise of a block with typed or ticked sets always asks: "Juntar X"
   keeps them and opens X in a block below, dropping only pending suggestions; "Era X"
   moves them to X, or discards them when X is logged in another form, and says so.
-  A photo always opens its own block, so it never moves a set.
+  A photo never moves a set. With no history to suggest, the new exercise opens with as
+  many blank sets as there were working sets still to do.
 - Editing a template keeps its ID and replaces its ordered list in one transaction,
   after checking owner and `visibleExercises`. Logged workouts hold their own sets
   and never change; plans keep their row and start from the list as it is on the day.

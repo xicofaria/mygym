@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ExerciseStat } from "@/lib/exercise-queries";
+import { firstSentence } from "@/lib/exercise-list";
 import { fmtShortDate } from "@/lib/format";
 import { formatMuscleGroup } from "@/lib/muscle-groups";
 
@@ -19,9 +20,6 @@ function detail({
     .filter(Boolean)
     .join(" · ");
 }
-
-/** How it is done; the muscles it trains are already on the line above. */
-const firstSentence = (text: string) => `${text.split(". ")[0].replace(/\.$/, "")}.`;
 
 /** Two lines: the name, then the last result or where the exercise belongs. */
 export function ExerciseRow({

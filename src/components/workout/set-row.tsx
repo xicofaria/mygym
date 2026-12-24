@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, Dispatch } from "react";
+import type { ComponentProps, CSSProperties, Dispatch } from "react";
 import { setText } from "@/lib/set-text";
 import type { WorkoutFormAction } from "./form-state";
 import { SetDetails } from "./set-details";
@@ -126,15 +126,17 @@ export function SetRow({
 
   return (
     <div className="mt-2">
-      {/* Side columns in px: with larger text they would take the fields' room. */}
+      {/* Side columns in px: with larger text they would take the fields' room.
+          The limit is in rem, so large text reaches it on any phone: the fields
+          then get a line of their own. */}
       <div
-        className="grid items-center gap-1.5"
-        style={{ gridTemplateColumns: columns }}
+        className="grid grid-cols-(--set-columns) items-center gap-1.5 @max-[16rem]:flex @max-[16rem]:flex-wrap"
+        style={{ "--set-columns": columns } as CSSProperties}
       >
         {!cardio && (
           <span
             aria-hidden="true"
-            className={`flex h-11 items-center justify-center rounded-xl font-semibold tabular-nums ${
+            className={`flex h-11 items-center justify-center rounded-xl font-semibold tabular-nums @max-[16rem]:min-w-[44px] @max-[16rem]:px-2 ${
               warmup
                 ? "bg-amber-200 text-xs text-amber-950 dark:bg-amber-300"
                 : "bg-black/5 text-sm text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
@@ -144,8 +146,23 @@ export function SetRow({
           </span>
         )}
         {fields.map((setField) => (
-          <input key={setField.name} {...field(setField)} />
+          <div
+            key={setField.name}
+            className="min-w-0 @max-[16rem]:order-2 @max-[16rem]:flex-[1_1_40%]"
+          >
+            <span
+              aria-hidden="true"
+              className="mb-1 hidden text-center text-xs text-zinc-600 @max-[16rem]:block dark:text-zinc-400"
+            >
+              {setField.label}
+            </span>
+            <input {...field(setField)} />
+          </div>
         ))}
+        <span
+          aria-hidden="true"
+          className="hidden @max-[16rem]:order-1 @max-[16rem]:block @max-[16rem]:basis-full"
+        />
         <button
           id={`done-${index}`}
           type="button"
@@ -156,7 +173,7 @@ export function SetRow({
             if (done) dispatch({ type: "unconfirm", index });
             else onConfirm();
           }}
-          className={`flex h-11 items-center justify-center rounded-xl border-2 transition-colors motion-reduce:transition-none ${
+          className={`flex h-11 items-center justify-center rounded-xl border-2 transition-colors motion-reduce:transition-none @max-[16rem]:ml-auto @max-[16rem]:w-[44px] ${
             done
               ? "border-emerald-600 bg-emerald-600 text-white"
               : "border-zinc-400 dark:border-zinc-500"
@@ -184,7 +201,7 @@ export function SetRow({
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={onToggleDetails}
-          className="h-11 rounded-xl text-xl leading-none text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
+          className="h-11 rounded-xl text-xl leading-none @max-[16rem]:w-[44px] text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
         >
           ⋯
         </button>

@@ -220,7 +220,10 @@ unidades e limites de cada tipo de registo em `workout/set-fields.ts`.
 Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-row.tsx`;
 só o exercício em uso (`workout/block-in-use.ts`) tem ajustes, e os completos recolhem-se.
 Os exercícios escolhem-se em `template-exercise-sheet.tsx`, a mesma folha dos modelos.
-`workout/unlikely-weight.ts` decide que pesos se confirmam por parecerem um engano.
+`workout/unlikely-weight.ts` decide que pesos se confirmam por parecerem um engano;
+`workout/questions.ts` tem as perguntas antes de gravar, feitas uma de cada vez em
+`workout/question-sheet.tsx`. Com letra grande, uma container query em `rem` passa os
+campos de cada série para uma segunda linha.
 `latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão e,
 se foi mais leve, a última normal, que `suggestedSets` sugere; ao mudar
 a data, `useLastPerformance` volta a pedi-la a `GET /api/workouts/last-performance`,
@@ -247,7 +250,7 @@ entrada no histórico para o gesto de voltar a fechar; esperar por `leave()` ant
 `router.refresh()`. Parâmetros que abrem uma folha (`/calories?add=1`) retiram-se com
 `router.replace`: com `history.replaceState` o refresh seguinte recarrega a página.
 
-**Confirmação de gravação.** `showToast("Treino guardado.")` (`src/lib/toast.ts`)
+**Confirmação de gravação.** `showToast("Alterações guardadas.")` (`src/lib/toast.ts`)
 mostra 5 s de `role="status"` no `Toaster` do layout protegido: chamar só depois de o
 servidor confirmar; sobrevive à navegação e não reaparece ao recarregar ou recuar.
 Com uma ação opcional (`{ label, run, done }`, ex.: «Anular») fica 10 s; tem de ser um
@@ -257,6 +260,8 @@ No calendário mensal, o ponto marca hoje e o fundo contrastante o dia seleciona
 o contorno mantém a indicação de treinado ou planeado.
 
 `ResumeWorkout` lista no Início e em Treinos os rascunhos locais da conta autenticada;
+o rascunho guarda o nome do treino, quando se sabe, e com um aberto o «+ Registar»
+perde o destaque (`data-register`, em `globals.css`).
 `workout-draft.ts` valida a estrutura e deriva apenas rotas internas conhecidas.
 O contexto original mantém-se na retoma. «Começar um treino hoje» usa `?session=`
 (identificador local, não sessão de autenticação) para não substituir o rascunho

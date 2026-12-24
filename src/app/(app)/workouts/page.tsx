@@ -185,6 +185,7 @@ export default async function WorkoutsPage({
           register && (
             <Link
               href={register.href}
+              data-register
               className={`${register.label === "+ Registar" ? "btn-primary" : "btn-ghost"} px-3`}
             >
               {register.label}

@@ -75,7 +75,14 @@ import {
   type TrustedWeights,
   type UnlikelyWeight,
 } from "./workout/unlikely-weight";
-import { UnlikelyWeightSheet } from "./workout/unlikely-weight-sheet";
+import { QuestionSheet } from "./workout/question-sheet";
+import {
+  countLeft,
+  findUnsaidLoad,
+  finishQuestion,
+  loadQuestion,
+  weightQuestion,
+} from "./workout/questions";
 import { isFutureDate, WorkoutDate } from "./workout/workout-date";
 import { useLastPerformance } from "./workout/use-last-performance";
 
@@ -86,6 +93,12 @@ type Resume =
   | { type: "confirm"; indices: number[] }
   | { type: "addSet"; after: number }
   | { type: "save" };
+
+/** Asked one at a time; the answer goes on with what was being done. */
+type Question =
+  | { type: "finish" }
+  | { type: "load"; indices: number[] }
+  | (UnlikelyWeight & { type: "weight"; resume: Resume });
 
 /** Older ones are found by name or in the whole list. */
 const RECENT_EXERCISES = 8;
@@ -103,6 +116,7 @@ export function WorkoutForm({
   plannedWorkoutId,
   templateId,
   repeatOf,
+  name,
   todayHref = "/workouts/new",
   templates,
   resuming = false,
@@ -127,6 +141,8 @@ export function WorkoutForm({
   templateId?: number;
   /** The workout it repeats, which names it when there is no template. */
   repeatOf?: number;
+  /** Of its plan, template or repeated workout, for the draft. */
+  name?: string;
   /** Where to start another one today, keeping an open plan. */
   todayHref?: string;
   /** Choice of a template. Gone once there is work it would hide. */
@@ -191,9 +207,9 @@ export function WorkoutForm({
   const [change, setChange] = useState<ExerciseChange | null>(null);
   /** The rows to get another exercise, or `new` for one more. */
   const [choosing, setChoosing] = useState<number[] | "new" | null>(null);
-  const [unlikely, setUnlikely] = useState<
-    (UnlikelyWeight & { resume: Resume }) | null
-  >(null);
+  const [question, setQuestion] = useState<Question | null>(null);
+  /** Left undone when the person said it was over: a retry does not ask again. */
+  const finishedWith = useRef(0);
   const submittingRef = useRef(false);
   /** Kept in the draft: a reload, or another tab with it, saves the same workout. */
   const submissionIdRef = useRef("");
@@ -232,9 +248,9 @@ export function WorkoutForm({
 
   useEffect(() => {
     if (!draftReady || !dirty || needsResumeChoice || submittingRef.current) return;
-    const saved = writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate, trustedWeights, submissionId: submissionIdRef.current });
+    const saved = writeLocalDraft(localStorage, draftKey, { date, notes, rows, suggestionsDate, trustedWeights, name, submissionId: submissionIdRef.current });
     queueMicrotask(() => dispatch({ type: "draftSaved", saved }));
-  }, [date, dirty, draftKey, draftReady, needsResumeChoice, notes, rows, suggestionsDate, trustedWeights]);
+  }, [date, dirty, draftKey, draftReady, name, needsResumeChoice, notes, rows, suggestionsDate, trustedWeights]);
 
   // A new object on every attempt, so saving again goes back to the field.
   useEffect(() => {
@@ -275,27 +291,59 @@ export function WorkoutForm({
       lastPerformance ?? initialPerformance,
       trusted,
     );
-    if (found) setUnlikely({ ...found, resume });
+    if (found) setQuestion({ type: "weight", ...found, resume });
     return found != null;
   }
-  function correctWeight() {
-    if (!unlikely) return;
-    const { index } = unlikely;
+  /** Closes it without going on, at the field it was about. */
+  function correct() {
+    const index =
+      question?.type === "weight"
+        ? question.index
+        : question?.type === "load"
+          ? question.indices[0]
+          : null;
     // Closed first: the sheet gives focus back to the button that opened it.
     flushSync(() => {
-      setUnlikely(null);
-      dispatch({ type: "use", ids: [rows[index].id] });
+      setQuestion(null);
+      if (index != null) dispatch({ type: "use", ids: [rows[index].id] });
     });
+    if (index == null) return;
     const field = document.getElementById(`weight-${index}`);
     field?.scrollIntoView({ block: "center" });
     field?.focus({ preventScroll: true });
   }
-  function trustWeight() {
-    if (!unlikely) return;
-    const { exerciseId, weight, resume } = unlikely;
+  function answer(option: 0 | 1) {
+    if (!question) return;
+    if (question.type === "finish") {
+      if (option === 0) return correct();
+      finishedWith.current = countLeft(rows);
+      flushSync(() => setQuestion(null));
+      return save();
+    }
+    if (question.type === "load") {
+      const { indices } = question;
+      // Done either way: with what was in grey, or with the field left empty.
+      const next = rows.map((row, index) =>
+        !indices.includes(index)
+          ? row
+          : option === 0
+            ? confirmRow(row)
+            : { ...row, done: true },
+      );
+      flushSync(() => {
+        setQuestion(null);
+        if (option === 0) dispatch({ type: "confirm", indices });
+        else
+          for (const index of indices)
+            dispatch({ type: "updateRow", index, patch: { done: true } });
+      });
+      return save(trustedWeights, next);
+    }
+    if (option === 0) return correct();
+    const { exerciseId, weight, resume } = question;
     const trusted = { ...trustedWeights, [exerciseId]: weight };
     flushSync(() => {
-      setUnlikely(null);
+      setQuestion(null);
       dispatch({ type: "trustWeight", exerciseId, weight });
     });
     if (resume.type === "confirm") confirmSets(resume.indices, trusted);
@@ -303,7 +351,11 @@ export function WorkoutForm({
     else save(trusted);
   }
 
-  function save(trusted = trustedWeights) {
+  /** `rows` when an answer has just changed them. */
+  function save(
+    trusted = trustedWeights,
+    rows: WorkoutRow[] = state.rows,
+  ) {
     if (submittingRef.current || needsResumeChoice) return;
     setError(null);
     if (!isPlausibleDate(date)) {
@@ -332,6 +384,13 @@ export function WorkoutForm({
       );
       return;
     }
+    if (workoutId == null) {
+      const left = countLeft(rows);
+      if (left > 0 && left !== finishedWith.current)
+        return setQuestion({ type: "finish" });
+    }
+    const indices = findUnsaidLoad(rows);
+    if (indices.length > 0) return setQuestion({ type: "load", indices });
     const typed = rows
       .map((row, index) => ({ index, row }))
       .filter(({ row }) => !isPending(row));
@@ -344,6 +403,7 @@ export function WorkoutForm({
       rows,
       suggestionsDate,
       trustedWeights: trusted,
+      name,
       submissionId,
     };
     submittingRef.current = true;
@@ -393,7 +453,8 @@ export function WorkoutForm({
         removeLocalDraft(localStorage, draftKey);
         dispatch({ type: "saved" });
         submittingRef.current = false;
-        showToast(workoutId == null ? "Treino guardado." : "Alterações guardadas.");
+        // The page a new workout opens says it, and a toast would cover it.
+        if (workoutId != null) showToast("Alterações guardadas.");
         router.push(savedId == null ? "/workouts" : `/workouts/${savedId}/treinei`);
       } catch (cause) {
         // Not `useAction`: the message depends on whether the draft survived.
@@ -418,11 +479,24 @@ export function WorkoutForm({
   const measureById = (exerciseId: number) =>
     allExercises.find((ex) => ex.id === exerciseId)?.measure ?? "load";
 
+  /** Without cardio: two runs on a treadmill are two entries on purpose. */
+  const present = [
+    ...new Set(
+      rows
+        .filter((row) => measureOf(row) !== "cardio")
+        .map((row) => row.exerciseId),
+    ),
+  ];
+
   /** One just created is not in the list yet: its measure comes with it. */
   function addExercise(
     exerciseId: number,
     measure: Measure = measureById(exerciseId),
   ) {
+    const existing = present.includes(exerciseId)
+      ? rows.findIndex((row) => row.exerciseId === exerciseId)
+      : -1;
+    if (existing >= 0) return goToBlock(existing);
     const at = rows.length;
     // The choice, or the photo card below the sets, gives way to the new ones.
     flushSync(() => {
@@ -437,6 +511,14 @@ export function WorkoutForm({
     });
     focusBlock(at);
   }
+  function goToBlock(row: number) {
+    flushSync(() => {
+      setHelper(null);
+      setChoosing(null);
+      dispatch({ type: "use", ids: [rows[row].id] });
+    });
+    focusBlock(row);
+  }
   function focusBlock(row: number) {
     const field = document.getElementById(`done-${row}`);
     field?.scrollIntoView({ block: "center" });
@@ -444,7 +526,8 @@ export function WorkoutForm({
     field?.closest("section")?.focus({ preventScroll: true });
   }
   function chooseExercise(exerciseId: number) {
-    if (!Array.isArray(choosing)) return addExercise(exerciseId);
+    if (!Array.isArray(choosing) || present.includes(exerciseId))
+      return addExercise(exerciseId);
     flushSync(() => setChoosing(null));
     changeExercise(choosing, exerciseId);
   }
@@ -516,6 +599,17 @@ export function WorkoutForm({
   const started = rows.some(isStarted) || (resuming && !draftReady);
   const labels = labelRows(rows, exerciseNames);
   const unsaved = pendingText(rows);
+  const questionText =
+    question?.type === "finish"
+      ? finishQuestion(rows)
+      : question?.type === "load"
+        ? loadQuestion(
+            question.indices,
+            rows,
+            labels,
+            exerciseNames.get(rows[question.indices[0]].exerciseId) ?? "",
+          )
+        : question && weightQuestion(question, exerciseNames.get(question.exerciseId));
 
   function confirmSets(indices: number[], trusted = trustedWeights) {
     const ready: number[] = [];
@@ -774,6 +868,7 @@ export function WorkoutForm({
       </fieldset>
       <TemplateExerciseSheet
         single
+        present={present}
         open={choosing != null}
         exercises={allExercises}
         chosen={[]}
@@ -782,11 +877,10 @@ export function WorkoutForm({
         onToggle={chooseExercise}
         onClose={() => setChoosing(null)}
       />
-      <UnlikelyWeightSheet
-        set={unlikely}
-        exerciseName={unlikely ? exerciseNames.get(unlikely.exerciseId) : undefined}
-        onCorrect={correctWeight}
-        onConfirm={trustWeight}
+      <QuestionSheet
+        question={questionText}
+        onAnswer={answer}
+        onClose={correct}
       />
       <ChangeExerciseSheet
         change={change}
