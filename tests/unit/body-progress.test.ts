@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  BODY_FIELDS,
   buildBodyProgress,
   buildWeightTrend,
   deltaTone,
   rangeStart,
-  readBodyFieldKey,
   readBodyRange,
   weeklyWeightChange,
   weightTrendPoints,
@@ -118,25 +118,6 @@ test("never derives BMI from an implausible stored height", () => {
   assert.equal(withHeight(17.8).bmi, null);
 });
 
-test("history rows carry deltas against the previous entry with that measure", () => {
-  const progress = buildBodyProgress(FIXTURES, "30d", TODAY);
-
-  assert.equal(progress.measurementCount, 2);
-  assert.equal(progress.totalCount, 4);
-  assert.deepEqual(
-    progress.history.map((row) => row.date.toISOString().slice(0, 10)),
-    ["2026-07-28", "2026-07-10"],
-  );
-
-  const [latest, previous] = progress.history;
-  assert.deepEqual(latest?.cells.weightKg, { value: 82.4, delta: -1.1 });
-  // Body fat was skipped on 10 Jul, so it compares back to 20 Jun.
-  assert.deepEqual(latest?.cells.bodyFatPct, { value: 17.2, delta: -2.8 });
-  assert.equal(latest?.notes, "pós-férias");
-  assert.deepEqual(previous?.cells.armCm, { value: 37.5, delta: 1.5 });
-  assert.equal(previous?.cells.bodyFatPct, undefined);
-});
-
 test("a single measurement has a value but nothing to compare against", () => {
   const progress = buildBodyProgress(
     [metric("2026-07-28", { weightKg: 80 })],
@@ -147,10 +128,6 @@ test("a single measurement has a value but nothing to compare against", () => {
 
   assert.equal(weight?.latest, 80);
   assert.equal(weight?.delta, null);
-  assert.deepEqual(progress.history[0]?.cells.weightKg, {
-    value: 80,
-    delta: null,
-  });
 });
 
 test("uses insertion order for multiple measurements on the same day", () => {
@@ -162,11 +139,6 @@ test("uses insertion order for multiple measurements on the same day", () => {
     progress.fields.find((field) => field.key === "weightKg")?.latest,
     80,
   );
-  assert.deepEqual(
-    progress.history.map((row) => row.id),
-    [newer.id, older.id],
-  );
-  assert.equal(progress.history[0]?.cells.weightKg?.delta, -1);
 });
 
 test("anchors ranges in Lisbon and excludes future measurements", () => {
@@ -188,14 +160,11 @@ test("anchors ranges in Lisbon and excludes future measurements", () => {
     progress.fields.find((field) => field.key === "weightKg")?.latest,
     88,
   );
-  assert.equal(progress.totalCount, 3);
 });
 
 test("tone follows each measure's goal, not the sign of the change", () => {
   assert.equal(deltaTone(-2, "down"), "good");
   assert.equal(deltaTone(2, "down"), "bad");
-  assert.equal(deltaTone(2, "up"), "good");
-  assert.equal(deltaTone(-2, "up"), "bad");
   assert.equal(deltaTone(-2, "neutral"), "neutral");
   assert.equal(deltaTone(0, "down"), "neutral");
   assert.equal(deltaTone(null, "down"), "neutral");
@@ -206,9 +175,15 @@ test("query parameters fall back to safe defaults", () => {
   assert.equal(readBodyRange(["1y", "30d"]), "1y");
   assert.equal(readBodyRange("semana"), "3m");
   assert.equal(readBodyRange(undefined), "3m");
-  assert.equal(readBodyFieldKey("waistCm"), "waistCm");
-  assert.equal(readBodyFieldKey("passwordHash"), null);
-  assert.equal(readBodyFieldKey(undefined), null);
+});
+
+test("only waist and body fat are judged", () => {
+  assert.deepEqual(
+    BODY_FIELDS.filter((field) => field.goal !== "neutral").map(
+      (field) => field.key,
+    ),
+    ["bodyFatPct", "waistCm"],
+  );
 });
 
 const weighIn = (dateKey: string, kg: number) => ({ dateKey, kg });

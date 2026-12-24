@@ -4,7 +4,7 @@ import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
 
 /**
  * Pure progress math for the body page: how each measurement changed over a
- * selected time range, plus per-entry deltas for the history table.
+ * selected time range, plus the 7-day weight trend.
  */
 
 export const BODY_RANGES = ["30d", "3m", "1y", "all"] as const;
@@ -18,8 +18,16 @@ export const BODY_RANGE_LABELS: Record<BodyRange, string> = {
   all: "Tudo",
 };
 
-/** Whether a rising value is progress, falling is progress, or it depends. */
-export type BodyGoal = "down" | "up" | "neutral";
+/** The range inside a sentence: "Sem medições no último ano". */
+export const BODY_RANGE_TEXT: Record<BodyRange, string> = {
+  "30d": "nos últimos 30 dias",
+  "3m": "nos últimos 3 meses",
+  "1y": "no último ano",
+  all: "desde sempre",
+};
+
+/** Whether a falling value is progress or it depends on the person. */
+export type BodyGoal = "down" | "neutral";
 
 export type BodyFieldKey =
   | "weightKg"
@@ -38,17 +46,17 @@ export type BodyFieldDef = {
 };
 
 /**
- * Bodyweight and hips are deliberately `neutral`: whether they should rise or
- * fall depends on whether you are cutting or bulking, so we show the number
- * without judging its direction.
+ * Only waist and body fat are judged. Everything else is deliberately
+ * `neutral`: losing weight also shrinks arms, chest and thighs, and marking
+ * that as a setback would punish what the person set out to do.
  */
 export const BODY_FIELDS: readonly BodyFieldDef[] = [
   { key: "weightKg", label: "Peso", unit: "kg", goal: "neutral" },
   { key: "bodyFatPct", label: "Gordura", unit: "%", goal: "down" },
   { key: "waistCm", label: "Cintura", unit: "cm", goal: "down" },
-  { key: "chestCm", label: "Peito", unit: "cm", goal: "up" },
-  { key: "armCm", label: "Braço", unit: "cm", goal: "up" },
-  { key: "thighCm", label: "Coxa", unit: "cm", goal: "up" },
+  { key: "chestCm", label: "Peito", unit: "cm", goal: "neutral" },
+  { key: "armCm", label: "Braço", unit: "cm", goal: "neutral" },
+  { key: "thighCm", label: "Coxa", unit: "cm", goal: "neutral" },
   { key: "hipCm", label: "Anca", unit: "cm", goal: "neutral" },
 ];
 
@@ -66,27 +74,12 @@ export type BodyFieldProgress = BodyFieldDef & {
   points: { date: string; value: number }[];
 };
 
-type BodyHistoryCell = {
-  value: number;
-  /** Change from the previous entry that recorded this field. */
-  delta: number | null;
-};
-
-export type BodyHistoryRow = {
-  id: number;
-  date: Date;
-  notes: string | null;
-  cells: Partial<Record<BodyFieldKey, BodyHistoryCell>>;
-};
-
 type BodyProgress = {
-  range: BodyRange;
   fields: BodyFieldProgress[];
   heightCm: number | null;
   bmi: number | null;
+  /** Measurements inside the range. */
   measurementCount: number;
-  totalCount: number;
-  history: BodyHistoryRow[];
 };
 
 function isBodyRange(value: unknown): value is BodyRange {
@@ -101,17 +94,6 @@ export function readBodyRange(
 ): BodyRange {
   const candidate = Array.isArray(value) ? value[0] : value;
   return isBodyRange(candidate) ? candidate : DEFAULT_BODY_RANGE;
-}
-
-function isBodyFieldKey(value: unknown): value is BodyFieldKey {
-  return BODY_FIELDS.some((field) => field.key === value);
-}
-
-export function readBodyFieldKey(
-  value: string | string[] | undefined,
-): BodyFieldKey | null {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  return isBodyFieldKey(candidate) ? candidate : null;
 }
 
 /** Inclusive lower bound of a range; null means "no lower bound". */
@@ -130,7 +112,7 @@ export function deltaTone(
   goal: BodyGoal,
 ): "good" | "bad" | "neutral" {
   if (delta == null || delta === 0 || goal === "neutral") return "neutral";
-  return (goal === "down" ? delta < 0 : delta > 0) ? "good" : "bad";
+  return delta < 0 ? "good" : "bad";
 }
 
 function bmiOf(weightKg: number, heightCm: number): number | null {
@@ -190,27 +172,6 @@ export function buildBodyProgress(
     });
   }
 
-  const seen = new Map<BodyFieldKey, number>();
-  const rows: BodyHistoryRow[] = ascending.map((metric) => {
-    const cells: Partial<Record<BodyFieldKey, BodyHistoryCell>> = {};
-    for (const def of BODY_FIELDS) {
-      const value = metric[def.key];
-      if (value == null) continue;
-      const previous = seen.get(def.key);
-      cells[def.key] = {
-        value,
-        delta: previous == null ? null : round(value - previous, 2),
-      };
-      seen.set(def.key, value);
-    }
-    return {
-      id: metric.id,
-      date: metric.date,
-      notes: metric.notes,
-      cells,
-    };
-  });
-
   // Heights saved before validation existed may be in metres or implausible.
   const heightCm =
     ascending
@@ -222,7 +183,6 @@ export function buildBodyProgress(
   const latestWeight = fields.find((field) => field.key === "weightKg")?.latest;
 
   return {
-    range,
     fields,
     heightCm,
     bmi:
@@ -230,8 +190,6 @@ export function buildBodyProgress(
         ? bmiOf(latestWeight, heightCm)
         : null,
     measurementCount: ascending.filter((metric) => inRange(metric.date)).length,
-    totalCount: ascending.length,
-    history: rows.filter((row) => inRange(row.date)).reverse(),
   };
 }
 

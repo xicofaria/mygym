@@ -28,7 +28,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await page.getByLabel("Email").fill("e2e@example.com");
   await page.getByLabel("Palavra-passe").fill("e2e-password-123");
   await page.getByRole("button", { name: "Iniciar sessão" }).click();
-  await expect(page.getByRole("heading", { name: "O teu progresso" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 
   await page.goto("/workouts/new");
   await fillSet(page, "10");
@@ -62,7 +62,9 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   );
   await expect(calendarDay).toBeVisible();
   await expect(calendarDay).toHaveAttribute("data-count", /^[1-9]\d*$/);
+  // The whole week is the target; its days open below the calendar.
   await calendarDay.click();
+  await page.getByRole("region", { name: "Calendário de treinos" }).getByRole("listitem").getByRole("link").last().click();
   await expect(page).toHaveURL(
     new RegExp(`/workouts\\?date=${workoutDate}$`),
   );

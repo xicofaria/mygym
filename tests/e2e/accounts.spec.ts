@@ -33,7 +33,7 @@ test("registo público cria conta, entra e volta a entrar", async ({ page }) => 
   await page.getByLabel("Palavra-passe").fill("palavra-nova-123");
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { name: "O teu progresso" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 
   await logout(page);
   await login(page, { email, password: "palavra-nova-123" });

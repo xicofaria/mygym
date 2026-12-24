@@ -95,7 +95,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("gym-tracker:workout-draft:user-")))).toEqual([]);
   await expect(page.getByRole("link", { name: "Remada com barra — ver evolução" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dashboard");
+  await page.goto("/workouts");
   const progressLink = page.getByRole("link", { name: "Remada com barra — ver evolução", exact: true });
   await expect(progressLink).toBeVisible();
   await expect(progressLink).toHaveCSS("text-decoration-line", "none");
@@ -249,23 +249,26 @@ test("retoma encontra o contexto e distingue continuar de começar hoje sem perd
   await expect(page.getByRole("link", { name: /Continuar treino de/ })).toHaveCount(0);
 });
 
-test("medição distingue manter rascunho de descarte confirmado", async ({ page }) => {
+test("a medição guarda o rascunho em silêncio e só pergunta ao descartar", async ({ page }) => {
   await register(page);
   await page.goto("/body");
-  await page.getByRole("button", { name: "+ Adicionar medição", exact: true }).click();
-  await page.getByLabel("Peso (kg)", { exact: true }).fill("75,2");
-  await page.getByRole("button", { name: "Voltar — manter rascunho", exact: true }).click();
-  await page.getByRole("button", { name: "Continuar medição", exact: true }).click();
-  await expect(page.getByLabel("Peso (kg)", { exact: true })).toHaveValue("75,2");
+  const add = page.getByRole("button", { name: "+ Adicionar medição", exact: true });
+  const weight = page.getByLabel("Peso (kg)", { exact: true });
+  const discard = page.getByRole("button", { name: "Descartar", exact: true });
+  await add.click();
+  await expect(discard).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await add.click();
+  await weight.fill("75,2");
   await page.reload();
-  await expect(page.getByLabel("Peso (kg)", { exact: true })).toHaveValue("75,2");
+  await expect(weight).toHaveValue("75,2");
   page.once("dialog", dialog => dialog.dismiss());
-  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
-  await expect(page.getByLabel("Peso (kg)", { exact: true })).toHaveValue("75,2");
+  await discard.click();
+  await expect(weight).toHaveValue("75,2");
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
+  await discard.click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "+ Adicionar medição", exact: true })).toBeVisible();
+  await expect(add).toBeVisible();
 });
 
 test("validação alimentar identifica campos e editar consumo conserva o percurso de foco", async ({ page }) => {
@@ -365,9 +368,10 @@ test("a variação de peso compara médias de 7 dias e pede pesagens quando falt
     }
     for (const path of ["/dashboard", "/body"]) {
       await page.goto(path);
-      await expect(page.getByText(/média dos últimos 7 dias: −0,5\skg \(−0,6\s%\) face aos 7 anteriores/)).toBeVisible();
-      await expect(page.getByText("Tendência do peso", { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Média de 7 dias: 81,5\skg$/)).toBeVisible();
+      await expect(page.getByText(/^−0,5\skg face aos 7 dias anteriores$/)).toBeVisible();
     }
+    await expect(page.getByText("Tendência do peso", { exact: true })).toBeVisible();
     await database.execute({
       sql: "DELETE FROM body_metrics WHERE date > ? AND user_id = (SELECT id FROM users WHERE email = ?)",
       args: [today.getTime() / 1000 - 5 * 86_400, email],
@@ -376,5 +380,5 @@ test("a variação de peso compara médias de 7 dias e pede pesagens quando falt
     database.close();
   }
   await page.reload();
-  await expect(page.getByText("falta 1 dia com pesagem nos últimos 7 para comparar com os 7 anteriores")).toBeVisible();
+  await expect(page.getByText("Pesa-te em 2 dias por semana para veres a tendência.")).toBeVisible();
 });

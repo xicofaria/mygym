@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { hasCalorieGoal } from "@/lib/calorie-queries";
-import { fmtKg } from "@/lib/format";
+import { fmtKg, fmtWeekday } from "@/lib/format";
 import { getDashboard } from "@/lib/dashboard-queries";
 import { EmptyState, PageHeader, StatCard } from "@/components/ui";
-import { WorkoutCard } from "@/components/workout-card";
-import { WeightTrendCard, weeklyWeightText } from "@/components/weight-trend";
+import { WeeklyWeight } from "@/components/weight-trend";
 import { WeekCard } from "@/components/week-card";
 import { WorkoutCalendar } from "@/components/workout-calendar";
 import { GettingStarted } from "@/components/getting-started";
 import { TodayNutrition } from "@/components/today-nutrition";
+import { TodayWorkout } from "@/components/today-workout";
 import { ResumeWorkout } from "@/components/resume-workout";
 import { getPendingPlans } from "@/lib/workout-queries";
-import { registerHref } from "@/lib/workouts-href";
+import { workoutsHref } from "@/lib/workouts-href";
 
 export const metadata = { title: "Início" };
 
@@ -26,74 +26,99 @@ export default async function DashboardPage() {
   const showSetup =
     !me.onboardingCompleted && !(hasWeight && (await hasCalorieGoal(me.id)));
 
-  const weightSub =
-    data.latestWeight == null ? (
-      <Link href="/body" className="underline">Registar peso inicial</Link>
-    ) : (
-      weeklyWeightText(data.weightTrend.weekly)
-    );
-
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="O teu progresso"
-        subtitle="Um resumo rápido de como estás a evoluir."
+        title="Início"
         action={
-          <Link href={registerHref(pendingToday)} className="btn-primary shrink-0">
-            + Registar
-          </Link>
+          // With a plan, "Começar treino" is the button that completes it.
+          pendingToday.length > 0 ? (
+            <Link href="/workouts/new" className="btn-ghost">
+              Outro treino
+            </Link>
+          ) : (
+            <Link href="/workouts/new" className="btn-primary">
+              + Registar treino
+            </Link>
+          )
         }
       />
 
       <ResumeWorkout userId={me.id} />
       {showSetup && <GettingStarted hasWeight={hasWeight} />}
 
-      <TodayNutrition userId={me.id} />
+      <section aria-labelledby="today-title" className="card">
+        <h2 id="today-title" className="mb-3 font-semibold">
+          Hoje
+        </h2>
+        <TodayWorkout done={data.today} plans={pendingToday} />
+        <div className="mt-4 border-t border-black/5 pt-4 dark:border-white/10">
+          <TodayNutrition userId={me.id} />
+        </div>
+      </section>
       <WeekCard week={data.week} />
 
-      <div className="grid grid-cols-2 gap-3">
+      {/* Two columns, or one when the text is enlarged. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
         <StatCard
           label="Peso corporal"
           value={data.latestWeight != null ? fmtKg(data.latestWeight) : "—"}
-          sub={weightSub}
+          sub={
+            hasWeight ? (
+              <WeeklyWeight weekly={data.weeklyWeight} />
+            ) : (
+              <Link href="/body" className="underline">
+                Registar peso inicial
+              </Link>
+            )
+          }
         />
         <StatCard label="Total de treinos" value={data.totalWorkouts} />
       </div>
 
       <WorkoutCalendar calendar={data.calendar} />
 
-      <WeightTrendCard trend={data.weightTrend} height={200} />
-
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-500 dark:text-zinc-400">
-            Treinos recentes
-          </h2>
-          {data.recent.length > 0 && (
+      {data.totalWorkouts === 0 && (
+        <EmptyState
+          title="Ainda não há treinos registados"
+          hint="Regista a tua primeira sessão para começares a acompanhar o teu progresso."
+        />
+      )}
+      {data.recent.length > 0 && (
+        <section aria-labelledby="recent-title">
+          <div className="flex items-center justify-between">
+            <h2 id="recent-title" className="font-semibold">
+              Treinos recentes
+            </h2>
             <Link
               href="/workouts"
-              className="text-sm font-medium text-indigo-600 dark:text-indigo-400"
+              className="inline-flex min-h-11 items-center text-sm font-medium text-indigo-600 dark:text-indigo-400"
             >
               Ver todos
             </Link>
-          )}
-        </div>
-
-        {data.recent.length === 0 ? (
-          <EmptyState
-            title="Ainda não há treinos registados"
-            hint="Regista a tua primeira sessão para começares a acompanhar o teu progresso."
-            href="/workouts/new"
-            cta="Registar treino"
-          />
-        ) : (
-          <div className="flex flex-col gap-3">
-            {data.recent.map((w) => (
-              <WorkoutCard key={w.id} workout={w} />
-            ))}
           </div>
-        )}
-      </section>
+          <ul className="card p-0">
+            {data.recent.map((workout) => (
+              <li
+                key={workout.id}
+                className="border-t border-black/5 first:border-0 dark:border-white/10"
+              >
+                <Link
+                  href={workoutsHref({ date: workout.dateKey })}
+                  className="flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/5"
+                >
+                  <span className="shrink-0 text-zinc-500 tabular-nums dark:text-zinc-400">
+                    {fmtWeekday(workout.dateKey)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {workout.title}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

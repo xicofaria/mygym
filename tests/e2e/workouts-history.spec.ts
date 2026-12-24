@@ -82,7 +82,7 @@ test("o calendário leva a um mês ou dia e o filtro a um exercício", async ({ 
   await expect(page.getByText("Nenhum treino encontrado")).toBeVisible();
 });
 
-test("+ Registar abre o plano de hoje, no Início e em Treinos", async ({ page }) => {
+test("+ Registar abre o plano de hoje", async ({ page }) => {
   const email = await registerFreshAccount(page);
   const plan = async () => {
     const [row] = await queryE2e(
@@ -93,11 +93,9 @@ test("+ Registar abre o plano de hoje, no Início e em Treinos", async ({ page }
   };
   const first = await plan();
   const register = page.getByRole("link", { name: "+ Registar", exact: true });
-  for (const path of ["/dashboard", "/workouts"]) {
-    await page.goto(path);
-    await expect(register).toHaveAttribute("href", `/workouts/new?date=${today()}&plan=${first}`);
-  }
+  await page.goto("/workouts");
+  await expect(register).toHaveAttribute("href", `/workouts/new?date=${today()}&plan=${first}`);
   await plan();
-  await page.goto("/dashboard");
+  await page.goto("/workouts");
   await expect(register).toHaveAttribute("href", `/workouts?date=${today()}`);
 });
