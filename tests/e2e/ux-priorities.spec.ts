@@ -1,6 +1,6 @@
 import { createClient } from "@libsql/client";
 import { expect, test, type Page } from "@playwright/test";
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseBlocks, exerciseSheet } from "./exercise-selection";
 
 async function register(page: Page) {
   const email = `ux-${Date.now()}-${Math.random().toString(36).slice(2)}@example.com`;
@@ -54,6 +54,9 @@ test("adiar onboarding é privado e não exige peso; meta vazia tem acesso diret
   await page.reload();
   await expect(page.getByRole("link", { name: "Registar peso inicial", exact: true })).toBeVisible();
   await page.goto("/calories");
+  // One way in, until there is a goal to change.
+  await expect(page.getByText("Meta diária", { exact: true })).toBeHidden();
+  await expect(page.getByText("Alterar meta", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Definir a minha meta", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toBeFocused();
   await page.goto("/conta");
@@ -66,9 +69,9 @@ test("adiar onboarding é privado e não exige peso; meta vazia tem acesso diret
 test("treino exige exercício e conserva rascunho durante envio e falha", async ({ page }) => {
   await register(page);
   await page.goto("/workouts/new");
-  await expect(page.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
+  await expect(exerciseBlocks(page)).toHaveCount(0);
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveCount(0);
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Ainda não há séries feitas" })).toBeVisible();
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("8");
@@ -79,10 +82,10 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
     if (route.request().headers()["next-action"]) { await held; await route.abort(); }
     else await route.continue();
   });
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
   await expect(page.getByRole("button", { name: "A guardar…", exact: true })).toBeDisabled();
   await expect(page.getByLabel("Peso (kg) da série 1")).toBeDisabled();
-  await expect(page.getByLabel("Exercício 1", { exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Trocar Remada com barra" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "+ Adicionar outro exercício", exact: true })).toBeDisabled();
   expect(await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith("gym-tracker:workout-draft:user-"))?.[1])).toContain('"40"');
   release();
@@ -90,12 +93,13 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("40");
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("gym-tracker:workout-draft:user-")))).toEqual([]);
   await expect(page.getByRole("link", { name: "Remada com barra — ver evolução" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dashboard");
+  await page.goto("/workouts");
   const progressLink = page.getByRole("link", { name: "Remada com barra — ver evolução", exact: true });
   await expect(progressLink).toBeVisible();
   await expect(progressLink).toHaveCSS("text-decoration-line", "none");
@@ -124,14 +128,16 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
 test("catálogo mostra a última sessão e novo bloco não escolhe exercício", async ({ page }) => {
   await register(page);
   await newWorkout(page, "2026-01-05", "40");
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   await newWorkout(page, "2026-01-12", "30");
   await page.getByRole("button", { name: "+ Adicionar outro exercício", exact: true }).click();
-  await expect(page.getByLabel("Exercício 2", { exact: true })).toHaveValue("0");
-  await expect(page.getByLabel("Exercício 1", { exact: true })).not.toHaveValue("0");
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await exerciseSheet(page).getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(exerciseBlocks(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   await page.goto("/exercises");
   const exercise = page.getByRole("article", { name: "Remada com barra", exact: true });
   await expect(exercise).toContainText("Última vez (12/01): 30 kg × 8");
@@ -162,8 +168,9 @@ test("produto preserva campos entre separadores e pede confirmação ao sair", a
 test("eliminação aguarda o servidor, apresenta falha e permite repetir", async ({ page }) => {
   await register(page);
   await newWorkout(page, "2026-01-05", "20");
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/workouts", async route => {
@@ -185,7 +192,7 @@ test("eliminação aguarda o servidor, apresenta falha e permite repetir", async
 test("falha ao guardar distingue falta de rede de erro do servidor e mantém o rascunho", async ({ page }) => {
   await register(page);
   await newWorkout(page, "2026-01-05", "20");
-  const save = page.getByRole("button", { name: "Guardar treino", exact: true });
+  const save = page.getByRole("button", { name: "Treinei!", exact: true });
 
   await page.route("**/workouts/new", route => route.abort());
   await save.click();
@@ -203,7 +210,8 @@ test("falha ao guardar distingue falta de rede de erro do servidor e mantém o r
   await page.unrouteAll({ behavior: "wait" });
 
   await save.click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 });
 
 test("retoma encontra o contexto e distingue continuar de começar hoje sem perder o anterior", async ({ page }) => {
@@ -228,7 +236,7 @@ test("retoma encontra o contexto e distingue continuar de começar hoje sem perd
   await expect(page.getByRole("link", { name: /Continuar treino de/ })).toHaveCount(2);
   // "Continuar" already is the answer, here as in Início: it is not asked again.
   await page.goto("/workouts");
-  await expect(page.getByRole("region", { name: "Treino por guardar" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Treino a meio" })).toBeVisible();
   await resume.click();
   await expect(page.getByLabel("Peso (kg) da série 1")).toBeEnabled();
   await expect(page.getByRole("button", { name: "Continuar este treino", exact: true })).toHaveCount(0);
@@ -249,23 +257,26 @@ test("retoma encontra o contexto e distingue continuar de começar hoje sem perd
   await expect(page.getByRole("link", { name: /Continuar treino de/ })).toHaveCount(0);
 });
 
-test("medição distingue manter rascunho de descarte confirmado", async ({ page }) => {
+test("a medição guarda o rascunho em silêncio e só pergunta ao descartar", async ({ page }) => {
   await register(page);
   await page.goto("/body");
-  await page.getByRole("button", { name: "+ Adicionar medição", exact: true }).click();
-  await page.getByLabel("Peso (kg)", { exact: true }).fill("75,2");
-  await page.getByRole("button", { name: "Voltar — manter rascunho", exact: true }).click();
-  await page.getByRole("button", { name: "Continuar medição", exact: true }).click();
-  await expect(page.getByLabel("Peso (kg)", { exact: true })).toHaveValue("75,2");
+  const add = page.getByRole("button", { name: "+ Adicionar medição", exact: true });
+  const weight = page.getByLabel("Peso (kg)", { exact: true });
+  const discard = page.getByRole("button", { name: "Descartar", exact: true });
+  await add.click();
+  await expect(discard).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await add.click();
+  await weight.fill("75,2");
   await page.reload();
-  await expect(page.getByLabel("Peso (kg)", { exact: true })).toHaveValue("75,2");
+  await expect(weight).toHaveValue("75,2");
   page.once("dialog", dialog => dialog.dismiss());
-  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
-  await expect(page.getByLabel("Peso (kg)", { exact: true })).toHaveValue("75,2");
+  await discard.click();
+  await expect(weight).toHaveValue("75,2");
   page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Descartar alterações", exact: true }).click();
+  await discard.click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "+ Adicionar medição", exact: true })).toBeVisible();
+  await expect(add).toBeVisible();
 });
 
 test("validação alimentar identifica campos e editar consumo conserva o percurso de foco", async ({ page }) => {
@@ -273,7 +284,7 @@ test("validação alimentar identifica campos e editar consumo conserva o percur
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/calories");
   await page.getByRole("button", { name: "+ Adicionar comida", exact: true }).click();
-  await page.getByRole("button", { name: "Criar o primeiro produto", exact: true }).click();
+  await page.getByRole("button", { name: "Criar produto", exact: true }).click();
   await page.getByLabel("Nome do alimento", { exact: true }).fill("Produto UX validação");
   const protein = page.getByRole("textbox", { name: "Proteína por 100", exact: true });
   const kcal = page.getByRole("textbox", { name: "Energia (kcal) por 100", exact: true });
@@ -290,7 +301,7 @@ test("validação alimentar identifica campos e editar consumo conserva o percur
   await page.getByLabel("Quantidade consumida", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
   const entry = page.getByRole("article", { name: "Produto UX validação", exact: true });
-  const edit = entry.getByRole("button", { name: "Editar consumo", exact: true });
+  const edit = entry.getByRole("button");
   await edit.click();
   await expect(page.getByRole("heading", { name: "Editar consumo", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
@@ -365,9 +376,10 @@ test("a variação de peso compara médias de 7 dias e pede pesagens quando falt
     }
     for (const path of ["/dashboard", "/body"]) {
       await page.goto(path);
-      await expect(page.getByText(/média dos últimos 7 dias: −0,5\skg \(−0,6\s%\) face aos 7 anteriores/)).toBeVisible();
-      await expect(page.getByText("Tendência do peso", { exact: true })).toBeVisible();
+      await expect(page.getByText(/^Média de 7 dias: 81,5\skg$/)).toBeVisible();
+      await expect(page.getByText(/^−0,5\skg face aos 7 dias anteriores$/)).toBeVisible();
     }
+    await expect(page.getByText("Tendência do peso", { exact: true })).toBeVisible();
     await database.execute({
       sql: "DELETE FROM body_metrics WHERE date > ? AND user_id = (SELECT id FROM users WHERE email = ?)",
       args: [today.getTime() / 1000 - 5 * 86_400, email],
@@ -376,5 +388,5 @@ test("a variação de peso compara médias de 7 dias e pede pesagens quando falt
     database.close();
   }
   await page.reload();
-  await expect(page.getByText("falta 1 dia com pesagem nos últimos 7 para comparar com os 7 anteriores")).toBeVisible();
+  await expect(page.getByText("Pesa-te em 2 dias por semana para veres a tendência.")).toBeVisible();
 });

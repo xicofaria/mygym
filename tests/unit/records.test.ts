@@ -45,13 +45,20 @@ test("three workouts with counted sets come before the first record", () => {
   assert.equal(record(three(set(60, 8)), [set(80, 8)]), "load: carga nova, +20 kg");
 });
 
-test("a new load needs three repetitions and wins over more repetitions", () => {
+test("a new load counts even for one repetition and wins over more repetitions", () => {
   const before = past(set(70, 8), set(75, 5), set(70, 8));
   assert.equal(record(before, [set(77.5, 3), set(75, 9)]), "load: carga nova, +2,5 kg");
-  assert.equal(record(before, [set(77.5, 2)]), null);
+  assert.equal(record(before, [set(77.5, 2)]), "load: carga nova, +2,5 kg");
+  // Two workouts are still too few, whatever the repetitions.
+  assert.equal(record(before.slice(0, 2), [set(115, 1)]), null);
   assert.equal(record(before, [warmup(90, 5)]), null);
   const found = findRecord(before, [set(80, 3), set(77.5, 8), set(80, 4), set(85, 1)], "load");
-  assert.deepEqual([found?.weight, found?.reps], [80, 4]);
+  assert.deepEqual([found?.weight, found?.reps], [85, 1]);
+  // More repetitions with it are then the next record.
+  assert.equal(
+    record([...before, { ...set(85, 1), workoutId: 4 }], [set(85, 2)]),
+    "reps: mais 1 repetição",
+  );
 });
 
 test("more repetitions only count with the heaviest load already used", () => {

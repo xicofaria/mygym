@@ -1,11 +1,12 @@
 "use server";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { calorieGoals, foodDays, foodEntries, foodProducts } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { baseFoodProduct, findBaseFood, type BaseFood } from "@/lib/base-foods";
 import {
   emptyProductDetails,
   applyDiaryPortion,
@@ -51,7 +52,8 @@ export async function saveFoodProduct(input: unknown) {
   const values = {
     ...fields,
     nutrients: JSON.stringify(nutrients),
-    details: JSON.stringify(details),
+    // Edited by hand it is no longer the built-in food, and a client cannot claim it.
+    details: JSON.stringify({ ...details, baseFood: undefined }),
     ...(photo !== undefined ? { photo } : {}),
   };
   const rows = id
@@ -94,6 +96,36 @@ function findActiveProduct(tx: Transaction, userId: number, id: number) {
         eq(foodProducts.archived, false),
       ),
     )
+    .get();
+}
+
+/**
+ * The account's copy of a built-in food, created the first time it is logged.
+ * Write transactions run one at a time, so two at once cannot both create it.
+ */
+async function ownBaseFood(tx: Transaction, userId: number, food: BaseFood) {
+  const existing = await tx
+    .select()
+    .from(foodProducts)
+    .where(
+      and(
+        eq(foodProducts.userId, userId),
+        eq(foodProducts.archived, false),
+        sql`json_extract(${foodProducts.details}, '$.baseFood') = ${food.slug}`,
+      ),
+    )
+    .get();
+  if (existing) return existing;
+  const { nutrients, details, ...fields } = baseFoodProduct(food);
+  return tx
+    .insert(foodProducts)
+    .values({
+      ...fields,
+      userId,
+      nutrients: JSON.stringify(nutrients),
+      details: JSON.stringify(details),
+    })
+    .returning()
     .get();
 }
 
@@ -165,16 +197,22 @@ export async function saveFoodEntry(input: unknown) {
     .safeParse(input);
   if (!parsed.success || !isCurrentOrPastDateKey(parsed.data.date))
     return invalid;
-  const { id, portion, submissionId, ...values } = parsed.data;
+  const { id, portion, submissionId, productId, baseFood, ...values } =
+    parsed.data;
+  const food = baseFood === undefined ? null : findBaseFood(baseFood);
+  if ((productId === undefined) !== Boolean(food)) return invalid;
   const result = await db.transaction(async (tx) => {
     const previous = id
       ? await findEntry(tx, user.id, id)
       : await findSubmitted(tx, user.id, submissionId);
     if (id && !previous) return { error: "Registo não encontrado." };
-    const product = await findActiveProduct(tx, user.id, values.productId);
+    const product = food
+      ? await ownBaseFood(tx, user.id, food)
+      : await findActiveProduct(tx, user.id, productId!);
+    const chosenId = product?.id ?? productId!;
     // Same product on edit keeps the original nutritional snapshot.
     const kept =
-      previous?.productId === values.productId
+      previous?.productId === chosenId
         ? storedEntry(previous).snapshot
         : null;
     if (!product && !kept) return { error: "Produto não encontrado." };
@@ -190,6 +228,7 @@ export async function saveFoodEntry(input: unknown) {
     }
     const row = {
       ...values,
+      productId: chosenId,
       quantity: resolved.quantity,
       snapshot: JSON.stringify(resolved.snapshot),
       userId: user.id,
@@ -403,7 +442,7 @@ export async function setFoodDayComplete(date: unknown, completed: unknown) {
           ),
         )
         .get();
-      if (!any) return { error: "Adiciona alimentos antes de concluir o dia." };
+      if (!any) return { error: "Adiciona alimentos antes de terminar o dia." };
     }
     await tx
       .insert(foodDays)

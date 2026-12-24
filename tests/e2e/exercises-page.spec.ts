@@ -59,3 +59,33 @@ test("uma pesquisa sem resultados cria o exercício com esse nome", async ({ pag
   await expect(created.getByRole("link")).toBeFocused();
   await expect(page).toHaveURL(/\/exercises$/);
 });
+
+test("sem nome, o erro aparece por baixo do campo e em português", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/exercises");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "+ Novo exercício" }).click();
+  const sheet = page.getByRole("dialog", { name: "Novo exercício" });
+  const name = sheet.getByLabel("Nome do exercício", { exact: true });
+  await sheet.getByRole("button", { name: "Adicionar exercício", exact: true }).click();
+  await expect(sheet.getByRole("alert")).toHaveText("Escreve o nome do exercício.");
+  await expect(name).toBeFocused();
+  await name.fill("R");
+  await expect(sheet.getByRole("alert")).toHaveCount(0);
+});
+
+test("quem começa lê como se faz e encontra o peso morto pela zona lombar", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/exercises");
+  await page.waitForLoadState("networkidle");
+  const how = "Sentado, puxas a barra de cima até ao peito.";
+  const row = page.getByRole("article", { name: "Puxada à frente", exact: true });
+  await expect(row).toContainText(how);
+  await row.getByRole("link").click();
+  await expect(page.getByText(`${how} Trabalha as costas.`)).toBeVisible();
+
+  await page.goto("/exercises?q=lombar");
+  await expect(page.getByRole("article", { name: "Peso morto", exact: true })).toContainText("Pernas · Barra");
+  await page.goto("/exercises?q=caminhar");
+  await expect(page.getByRole("article")).toHaveCount(2);
+});

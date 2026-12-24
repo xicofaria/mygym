@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseSheet, swapExercise } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { openWorkout } from "./workouts-page";
 
@@ -14,7 +14,7 @@ const options = (page: Page, row: number) => page.locator(`#options-${row - 1}`)
 const addSet = (page: Page) =>
   page.getByRole("button", { name: `+ Adicionar série de ${EXERCISE}`, exact: true });
 const rest = (page: Page) => page.getByRole("button", { name: /^Descanso \d/ });
-const save = (page: Page) => page.getByRole("button", { name: "Guardar treino", exact: true });
+const save = (page: Page) => page.getByRole("button", { name: "Treinei!", exact: true });
 
 /** The first session: a warm-up of 20 kg × 10 and two sets at `kg` × 8. */
 async function logSession(page: Page, date: string, kg: string) {
@@ -35,7 +35,8 @@ async function logSession(page: Page, date: string, kg: string) {
   await addSet(page).click();
   await done(page, 3).click();
   await save(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 }
 
 test("a última sessão é sugerida e só fica guardado o que foi feito", async ({ page }) => {
@@ -77,7 +78,8 @@ test("a última sessão é sugerida e só fica guardado o que foi feito", async 
   await expect(page.getByText("1 série por fazer não fica guardada")).toBeVisible();
 
   await save(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   const card = await openWorkout(page, /62,5\skg\s×\s7/);
   await expect(card).toBeVisible();
   await expect(card.getByText(/60\skg\s×\s8/)).toHaveCount(0);
@@ -93,7 +95,8 @@ test("a última sessão é a anterior à data do treino, mesmo ao editar ou muda
   await weight(page, 2).fill("60");
   await weight(page, 3).fill("60");
   await save(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 
   await page.goto("/workouts/new?date=2026-01-10");
   await chooseExercise(page);
@@ -150,7 +153,8 @@ test("guardar não espera pela última sessão", async ({ page }) => {
   await page.getByLabel("Data", { exact: true }).fill("2026-01-10");
   await asked;
   await save(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 });
 
 test("a última sessão só é dada a quem tem sessão, dos seus treinos", async ({ page, request }) => {
@@ -178,6 +182,9 @@ test("o foco fica no sítio ao remover uma série e ao escolher o descanso", asy
   await page.getByRole("button", { name: "+2,5 kg", exact: true }).click();
   await expect(weight(page, 2)).toHaveValue("57,5");
 
+  // Typing up another day: nobody is resting.
+  await expect(rest(page)).toHaveCount(0);
+  await page.goto("/workouts/new");
   await rest(page).click();
   await page.getByRole("button", { name: "Descansar 60 segundos" }).click();
   await expect(rest(page)).toBeFocused();
@@ -314,16 +321,18 @@ test("aquecimento e esforço ficam guardados por série e podem ser corrigidos",
   const effort = page.getByRole("button", { name: "2", exact: true });
   await effort.click();
   await expect(effort).toHaveAttribute("aria-pressed", "true");
-  await expect(options(page, 2)).toHaveText("sobram 2");
+  const effortText = page.getByText("Ainda conseguias mais 2 repetições", { exact: true });
+  await expect(effortText).toBeVisible();
+  await expect(options(page, 2)).toHaveText("⋯");
   await page.getByRole("button", { name: "Guardar alterações", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
 
   await page.getByRole("link", { name: "Editar" }).click();
-  await expect(options(page, 2)).toHaveText("sobram 2");
+  await expect(effortText).toBeVisible();
   await page.getByRole("link", { name: "Treinos", exact: true }).click();
   await page.getByRole("link", { name: /^Repetir treino de/ }).click();
   await expect(weight(page, 2)).toHaveAttribute("placeholder", "60");
-  await expect(options(page, 2)).toHaveText("⋯");
+  await expect(effortText).toHaveCount(0);
 });
 
 test("o descanso arranca com a série, conta com o ecrã desligado e avisa no fim", async ({ page }) => {
@@ -373,9 +382,10 @@ test("um exercício meu com o nome de um do catálogo distingue-se na lista", as
 
   await page.goto("/workouts/new");
   await page.waitForLoadState("networkidle");
-  const picker = page.getByLabel("Exercício 1", { exact: true });
-  await expect(picker.locator("option", { hasText: EXERCISE })).toHaveCount(2);
-  await picker.selectOption({ label: `${EXERCISE} (meu)` });
+  await page.getByRole("button", { name: "Escolher exercício", exact: true }).click();
+  const names = exerciseSheet(page).getByRole("button", { name: EXERCISE });
+  await expect(names).toHaveText([EXERCISE, `${EXERCISE} (meu)`]);
+  await names.last().click();
   await expect(page.getByLabel(`Peso (kg) da série 1 de ${EXERCISE} (meu)`)).toBeVisible();
 });
 
@@ -392,7 +402,8 @@ test("um peso novo passa a sugestão das séries seguintes e é o que fica guard
   await expect(weight(page, 1)).toHaveValue("20");
   await expect(weight(page, 3)).toHaveValue("90");
   await save(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   const rows = await queryE2e(
     "SELECT weight FROM sets WHERE workout_id = (SELECT MAX(id) FROM workouts) ORDER BY id",
   );
@@ -433,24 +444,27 @@ test("trocar de exercício com séries feitas pergunta se é para juntar ou corr
   await registerFreshAccount(page);
   await logSession(page, "2026-01-05", "65");
   await page.goto("/workouts/new?date=2026-01-12");
-  const picker = page.getByLabel("Exercício 1", { exact: true });
   const dialog = page.getByRole("dialog", { name: "Trocar de exercício?" });
   await chooseExercise(page);
   // Nothing done yet: nothing to ask.
-  await picker.selectOption({ label: "Supino com barra" });
+  await swapExercise(page, EXERCISE, "Supino com barra");
   await expect(dialog).toHaveCount(0);
-  await picker.selectOption({ label: EXERCISE });
+  await swapExercise(page, "Supino com barra", EXERCISE);
   await done(page, 1).click();
   await done(page, 2).click();
 
-  await picker.selectOption({ label: "Prensa de pernas" });
+  await swapExercise(page, EXERCISE, "Prensa de pernas");
   await dialog.getByRole("button", { name: "Juntar Prensa de pernas", exact: true }).click();
   await expect(page.getByRole("region", { name: "Prensa de pernas", exact: true })).toBeFocused();
-  await expect(page.getByLabel(`Peso (kg) da série 1 de ${EXERCISE}`)).toHaveValue("65");
-  await expect(page.getByLabel(`Peso (kg) da série 2 de ${EXERCISE}`)).toHaveCount(0);
   await expect(page.getByLabel("Peso (kg) da série 1 de Prensa de pernas")).toHaveValue("");
 
-  await picker.selectOption({ label: "Supino com barra" });
+  // Finished and left behind, it is one line until it is touched.
+  const row = page.getByRole("region", { name: EXERCISE, exact: true });
+  await row.getByRole("button", { name: `${EXERCISE} · 1 série feita` }).click();
+  await expect(row).toBeFocused();
+  await expect(page.getByLabel(`Peso (kg) da série 1 de ${EXERCISE}`)).toHaveValue("65");
+  await expect(page.getByLabel(`Peso (kg) da série 2 de ${EXERCISE}`)).toHaveCount(0);
+  await swapExercise(page, EXERCISE, "Supino com barra");
   await dialog.getByRole("button", { name: "Era Supino com barra", exact: true }).click();
   await expect(page.getByLabel("Peso (kg) da série 1 de Supino com barra")).toHaveValue("65");
   await expect(page.getByRole("region", { name: EXERCISE, exact: true })).toHaveCount(0);

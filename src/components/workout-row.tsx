@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { deleteWorkout } from "@/app/(app)/workouts/actions";
 import { DeleteButton } from "@/components/delete-button";
-import { RepeatLink, WORKOUT_ACTION, WorkoutSets } from "@/components/workout-card";
+import { RepeatLink, ShareLink, WORKOUT_ACTION, WorkoutSets } from "@/components/workout-card";
 import { fmtLongDate, fmtShortWeekday } from "@/lib/format";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
-import { workoutLine, workoutTitle } from "@/lib/workout-summary";
+import { workoutLine, workoutMuscles, workoutTitle } from "@/lib/workout-summary";
 
 /** One workout of the history: two lines, with its sets and actions inside. */
 export function WorkoutRow({
@@ -17,11 +17,13 @@ export function WorkoutRow({
   workout: WorkoutWithSets;
   /** Exercises with a load never used before. */
   newLoads?: ReadonlySet<number>;
+  /** For workouts saved before they had a title. */
   templateName?: string;
   /** Exercise being looked for, whose sets the row then shows. */
   exerciseId?: number;
   defaultOpen: boolean;
 }) {
+  const name = workout.title ?? templateName;
   // The list of one exercise only speaks about that one.
   const newLoad =
     exerciseId == null ? Boolean(newLoads?.size) : newLoads?.has(exerciseId);
@@ -45,7 +47,7 @@ export function WorkoutRow({
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2">
               <span className="max-w-full truncate font-semibold">
-                {templateName ?? workoutTitle(workout.groups)}
+                {name ?? workoutTitle(workout.groups)}
               </span>
               {newLoad && (
                 <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
@@ -53,6 +55,11 @@ export function WorkoutRow({
                 </span>
               )}
             </span>
+            {name && exerciseId == null && (
+              <span className="block truncate text-sm text-zinc-600 dark:text-zinc-300">
+                {workoutMuscles(workout.groups).join(" · ")}
+              </span>
+            )}
             <span className="line-clamp-2 text-sm text-zinc-500 dark:text-zinc-400">
               {workoutLine(workout.groups, exerciseId)}
             </span>
@@ -72,8 +79,9 @@ export function WorkoutRow({
         </summary>
         <div className="px-4 pb-2">
           <WorkoutSets workout={workout} newLoads={newLoads} />
-          <div className="-mx-2 mt-2 flex items-center gap-1">
+          <div className="-mx-2 mt-2 flex flex-wrap items-center gap-x-1">
             <RepeatLink workout={workout} />
+            <ShareLink workout={workout} />
             <Link href={`/workouts/${workout.id}/edit`} className={WORKOUT_ACTION}>
               Editar
             </Link>

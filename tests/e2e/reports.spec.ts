@@ -1,4 +1,4 @@
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseBlocks } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { expect, test, type Page } from "@playwright/test";
 import { openWorkout } from "./workouts-page";
@@ -59,10 +59,11 @@ test("o Início leva ao relatório, que mostra a semana vazia e a semana com tre
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("10");
   await page.getByLabel("Peso (kg) da série 1").fill("50");
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 
-  // Uma meta definida conta mesmo sem nenhum dia concluído.
+  // Uma meta definida conta mesmo sem nenhum dia terminado.
   await queryE2e(
     "INSERT INTO calorie_goals (user_id, effective_from, kcal, tolerance, protein_g) SELECT id, ?, 2200, 10, 150 FROM users WHERE email = ?",
     [isoDay(today()), email],
@@ -79,18 +80,21 @@ test("o Início leva ao relatório, que mostra a semana vazia e a semana com tre
   await page.goto("/dashboard");
   await week.getByRole("link", { name: "Ver relatório" }).click();
   await expect(page).toHaveURL(/semana=atual/);
-  await expect(card(page, "Séries")).toContainText(/1.*sem aquecimentos/);
-  await expect(page.getByText(/^Volume: 500\skg \(peso × repetições/)).toBeVisible();
+  await expect(page.getByText("1 treino", { exact: true })).toBeVisible();
+  await expect(card(page, "Séries por músculo").getByRole("listitem")).toHaveText(/^Costas1antes 0$/);
   await expect(page.getByText(/^Sem recordes esta semana\. É normal/)).toBeVisible();
-  await expect(card(page, "Calorias por dia")).toContainText(/—.*sem dias concluídos.*meta 2\s200\skcal/);
-  await expect(card(page, "Dias registados")).toContainText("1 de 7");
+  await expect(card(page, "Calorias por dia")).toContainText(/—.*sem dias terminados.*meta 2\s200\skcal/);
+  const weekday = (new Date(today() * 1000).getUTCDay() + 6) % 7 + 1;
+  await expect(card(page, "Dias registados")).toContainText(
+    weekday === 7 ? "1de 7" : `1de ${weekday} ${weekday === 1 ? "dia" : "dias"} até hoje`,
+  );
 
   await queryE2e(
     "INSERT INTO food_days (user_id, date, completed) SELECT id, ?, 1 FROM users WHERE email = ?",
     [isoDay(today()), email],
   );
   await page.reload();
-  await expect(card(page, "Calorias por dia")).toContainText(/700\skcal.*média de 1 dia concluído/);
+  await expect(card(page, "Calorias por dia")).toContainText(/700\skcal.*média de 1 dia terminado/);
   await expect(card(page, "Proteína por dia")).toContainText(/16\sg.*meta 150\sg/);
 });
 
@@ -113,8 +117,9 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await expect(page.getByRole("heading", { name: "Repetir treino", exact: true })).toBeVisible();
   // Repeated sets are suggestions until they are marked as done.
   await page.getByRole("button", { name: "Marcar todas como feitas: Prensa de pernas" }).click();
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 
   const saved = await queryE2e(
     "SELECT s.reps, s.weight, s.kind, s.rir FROM sets s JOIN workouts w ON w.id = s.workout_id JOIN users u ON u.id = w.user_id WHERE u.email = ? AND w.date = ? ORDER BY s.id",
@@ -131,7 +136,7 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await registerFreshAccount(stranger);
   await stranger.goto(`/workouts/new?repeat=${older}`);
   await expect(stranger.getByRole("heading", { name: "Registar treino", exact: true })).toBeVisible();
-  await expect(stranger.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
+  await expect(exerciseBlocks(stranger)).toHaveCount(0);
   await expect(stranger.getByLabel(/^Peso/)).toHaveCount(0);
   await context.close();
 });
@@ -147,6 +152,45 @@ test("um exercício sem carga mostra repetições em vez de máximo estimado e q
   await expect(page.getByText(/^Volume por sessão/)).toHaveCount(0);
 });
 
+test("elevações com e sem peso extra são duas linhas, com os kg ao tocar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const email = await registerFreshAccount(page);
+  for (const [days, sets] of [
+    [21, [{ reps: 7 }]],
+    [14, [{ reps: 8 }]],
+    [7, [{ reps: 8 }, { reps: 5, weight: 5 }]],
+    [0, [{ reps: 9 }, { reps: 6, weight: 7.5 }]],
+  ] as const)
+    await insertWorkout(email, today() - days * DAY, "Elevações na barra", [...sets]);
+
+  await page.goto("/exercises");
+  await page.getByRole("article", { name: "Elevações na barra", exact: true }).getByRole("link").click();
+  await expect(page.getByText(/^Pendurado na barra, puxas o corpo/)).toBeVisible();
+  const chart = page.locator(".card").filter({ hasText: "Mais repetições numa série, por sessão" });
+  await expect(chart.getByText("Sem peso extra", { exact: true })).toBeVisible();
+  await expect(chart.getByText("Com peso extra", { exact: true })).toBeVisible();
+  await expect(chart.locator(".recharts-line")).toHaveCount(2);
+  const box = (await chart.locator(".recharts-surface").first().boundingBox())!;
+  await page.mouse.move(box.x + box.width - 12, box.y + box.height / 2);
+  await expect(chart.locator(".recharts-tooltip-wrapper")).toContainText(/6\srep\. · \+7,5\skg/);
+});
+
+test("cintura e cardio da semana anterior no relatório", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const monday = today() - ((new Date(today() * 1000).getUTCDay() + 6) % 7) * DAY;
+  await insertWorkout(email, monday, "Passadeira", [{ durationS: 1800 }]);
+  await insertWorkout(email, monday - DAY, "Passadeira", [{ durationS: 1200 }]);
+  for (const [date, cm] of [[monday - 10 * DAY, 90], [monday, 88.5]])
+    await queryE2e(
+      "INSERT INTO body_metrics (user_id, date, waist_cm) SELECT id, ?, ? FROM users WHERE email = ?",
+      [date, cm, email],
+    );
+  await page.goto("/relatorios?semana=atual");
+  await expect(page.getByText(/^1 treino · 30\smin de cardio$/)).toBeVisible();
+  await expect(page.getByText(/^Cardio: 1 sessão · 30\smin \(semana anterior: 20\smin\)$/)).toBeVisible();
+  await expect(page.getByText(/^Cintura: 88,5\scm, menos 1,5\scm do que em \d\d\/\d\d$/)).toBeVisible();
+});
+
 test("prancha em tempo e passadeira em duração, com o registo antigo por converter", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await insertWorkout(email, today() - 14 * DAY, "Passadeira", [{ reps: 35 }]);
@@ -157,7 +201,8 @@ test("prancha em tempo e passadeira em duração, com o registo antigo por conve
 
   await page.goto("/relatorios?semana=atual");
   await expect(page.getByText(/^Cardio: 1 sessão · 20\smin · 3,2\skm$/)).toBeVisible();
-  await expect(card(page, "Séries")).toContainText("1");
+  await expect(page.getByText(/^2 treinos · 20\smin de cardio$/)).toBeVisible();
+  await expect(card(page, "Séries por músculo").getByRole("listitem").first()).toHaveText(/^Abdominais1antes [01]$/);
   await expect(page.getByText(/0\skg/)).toHaveCount(0);
   await expect(page.getByText(/^mais 30\ss$/)).toBeVisible();
 
@@ -215,7 +260,10 @@ test("a ligação do email abre a semana de que fala, com todos os recordes", as
 
   await page.goto(`/relatorios?semana=${isoDay(week)}`);
   await expect(page.getByText(/^Semana \(/)).toBeVisible();
-  await expect(card(page, "Treinos")).toContainText("4");
+  await expect(page.getByText("4 treinos", { exact: true })).toBeVisible();
+  await expect(
+    card(page, "Séries por músculo").getByRole("listitem").filter({ hasText: "Peito" }),
+  ).toHaveText(/^Peito1antes 1$/);
   const summary = page.locator("summary");
   await expect(summary).toHaveText(/Ver o outro/);
   await expect(page.getByText("Crunch", { exact: true })).toBeHidden();

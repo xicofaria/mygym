@@ -1,9 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { parseWeight } from "@/lib/decimal";
 import {
+  HIGH_GOAL_KCAL,
+  KJ_PER_KCAL,
+  LOW_GOAL_KCAL,
   goalInputSchema,
+  goalRange,
   type DailyGoal,
   type GoalInput,
 } from "@/lib/nutrition";
@@ -24,7 +28,7 @@ import {
 type ProteinMode = NonNullable<GoalInput["protein"]>["mode"];
 
 const fieldErrors = {
-  kcal: "Indica uma meta entre 100 e 10 000 kcal.",
+  kcal: "Indica uma meta entre 800 e 10 000 kcal.",
   tolerance: "Indica uma margem entre 0 e 30 %.",
   grams: "Indica uma meta de proteína entre 10 e 500 g.",
   perKg: "Indica um valor entre 0,5 e 4 g por kg.",
@@ -76,11 +80,25 @@ export function GoalForm({
     field: "kcal" | "tolerance" | "protein";
     message: string;
   } | null>(null);
+  /** Waiting for an answer to the question about a very low or very high goal. */
+  const [unusualGoal, setUnusualGoal] = useState<GoalInput | null>(null);
+  const reviewRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (unusualGoal) reviewRef.current?.focus();
+  }, [unusualGoal]);
   const formRef = useRef<HTMLFormElement>(null);
   const perKg = parseWeight(protein);
+  const { shape } = goalInputSchema;
+  const typedKcal = shape.kcal.safeParse(parseWeight(kcal)).data;
+  const typedTolerance = shape.tolerance.safeParse(parseWeight(tolerance)).data;
+  const range =
+    typedKcal && typedTolerance
+      ? goalRange({ kcal: typedKcal, tolerance: typedTolerance })
+      : null;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
+    setUnusualGoal(null);
     // "2.200" reads as 2,2: a decimal separator followed by three digits is
     // never what anyone means for a whole day of energy.
     if (/^\d{1,3}([.,\s]\d{3})+$/.test(kcal.trim())) {
@@ -98,7 +116,9 @@ export function GoalForm({
     });
     if (parsed.success) {
       setError(null);
-      onSave(parsed.data);
+      if (parsed.data.kcal < LOW_GOAL_KCAL || parsed.data.kcal > HIGH_GOAL_KCAL)
+        setUnusualGoal(parsed.data);
+      else onSave(parsed.data);
       return;
     }
     const path = parsed.error.issues[0].path[0];
@@ -133,16 +153,19 @@ export function GoalForm({
       id="calorie-goal"
       ref={goalDetailsRef}
       open={openGoal || undefined}
-      className="border-t border-black/10 pt-4 dark:border-white/10"
+      // Without a goal the summary's button opens this; a second one says the same.
+      className={`border-t border-black/10 pt-4 dark:border-white/10 ${currentGoal ? "" : "not-open:hidden"}`}
     >
       <summary className="cursor-pointer py-2.5 font-semibold">
-        Definir meta diária
+        {currentGoal ? "Alterar meta" : "Meta diária"}
       </summary>
       <form
         ref={formRef}
         noValidate
         className="mt-3 flex flex-col gap-3"
         onSubmit={submit}
+        // The answer is about the numbers it was asked for, not later ones.
+        onChange={() => setUnusualGoal(null)}
       >
         <p className="text-xs text-zinc-500">
           A alteração aplica-se a partir de hoje ({fmtDate(today)}); dias anteriores
@@ -173,6 +196,10 @@ export function GoalForm({
             />
           </label>
           {errorText("kcal")}
+          <p className="mt-1 text-xs text-zinc-500">
+            Não sabes que número pôr? Regista uma semana normal sem meta e usa a
+            média como ponto de partida.
+          </p>
         </div>
         <div>
           <label className="label">
@@ -187,6 +214,13 @@ export function GoalForm({
             />
           </label>
           {errorText("tolerance")}
+          {range && typedKcal && typedTolerance && (
+            <p className="mt-1 text-xs text-zinc-500">
+              Com {fmtNumber(typedTolerance)} %, uma meta de{" "}
+              {fmtNumber(typedKcal, 0)} aceita {fmtNumber(range.min, 0)} a{" "}
+              {fmtKcal(range.max)}.
+            </p>
+          )}
         </div>
         <label className="label">
           Meta de proteína (opcional)
@@ -239,7 +273,8 @@ export function GoalForm({
           {weight
             ? ` (${fmtNumber(proteinGrams(PROTEIN_REFERENCE_PER_KG.min, weight.kg), 0)}–${fmtUnit(proteinGrams(PROTEIN_REFERENCE_PER_KG.max, weight.kg), "g", 0)} com o teu peso)`
             : ""}
-          . É informação geral, não aconselhamento médico: a meta é tua.
+          . Se tens bastante peso a perder, um valor mais baixo pode chegar. É
+          informação geral, não aconselhamento médico: a meta é tua.
         </p>
         {!weight && (
           <p className="text-xs text-zinc-500">
@@ -250,9 +285,46 @@ export function GoalForm({
             .
           </p>
         )}
-        <button className="btn-primary min-h-11" disabled={pending}>
-          Guardar meta
-        </button>
+        {unusualGoal ? (
+          <div
+            role="group"
+            aria-labelledby="unusual-goal"
+            className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3"
+          >
+            <p id="unusual-goal" role="alert" className="text-sm">
+              {unusualGoal.kcal < LOW_GOAL_KCAL
+                ? "Esta meta é muito baixa para a maioria dos adultos. Metas assim só com acompanhamento de um médico ou nutricionista."
+                : `Confirmas ${fmtKcal(unusualGoal.kcal)}? Se o valor está em kJ, são cerca de ${fmtKcal(Math.round(unusualGoal.kcal / KJ_PER_KCAL / 10) * 10)}.`}
+            </p>
+            <button
+              ref={reviewRef}
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                setUnusualGoal(null);
+                goalFieldRef.current?.focus();
+                goalFieldRef.current?.select();
+              }}
+            >
+              Rever meta
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={pending}
+              onClick={() => {
+                setUnusualGoal(null);
+                onSave(unusualGoal);
+              }}
+            >
+              Guardar mesmo assim
+            </button>
+          </div>
+        ) : (
+          <button className="btn-primary min-h-11" disabled={pending}>
+            Guardar meta
+          </button>
+        )}
       </form>
     </details>
   );

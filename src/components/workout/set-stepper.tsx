@@ -43,7 +43,7 @@ export function SetStepper({
         Ajustar {what}
       </p>
       <div
-        className={`grid gap-2 ${useful.length > 2 ? "grid-cols-4" : "grid-cols-2"}`}
+        className={`grid gap-2 ${useful.length > 2 ? "grid-cols-4 @max-[16rem]:grid-cols-2" : "grid-cols-2"}`}
       >
         {useful.map(({ field, delta, text }) => (
           <button

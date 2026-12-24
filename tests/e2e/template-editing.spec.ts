@@ -106,3 +106,40 @@ test("editar um modelo muda a lista sem tocar nos treinos feitos nem no plano", 
   await page.goto(`/workouts/templates/new?workout=${workoutId}`);
   await expect(rows(page)).toContainText([SQUAT, BENCH]);
 });
+
+test("tocar no nome troca o exercício na mesma posição", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await page.goto("/workouts/templates/new");
+  await page.getByLabel("Nome do modelo").fill("Pernas A");
+  await pick(page, [SQUAT, BENCH]);
+  const sheet = page.getByRole("dialog", { name: "Escolher exercícios" });
+  const swap = (name: string) => page.getByRole("button", { name: `Trocar ${name}`, exact: true });
+
+  // Leaving without choosing changes nothing and returns to the name.
+  await swap(SQUAT).click();
+  await expect(sheet.getByRole("button", { name: BENCH, exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(swap(SQUAT)).toBeFocused();
+
+  await swap(SQUAT).click();
+  await sheet.getByLabel("Pesquisar exercício").fill("prensa");
+  await sheet.getByRole("button", { name: PRESS, exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(rows(page)).toContainText([PRESS, BENCH]);
+  await expect(swap(PRESS)).toBeFocused();
+  await swap(BENCH).click();
+  await expect(sheet.getByLabel("Pesquisar exercício")).toHaveValue("");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Guardar modelo" }).click();
+  await expect(page.getByText("Modelo guardado.")).toBeVisible();
+  expect(
+    await queryE2e(
+      `select e.name from workout_template_exercises i join exercises e on e.id = i.exercise_id
+       join workout_templates t on t.id = i.template_id join users u on u.id = t.user_id
+       where u.email = ? order by i.position`,
+      [email],
+    ),
+  ).toMatchObject([{ name: PRESS }, { name: BENCH }]);
+});

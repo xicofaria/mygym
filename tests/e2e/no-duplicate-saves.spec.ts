@@ -118,7 +118,7 @@ const EXERCISE = "Remada com barra";
 const field = (page: Page, label: string, set = 1) =>
   page.getByLabel(`${label} da série ${set} de ${EXERCISE}`, { exact: true });
 const saveWorkout = (page: Page) =>
-  page.getByRole("button", { name: "Guardar treino", exact: true });
+  page.getByRole("button", { name: "Treinei!", exact: true });
 const savedWorkouts = (email: string) =>
   queryE2e(
     "SELECT s.weight, s.reps FROM workouts w JOIN sets s ON s.workout_id = w.id WHERE w.user_id = (SELECT id FROM users WHERE email = ?) ORDER BY s.id",
@@ -148,15 +148,15 @@ test("treino com a resposta perdida: repetir depois de recarregar, e noutro sepa
   await page.reload();
   await expect(field(page, "Peso (kg)")).toHaveValue("62,5");
   await saveWorkout(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await saveWorkout(other).click();
-  await expect(other).toHaveURL(/\/workouts$/);
+  await expect(other).toHaveURL(/\/workouts\/\d+\/treinei$/);
   expect(await savedWorkouts(email)).toHaveLength(1);
 
   // An identical second workout is legitimate; so is an old tab without an id.
   await fillWorkout(page);
   await saveWorkout(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   expect(await savedWorkouts(email)).toHaveLength(2);
   const body = request.postData()!;
   const id = /,"submissionId":"[0-9a-f]{32}"/;
@@ -185,7 +185,7 @@ test("treino editado depois da resposta perdida: pergunta antes de substituir e 
 
   page.once("dialog", (dialog) => dialog.accept());
   await saveWorkout(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   expect(await savedWorkouts(email)).toEqual([{ weight: 62.5, reps: 10 }]);
 });
 
@@ -198,10 +198,10 @@ test("treino planeado com a resposta perdida: o rascunho retoma-se e o plano fic
   await fillWorkout(page, `/workouts/new?plan=${plan.id}`);
   await saveWithoutAnswer(page);
   await page.goto("/workouts");
-  await page.getByRole("region", { name: "Treino por guardar" }).getByRole("link").click();
+  await page.getByRole("region", { name: "Treino a meio" }).getByRole("link").click();
   await expect(field(page, "Peso (kg)")).toHaveValue("62,5");
   await saveWorkout(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   expect(await savedWorkouts(email)).toHaveLength(1);
   expect(
     await queryE2e("SELECT id FROM planned_workouts WHERE id = ? AND workout_id IS NOT NULL", [Number(plan.id)]),
@@ -211,7 +211,7 @@ test("treino planeado com a resposta perdida: o rascunho retoma-se e o plano fic
   await saveWithoutAnswer(page);
   await queryE2e("DELETE FROM workouts WHERE user_id = (SELECT id FROM users WHERE email = ?)", [email]);
   await saveWorkout(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   expect(await savedWorkouts(email)).toHaveLength(1);
 });
 
@@ -230,7 +230,7 @@ test("um rascunho de um plano que outro treino concluiu guarda-se sem plano, exc
 
   // Saved by a version without ids: it may be this very workout.
   await page.goto("/workouts");
-  await page.getByRole("region", { name: "Treino por guardar" }).getByRole("link").click();
+  await page.getByRole("region", { name: "Treino a meio" }).getByRole("link").click();
   await saveWorkout(page).click();
   await expect(page.getByRole("alert").filter({ hasText: "muda a data para o guardares" })).toBeVisible();
   expect(await savedWorkouts(email)).toEqual([]);
@@ -238,10 +238,10 @@ test("um rascunho de um plano que outro treino concluiu guarda-se sem plano, exc
   // Two ids are two workouts.
   await queryE2e("UPDATE workouts SET submission_id = ? WHERE id = ?", [crypto.randomUUID(), Number(other.id)]);
   await saveWorkout(page).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   expect(await savedWorkouts(email)).toEqual([{ weight: 62.5, reps: 8 }]);
   expect(
     await queryE2e("SELECT workout_id FROM planned_workouts WHERE id = ?", [Number(plan.id)]),
   ).toMatchObject([{ workout_id: other.id }]);
-  await expect(page.getByRole("region", { name: "Treino por guardar" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Treino a meio" })).toHaveCount(0);
 });

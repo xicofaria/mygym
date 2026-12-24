@@ -88,4 +88,31 @@ export function summarizeSets(
   };
 }
 
+export type RepsByLoad = {
+  repsPlain: number | null;
+  repsExtra: number | null;
+  /** The load of `repsExtra`. */
+  extraKg: number | null;
+};
+
+/**
+ * Most repetitions with and without extra load. Together they would read as
+ * strength lost on the day somebody starts adding weight.
+ */
+export function repsByLoad(
+  sets: readonly LoggedSet[],
+  measure: Measure,
+): RepsByLoad {
+  const counted = comparable(sets, measure);
+  const plain = counted.filter((set) => set.weight === 0);
+  const [extra] = counted
+    .filter((set) => set.weight > 0)
+    .sort((a, b) => b.reps - a.reps || b.weight - a.weight);
+  return {
+    repsPlain: plain.length > 0 ? Math.max(...plain.map((set) => set.reps)) : null,
+    repsExtra: extra?.reps ?? null,
+    extraKg: extra?.weight ?? null,
+  };
+}
+
 export const NOT_TIMED = { durationS: null, distanceM: null };

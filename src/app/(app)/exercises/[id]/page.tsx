@@ -43,6 +43,10 @@ export default async function ExerciseDetailPage({
         }
       />
 
+      {exercise.description && (
+        <p className="-mt-2 text-zinc-700 dark:text-zinc-200">{exercise.description}</p>
+      )}
+
       {exercise.userId != null && (
         <div>
           <AddExercise exercise={exercise} />
@@ -72,12 +76,12 @@ export default async function ExerciseDetailPage({
                   <Link
                     key={workoutId}
                     href={workoutsHref({ date })}
-                    className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm hover:bg-black/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 dark:hover:bg-white/5"
+                    className="flex min-h-11 flex-wrap items-center gap-3 px-4 py-3 text-sm hover:bg-black/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-500 dark:hover:bg-white/5"
                   >
                     <span className="shrink-0 tabular-nums text-zinc-500 dark:text-zinc-400">
                       {fmtDate(date)}
                     </span>
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-[1_1_8rem] break-words">
                       <span className="font-medium">{text}</span>
                       {record && (
                         <span className="block text-emerald-700 dark:text-emerald-400">

@@ -30,6 +30,7 @@ const MUSCLE_GROUP_LABELS: Readonly<Record<string, string>> = {
   // Older seeded data.
   arms: "Braços",
   back: "Costas",
+  bicep: "Bíceps",
   chest: "Peito",
   core: "Abdominais",
   legs: "Pernas",

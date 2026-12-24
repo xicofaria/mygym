@@ -44,7 +44,7 @@ const set = (values: Partial<SetValues>) => ({
 });
 const last = (exerciseId: number, ...sets: ReturnType<typeof set>[]) =>
   ({
-    [exerciseId]: { workoutId: 9, date: "2026-12-14", summary: "", sets },
+    [exerciseId]: { workoutId: 9, date: "2026-12-14", summary: "", sets, bestWeight: 0 },
   }) satisfies LastPerformance;
 
 function open(start: WorkoutStart, performance: LastPerformance = {}) {

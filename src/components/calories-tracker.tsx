@@ -27,6 +27,7 @@ import {
   type FoodEntry,
   type FoodProduct,
   type Meal,
+  type Period,
 } from "@/lib/nutrition";
 import {
   fmtDate,
@@ -40,7 +41,7 @@ import { holdToast, releaseToast, showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
 import { FoodProductForm } from "./food-product-form";
 import { AddFoodSheet, type SheetStep } from "./calories/add-food-sheet";
-import { DayNav } from "./calories/day-nav";
+import { DayNav, PeriodNav } from "./calories/day-nav";
 import { DaySummary } from "./calories/day-summary";
 import {
   deriveEntry,
@@ -64,6 +65,8 @@ export function CaloriesTracker({
   date,
   today: renderedToday,
   period,
+  overview,
+  overviewDate,
   provider,
   weight,
   openGoal = false,
@@ -73,7 +76,10 @@ export function CaloriesTracker({
   frequent: FrequentFood[];
   date: string;
   today: string;
-  period: "day" | "week" | "month";
+  period: Period;
+  /** The week or month around `overviewDate`, apart from the day of the diary. */
+  overview: Pick<CalorieData, "entries" | "unreadableDates" | "days">;
+  overviewDate: string;
   provider: AIProvider;
   weight: ReferenceWeight | null;
   openGoal?: boolean;
@@ -89,10 +95,15 @@ export function CaloriesTracker({
   const busy = pending || navigating;
   // Shown ahead of the data so that quick taps on the arrows add up.
   const [shownDate, showDate] = useOptimistic(date);
+  const [shownOverview, showOverview] = useOptimistic({
+    date: overviewDate,
+    period,
+  });
   const [editor, setEditor] = useState<Partial<FoodProduct> | null>(null);
   const [editorOrigin, setEditorOrigin] = useState("products");
   const editorTriggerRef = useRef<HTMLElement | null>(null);
   const catalogueButtonRef = useRef<HTMLButtonElement>(null);
+  const [barcodeOpen, setBarcodeOpen] = useState(false);
   const barcodeFieldRef = useRef<HTMLInputElement>(null);
   /** A product looked up from the sheet goes back to it, not to the catalogue. */
   const lookupForDiaryRef = useRef(false);
@@ -189,19 +200,31 @@ export function CaloriesTracker({
   const complete = data.days.some((d) => d.date === date && d.completed);
   const derived = deriveEntry(draft, data.products);
 
-  function navigate(nextDate: string, nextPeriod = period) {
+  function hrefFor(day: string, view = { date: overviewDate, period }) {
+    const params = new URLSearchParams({ date: day, period: view.period });
+    // Left out, it keeps following the clock.
+    if (view.date !== renderedToday) params.set("overview", view.date);
+    return `/calories?${params}`;
+  }
+  function navigate(nextDate: string) {
     startNavigation(() => {
       showDate(nextDate);
-      router.push(`/calories?date=${nextDate}&period=${nextPeriod}`);
+      router.push(hrefFor(nextDate));
+    });
+  }
+  function navigateOverview(next: { date?: string; period?: Period }) {
+    const view = { ...shownOverview, ...next };
+    startNavigation(() => {
+      showOverview(view);
+      router.push(hrefFor(date, view), { scroll: false });
     });
   }
   function moveToDay(day: string, openAdd: boolean) {
     startNavigation(() => {
       showDate(day);
-      router.replace(
-        `/calories?date=${day}&period=${period}${openAdd ? "&add=1" : ""}`,
-        { scroll: false },
-      );
+      router.replace(`${hrefFor(day)}${openAdd ? "&add=1" : ""}`, {
+        scroll: false,
+      });
     });
   }
   function save(
@@ -323,7 +346,9 @@ export function CaloriesTracker({
     save(
       async () => {
         const entry = {
-          productId: Number(draft.productId),
+          ...(draft.baseFood
+            ? { baseFood: draft.baseFood }
+            : { productId: Number(draft.productId) }),
           quantity: amount,
           portion: draftPortion(draft, details),
           meal: draft.meal,
@@ -332,8 +357,9 @@ export function CaloriesTracker({
         };
         const result = editing
           ? await saveFoodEntry({ ...entry, id: editing.id })
-          : await submitOnce(`product:${entry.productId}`, (submissionId) =>
-              saveFoodEntry({ ...entry, submissionId }),
+          : await submitOnce(
+              `product:${draft.baseFood || draft.productId}`,
+              (submissionId) => saveFoodEntry({ ...entry, submissionId }),
             );
         if ("id" in result) saved = result;
         return result;
@@ -356,8 +382,12 @@ export function CaloriesTracker({
         reopened = "reopened" in result && result.reopened;
         return result;
       },
-      () =>
-        showToast(`Consumo eliminado.${reopened ? " Dia reaberto." : ""}`),
+      () => {
+        showToast(`Consumo eliminado.${reopened ? " Dia reaberto." : ""}`);
+        // The row that opened the sheet leaves with the entry.
+        returnFocusRef.current = addButtonRef.current;
+        return closeSheet();
+      },
     );
   }
   function toggleComplete() {
@@ -367,10 +397,10 @@ export function CaloriesTracker({
         // Asked after completing, never before: it must not stand in the way.
         if (complete || !goal || totals.kcal >= goal.kcal / 2) return;
         showToast(
-          `Dia concluído com ${fmtNumber(totals.kcal, 0)} de ${fmtKcal(goal.kcal)}. Faltam refeições?`,
+          `Dia terminado com ${fmtNumber(totals.kcal, 0)} de ${fmtKcal(goal.kcal)}. Faltam refeições?`,
           {
             label: "Adicionar",
-            run: async () => router.push(`/calories?date=${date}&add=1`),
+            run: async () => router.push(`${hrefFor(date)}&add=1`),
           },
         );
       },
@@ -399,6 +429,13 @@ export function CaloriesTracker({
       target?.scrollIntoView({ block: "center" });
     });
   }
+  function openBarcode() {
+    setBarcodeOpen(true);
+    requestAnimationFrame(() => {
+      barcodeFieldRef.current?.focus();
+      barcodeFieldRef.current?.scrollIntoView({ block: "center" });
+    });
+  }
   function closeProduct() {
     setEditor(null);
     setTab(editorOrigin);
@@ -420,7 +457,7 @@ export function CaloriesTracker({
   return (
     <div aria-busy={busy} className="flex flex-col gap-5">
       <header>
-        <h1 className="text-2xl font-bold">Calorias</h1>
+        <h1 className="text-xl font-bold">Calorias</h1>
         <p className="text-sm text-zinc-500">
           O teu diário alimentar. As tuas metas.
         </p>
@@ -451,11 +488,9 @@ export function CaloriesTracker({
           {error}
         </p>
       )}
-      {tab !== "products" && (
-        <DayNav date={shownDate} today={today} onDate={navigate} />
-      )}
       {tab === "diary" && (
-        <>
+        <div className="@container flex flex-col gap-5">
+          <DayNav date={shownDate} today={today} onDate={navigate} />
           <DaySummary
             date={date}
             today={today}
@@ -478,15 +513,13 @@ export function CaloriesTracker({
               dispatch({ type: "edit", entry });
               openSheet("quantity", trigger);
             }}
-            onDelete={(entry) => {
-              if (window.confirm("Eliminar este consumo?")) removeEntry(entry);
-            }}
           />
-          {/* Before the goal form: sticky, it would cover its save button. */}
+          {/* Before the goal form: sticky, it would cover its save button. With
+              large text it would cover the date and the totals instead. */}
           <button
             ref={addButtonRef}
             type="button"
-            className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 min-h-12 w-full shadow-lg"
+            className="btn-primary sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 min-h-12 w-full shadow-lg @max-[17rem]:static"
             disabled={busy}
             onClick={startEntry}
           >
@@ -509,7 +542,7 @@ export function CaloriesTracker({
               )
             }
           />
-        </>
+        </div>
       )}
       <AddFoodSheet
         step={sheet}
@@ -530,6 +563,10 @@ export function CaloriesTracker({
         }}
         onLog={logFrequent}
         onSubmit={submitEntry}
+        onDelete={() => {
+          if (editing && window.confirm("Eliminar este consumo?"))
+            removeEntry(editing);
+        }}
         onCreate={(name) => {
           returnFocusRef.current = null;
           void closeSheet();
@@ -540,10 +577,7 @@ export function CaloriesTracker({
           void closeSheet();
           lookupForDiaryRef.current = true;
           setTab("products");
-          requestAnimationFrame(() => {
-            barcodeFieldRef.current?.focus();
-            barcodeFieldRef.current?.scrollIntoView({ block: "center" });
-          });
+          openBarcode();
         }}
       />
       {(tab === "products" || editor) && (
@@ -572,6 +606,10 @@ export function CaloriesTracker({
               pending={pending}
               catalogueButtonRef={catalogueButtonRef}
               barcodeFieldRef={barcodeFieldRef}
+              barcodeOpen={barcodeOpen}
+              onBarcode={() =>
+                barcodeOpen ? setBarcodeOpen(false) : openBarcode()
+              }
               onOpenProduct={(product, trigger, manual) =>
                 openProduct(
                   product,
@@ -599,11 +637,20 @@ export function CaloriesTracker({
       )}
       {tab === "overview" && (
         <OverviewTab
-          data={data}
-          date={date}
+          nav={
+            <PeriodNav
+              date={shownOverview.date}
+              today={today}
+              period={shownOverview.period}
+              onDate={(value) => navigateOverview({ date: value })}
+            />
+          }
+          data={overview}
+          goals={data.goals}
+          date={overviewDate}
           today={today}
           period={period}
-          onPeriod={(value) => navigate(date, value)}
+          onPeriod={(value) => navigateOverview({ period: value })}
           onSelectDay={(day) => {
             setTab("diary");
             navigate(day);

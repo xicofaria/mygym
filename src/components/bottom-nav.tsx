@@ -87,8 +87,8 @@ export function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Navegação principal" className="fixed inset-x-0 bottom-0 z-20 border-t border-black/5 bg-background/90 backdrop-blur dark:border-white/10">
-      <div className="mx-auto flex max-w-xl items-stretch justify-around pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+    <nav aria-label="Navegação principal" className="@container fixed inset-x-0 bottom-0 z-20 border-t border-black/5 bg-background/90 backdrop-blur dark:border-white/10">
+      <div className="mx-auto flex max-w-xl lg:max-w-4xl items-stretch justify-around pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
         {items.map((it) => {
           const active =
             pathname === it.href || pathname.startsWith(it.href + "/");
@@ -98,14 +98,16 @@ export function BottomNav() {
               href={it.href}
               // "page" only on the exact page; inside a section it is an ancestor.
               aria-current={pathname === it.href ? "page" : active ? "true" : undefined}
-              className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-medium transition-colors ${
+              className={`flex min-h-11 flex-1 flex-col items-center justify-center gap-1 py-2.5 text-xs font-medium transition-colors ${
                 active
                   ? "text-indigo-600 dark:text-indigo-400"
                   : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
               }`}
             >
               {it.icon}
-              {it.label}
+              {/* Only icons once the five names no longer fit, as with enlarged
+                  text: the query is in rem, so it grows with the font. */}
+              <span className="@max-[19rem]:sr-only">{it.label}</span>
             </Link>
           );
         })}

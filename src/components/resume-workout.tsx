@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fmtDate, fmtInstant } from "@/lib/format";
+import { fmtDate, fmtInstant, toDateInputValue } from "@/lib/format";
 import { listWorkoutDrafts } from "@/lib/workout-draft";
 
 export function ResumeWorkout({ userId }: { userId: number }) {
@@ -21,16 +21,37 @@ export function ResumeWorkout({ userId }: { userId: number }) {
     };
   }, [userId]);
   if (!drafts.length) return null;
-  return <section aria-label="Treino por guardar" className="card flex flex-col gap-3">
-    <h2 className="font-semibold">{drafts.length === 1 ? "Treino por guardar" : "Treinos por guardar"}</h2>
-    <p className="text-xs text-zinc-500">{drafts.length === 1
-      ? "Rascunho neste dispositivo. Ainda não está guardado no servidor."
-      : "Rascunhos neste dispositivo. Ainda não estão guardados no servidor."}</p>
-    {drafts.map(draft => <div key={draft.key}>
-      <Link className="inline-flex min-h-11 items-center font-medium text-indigo-600 underline dark:text-indigo-400" href={draft.href}>
-        Continuar treino de {fmtDate(draft.date)}
-      </Link>
-      <p className="text-xs text-zinc-500">Guardado localmente em {fmtInstant(new Date(draft.savedAt))}</p>
-    </div>)}
-  </section>;
+  const device = window.matchMedia("(pointer: coarse)").matches ? "telemóvel" : "computador";
+  const only = drafts.length === 1 ? drafts[0] : null;
+  return (
+    // `data-workout-draft` turns "+ Registar" grey (`globals.css`).
+    <section aria-label="Treino a meio" data-workout-draft className="card flex flex-col gap-3">
+      <div>
+        <h2 className="font-semibold break-words">
+          {only ? `Treino a meio${only.name ? `: ${only.name}` : ""}` : "Treinos a meio"}
+        </h2>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          {only
+            ? `Só está neste ${device} até o guardares.`
+            : `Só estão neste ${device} até os guardares.`}
+        </p>
+      </div>
+      {drafts.map((draft, index) => (
+        <div key={draft.key} className="flex flex-col gap-1">
+          {!only && draft.name && (
+            <p className="text-sm font-medium break-words">{draft.name}</p>
+          )}
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            {draft.date === toDateInputValue() ? "Treino de hoje" : `Treino de ${fmtDate(draft.date)}`}
+            {" · "}Última alteração: {fmtInstant(new Date(draft.savedAt))}
+          </p>
+          <Link className={index === 0 ? "btn-primary" : "btn-ghost"} href={draft.href}>
+            <span>
+              Continuar treino<span className="sr-only"> de {fmtDate(draft.date)}</span>
+            </span>
+          </Link>
+        </div>
+      ))}
+    </section>
+  );
 }

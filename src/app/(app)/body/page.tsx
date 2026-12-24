@@ -1,263 +1,116 @@
-import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getBodyMetrics } from "@/lib/body-queries";
-import { EmptyState, PageHeader, StatCard } from "@/components/ui";
-import { ProgressChart } from "@/components/progress-chart";
-import { WeightTrendCard, weeklyWeightText } from "@/components/weight-trend";
+import { EmptyState, PageHeader, SegmentedPicker } from "@/components/ui";
+import { WeeklyWeight, WeightTrendCard } from "@/components/weight-trend";
+import { BodyHistory } from "@/components/body-history";
 import { BodyMetricForm } from "@/components/body-metric-form";
-import { BodyHistoryTable } from "@/components/body-history-table";
-import { DeltaBadge } from "@/components/body-delta";
-import { MeasureCard } from "@/components/body-measure-card";
+import { MeasureRow } from "@/components/body-measure-row";
 import { ENTERED_DIGITS, fmtKg, fmtNumber, fmtUnit } from "@/lib/format";
-import { deleteBodyMetric } from "./actions";
+import { toMeasurement } from "@/lib/body-measurements";
 import {
   BODY_RANGES,
   BODY_RANGE_LABELS,
+  BODY_RANGE_TEXT,
   DEFAULT_BODY_RANGE,
   buildBodyProgress,
   buildWeightTrend,
-  readBodyFieldKey,
   readBodyRange,
-  type BodyFieldKey,
-  type BodyFieldProgress,
   type BodyRange,
 } from "@/lib/body-progress";
 
 export const metadata = { title: "Corpo" };
 
-/** Tape measurements get their own explorable grid; weight and body fat lead the summary. */
-const TAPE_KEYS: readonly BodyFieldKey[] = [
-  "waistCm",
-  "chestCm",
-  "armCm",
-  "thighCm",
-  "hipCm",
-];
-
-/** Weight has its own trend card, but `?measure=` accepts it too. */
-const CHART_COLORS: Record<BodyFieldKey, string> = {
-  weightKg: "#4f46e5",
-  bodyFatPct: "#7c3aed",
-  waistCm: "#4f46e5",
-  chestCm: "#059669",
-  armCm: "#db2777",
-  thighCm: "#d97706",
-  hipCm: "#0891b2",
-};
-
-function bodyHref(params: {
-  range: BodyRange;
-  measure?: BodyFieldKey | null;
-}): string {
-  const search = new URLSearchParams();
-  if (params.range !== DEFAULT_BODY_RANGE) search.set("range", params.range);
-  if (params.measure) search.set("measure", params.measure);
-  const query = search.toString();
-  return query ? `/body?${query}` : "/body";
-}
+const bodyHref = (range: BodyRange) =>
+  range === DEFAULT_BODY_RANGE ? "/body" : `/body?range=${range}`;
 
 export default async function BodyPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    range?: string | string[];
-    measure?: string | string[];
-  }>;
+  searchParams: Promise<{ range?: string | string[] }>;
 }) {
   const params = await searchParams;
   const me = await requireUser();
   const range = readBodyRange(params.range);
   const metrics = await getBodyMetrics(me.id);
+  const measurements = metrics.map(toMeasurement);
   const progress = buildBodyProgress(metrics, range);
   const weightTrend = buildWeightTrend(metrics, range);
-
-  const field = (key: BodyFieldKey) =>
-    progress.fields.find((entry) => entry.key === key);
-  const weight = field("weightKg");
-  const bodyFat = field("bodyFatPct");
-  const tapeFields = TAPE_KEYS.map(field).filter(
-    (entry): entry is BodyFieldProgress => entry != null,
-  );
-
-  const requested = readBodyFieldKey(params.measure);
-  const selected = requested ? field(requested) : undefined;
-  const rangeLabel = BODY_RANGE_LABELS[range].toLowerCase();
-  const emptyRange = metrics.length > 0 && progress.measurementCount === 0;
+  const weight = progress.fields.find((field) => field.key === "weightKg");
+  const measures = progress.fields.filter((field) => field.key !== "weightKg");
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="Corpo"
-        subtitle="A tua evolução em peso e medidas"
-      />
+      <PageHeader title="Corpo" />
 
-      <BodyMetricForm userId={me.id} />
+      <BodyMetricForm userId={me.id} measurements={measurements} />
 
       {metrics.length === 0 ? (
         <EmptyState
           title="Ainda não há medidas"
-          hint="Adiciona o teu peso e quaisquer medidas de fita para veres a tua evolução."
+          hint="Começa pelo peso. As outras medidas são opcionais."
         />
       ) : (
         <>
-          <div
-            className="flex gap-1.5 overflow-x-auto"
-            role="group"
-            aria-label="Período"
-          >
-            {BODY_RANGES.map((option) => {
-              const active = option === range;
-              return (
-                <Link
-                  key={option}
-                  href={bodyHref({
-                    range: option,
-                    measure: selected?.key,
-                  })}
-                  aria-current={active ? "true" : undefined}
-                  className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg px-3 text-xs font-semibold transition-colors ${
-                    active
-                      ? "bg-indigo-600 text-white dark:bg-indigo-500"
-                      : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/20"
-                  }`}
-                >
-                  {BODY_RANGE_LABELS[option]}
-                </Link>
-              );
-            })}
-          </div>
+          <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
+            <div className="flex min-w-0 flex-col gap-4">
+              {weight && (
+                <section className="card" aria-labelledby="body-weight">
+                  <h2 id="body-weight" className="stat-label">
+                    Peso
+                  </h2>
+                  <p className="stat-value">{fmtKg(weight.latest)}</p>
+                  <div className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                    <WeeklyWeight weekly={weightTrend.weekly} />
+                  </div>
+                  {progress.bmi != null && progress.heightCm != null && (
+                    <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                      IMC {fmtNumber(progress.bmi)} · altura{" "}
+                      {fmtUnit(progress.heightCm, "cm", ENTERED_DIGITS)}
+                    </p>
+                  )}
+                </section>
+              )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <StatCard
-              label="Peso"
-              value={weight ? fmtKg(weight.latest) : "—"}
-              sub={weight && weeklyWeightText(weightTrend.weekly)}
-            />
-            <StatCard
-              label="Gordura corporal"
-              value={bodyFat ? fmtUnit(bodyFat.latest, "%", ENTERED_DIGITS) : "—"}
-              sub={
-                bodyFat ? (
-                  <DeltaBadge
-                    delta={bodyFat.delta}
-                    goal={bodyFat.goal}
-                    unit="pp"
-                  />
-                ) : (
-                  "ainda sem registo"
-                )
-              }
-            />
-            <StatCard
-              label="IMC"
-              value={progress.bmi != null ? fmtNumber(progress.bmi) : "—"}
-              sub={
-                progress.heightCm
-                  ? `altura ${fmtUnit(progress.heightCm, "cm", ENTERED_DIGITS)}`
-                  : "adiciona a altura para calcular"
-              }
-            />
-            <StatCard
-              label="Medições"
-              value={progress.measurementCount}
-              sub={
-                range === "all"
-                  ? "desde sempre"
-                  : `nos últimos ${rangeLabel}`
-              }
-            />
-          </div>
+              <SegmentedPicker
+                label="Período"
+                options={BODY_RANGES.map((option) => ({
+                  key: option,
+                  label: BODY_RANGE_LABELS[option],
+                  href: bodyHref(option),
+                  selected: option === range,
+                }))}
+              />
 
-          {emptyRange && (
-            <div className="card flex flex-col items-start gap-2 text-sm">
-              <p className="text-zinc-500 dark:text-zinc-400">
-                Sem medições nos últimos {rangeLabel}. Os valores acima são os
-                mais recentes que registaste.
-              </p>
-              <Link
-                href={bodyHref({
-                  range: "all",
-                  measure: selected?.key,
-                })}
-                className="btn-ghost"
-              >
-                Ver tudo
-              </Link>
-            </div>
-          )}
-
-          <WeightTrendCard trend={weightTrend} />
-
-          {tapeFields.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
-                Medidas
-              </h2>
-              <div className="grid grid-cols-2 gap-3">
-                {tapeFields.map((entry) => (
-                  <MeasureCard
-                    key={entry.key}
-                    field={entry}
-                    isSelected={selected?.key === entry.key}
-                    href={bodyHref({
-                      range,
-                      measure:
-                        selected?.key === entry.key ? undefined : entry.key,
-                    })}
-                  />
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                Toca numa medida para veres o gráfico completo.
-              </p>
-            </section>
-          )}
-
-          {selected && (
-            <div className="card">
-              <div className="stat-label mb-1">
-                {selected.label} ({selected.unit})
-              </div>
-              {selected.points.length >= 2 ? (
-                <ProgressChart
-                  data={selected.points}
-                  timeScale
-                  lines={[
-                    {
-                      key: "value",
-                      name: selected.label,
-                      color: CHART_COLORS[selected.key],
-                    },
-                  ]}
-                  unit={selected.unit}
-                />
-              ) : (
+              {progress.measurementCount === 0 && (
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  Ainda só há uma medição desta medida — regista outra para
-                  veres a evolução.
+                  Sem medições {BODY_RANGE_TEXT[range]}. Os valores são os
+                  últimos que registaste.
                 </p>
               )}
-            </div>
-          )}
 
-          <section>
-            <h2 className="mb-2 text-sm font-semibold text-zinc-500 dark:text-zinc-400">
-              Histórico
-            </h2>
-            {progress.history.length === 0 ? (
-              <EmptyState
-                title={`Sem medições nos últimos ${rangeLabel}`}
-                hint="Escolhe um período maior para veres o histórico."
-              />
-            ) : (
-              <BodyHistoryTable
-                rows={progress.history}
-                fields={progress.fields}
-                isSelf
-                deleteAction={deleteBodyMetric}
-              />
+              <WeightTrendCard trend={weightTrend} />
+            </div>
+
+            {measures.length > 0 && (
+              <section aria-labelledby="body-measures" className="min-w-0">
+                <div className="mb-2 flex items-baseline justify-between gap-3">
+                  <h2 id="body-measures" className="font-semibold">
+                    Medidas
+                  </h2>
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {BODY_RANGE_TEXT[range]}
+                  </span>
+                </div>
+                <ul className="card p-0">
+                  {measures.map((field) => (
+                    <MeasureRow key={field.key} field={field} />
+                  ))}
+                </ul>
+              </section>
             )}
-          </section>
+          </div>
+
+          <BodyHistory measurements={measurements} />
         </>
       )}
     </div>

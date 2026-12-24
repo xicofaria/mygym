@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ExerciseStat } from "@/lib/exercise-queries";
+import { firstSentence } from "@/lib/exercise-list";
 import { fmtShortDate } from "@/lib/format";
 import { formatMuscleGroup } from "@/lib/muscle-groups";
 
@@ -27,12 +28,14 @@ export function ExerciseRow({
   favorite,
   pending,
   onFavorite,
+  showDescription = false,
 }: {
   exercise: ExerciseStat;
   href: string;
   favorite: boolean;
   pending: boolean;
   onFavorite: () => void;
+  showDescription?: boolean;
 }) {
   const { id, name, userId } = exercise;
   return (
@@ -56,6 +59,11 @@ export function ExerciseRow({
         <span className="block truncate text-sm text-zinc-500 dark:text-zinc-400">
           {detail(exercise)}
         </span>
+        {showDescription && exercise.description && (
+          <span className="mt-0.5 block text-sm text-zinc-600 dark:text-zinc-300">
+            {firstSentence(exercise.description)}
+          </span>
+        )}
       </Link>
       <button
         type="button"

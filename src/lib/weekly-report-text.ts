@@ -7,13 +7,14 @@ import {
   fmtKg,
   fmtKgChange,
   fmtNumber,
+  fmtShortDate,
   fmtUnit,
-  fmtVolume,
   plural,
+  round,
 } from "./format";
 import type { SetRecord } from "./records";
 import { cardioText, setText } from "./set-text";
-import type { TrainingWeek, WeeklyReport } from "./weekly-report";
+import type { Waist, WeeklyReport } from "./weekly-report";
 import { addUtcDays, dateFromKey } from "./workout-calendar";
 
 /** Wording shared by the page and the email, so both say the same thing. */
@@ -52,18 +53,56 @@ export function recordGainText(record: ExerciseRecord): string {
     : text;
 }
 
-export const VOLUME_NOTE = "peso × repetições, sem aquecimentos";
+/** "5 treinos · 30 min de cardio · peso médio −0,4 kg"; empty when none exists. */
+export function headlineText({ training, weight }: WeeklyReport): string {
+  const parts = [];
+  if (training.workouts > 0)
+    parts.push(plural(training.workouts, "treino", "treinos"));
+  if (training.cardio)
+    parts.push(`${fmtDuration(training.cardio.durationS)} de cardio`);
+  if (weight.status === "ok")
+    parts.push(
+      weight.changeKg === 0
+        ? "peso\u00a0médio\u00a0igual"
+        : `peso\u00a0médio\u00a0${fmtKgChange(weight.changeKg)}`,
+    );
+  return parts.join(" · ");
+}
 
-/** "2 sessões · 55 min · 6,4 km" */
-export function cardioWeekText(cardio: NonNullable<TrainingWeek["cardio"]>) {
-  return `${plural(cardio.sessions, "sessão", "sessões")} · ${cardioText(cardio)}`;
+/** "2 sessões · 55 min · 6,4 km (semana anterior: 30 min)"; null without cardio
+ * in either week. */
+export function cardioWeekText({
+  cardio,
+  previousCardio,
+}: WeeklyReport["training"]): string | null {
+  if (!cardio && !previousCardio) return null;
+  const week = cardio
+    ? `${plural(cardio.sessions, "sessão", "sessões")} · ${cardioText(cardio)}`
+    : fmtUnit(0, "min");
+  return previousCardio
+    ? `${week} (semana anterior: ${fmtDuration(previousCardio.durationS)})`
+    : week;
+}
+
+/** "de 7", or what the running week allows so far. */
+export function loggedDaysBasis(days: number): string {
+  return days < 7 ? `de ${plural(days, "dia", "dias")} até hoje` : "de 7";
+}
+
+export function waistText({ cm, previous }: Waist): string {
+  const now = fmtUnit(cm, "cm");
+  if (!previous) return now;
+  const change = round(cm - previous.cm);
+  const since = fmtShortDate(previous.dateKey);
+  if (change === 0) return `${now}, igual à medição de ${since}`;
+  return `${now}, ${change > 0 ? "mais" : "menos"} ${fmtUnit(Math.abs(change), "cm")} do que em ${since}`;
 }
 
 /** The days behind an average: without them it cannot be judged. */
 export function averageBasis(days: number): string {
   return days === 0
-    ? "sem dias concluídos"
-    : `média de ${plural(days, "dia concluído", "dias concluídos")}`;
+    ? "sem dias terminados"
+    : `média de ${plural(days, "dia terminado", "dias terminados")}`;
 }
 
 export const fmtProtein = (grams: number) => fmtUnit(grams, "g", 0);
@@ -83,21 +122,26 @@ export function weeklyReportEmail(
   name: string,
   reportUrl: string,
 ): { subject: string; text: string } {
-  const { training, nutrition, weight, weighInDays } = report;
-  // A week of cardio alone has no sets, and "0 kg" would read as a failure.
-  const sets =
-    training.sets > 0 ? ` (${plural(training.sets, "série", "séries")})` : "";
+  const { training, nutrition, weight, weighInDays, waist } = report;
+  const headline = headlineText(report);
+  const cardio = cardioWeekText(training);
   const lines = [
     `Olá ${name}, o teu resumo da semana passada (${weekLabel(report.fromKey)}):`,
-    "",
-    `- Treinos: ${training.workouts}${sets}`,
   ];
-  if (training.cardio) lines.push(`- Cardio: ${cardioWeekText(training.cardio)}`);
-  if (training.volume > 0)
-    lines.push(`- Volume: ${fmtVolume(training.volume)} (${VOLUME_NOTE})`);
+  if (headline) lines.push(headline);
+  lines.push("");
+  if (training.workouts > 0 && training.muscles.length > 0) {
+    const muscles = training.muscles.map(
+      ({ group, sets, previousSets }) => `${group} ${sets} (${previousSets})`,
+    );
+    lines.push(
+      `- Séries por músculo, com a semana anterior entre parênteses: ${muscles.join(", ")}`,
+    );
+  }
+  if (training.workouts > 0 && cardio) lines.push(`- Cardio: ${cardio}`);
 
   if (nutrition.loggedDays > 0) {
-    lines.push(`- Dias com alimentação registada: ${nutrition.loggedDays} de 7`);
+    lines.push(`- Dias com alimentação registada: ${nutrition.loggedDays} ${loggedDaysBasis(report.days)}`);
     const average = (
       label: string,
       value: number | null,
@@ -115,13 +159,14 @@ export function weeklyReportEmail(
     average("Proteína", nutrition.proteinAvg, nutrition.proteinDays, nutrition.goalProteinG, fmtProtein);
     if (nutrition.goalKcal != null && nutrition.completedDays > 0) {
       lines.push(
-        `- Dias na meta de calorias: ${nutrition.daysWithinGoal} de ${plural(nutrition.completedDays, "concluído", "concluídos")}`,
+        `- Dias na meta de calorias: ${nutrition.daysWithinGoal} de ${plural(nutrition.completedDays, "terminado", "terminados")}`,
       );
     }
   }
   if (weighInDays > 0 && weight.status === "ok") {
     lines.push(`- Peso: ${weightChangeText(weight)}`);
   }
+  if (waist) lines.push(`- Cintura: ${waistText(waist)}`);
   if (training.records.length > 0) {
     lines.push("", "Recordes:");
     for (const record of training.records.slice(0, TOP_RECORDS)) {

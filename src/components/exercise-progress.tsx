@@ -43,7 +43,10 @@ export function ExerciseProgress({
   }
 }
 
-const STATS = "grid grid-cols-2 gap-3 sm:grid-cols-3";
+const REPS_CHART_TITLE = "Mais repetições numa série, por sessão";
+
+// Two or three columns, or one when the text is enlarged.
+const STATS = "grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3";
 
 function SessionChart({
   title,
@@ -154,14 +157,54 @@ function RepsProgress({ points }: { points: Points }) {
         )}
         <StatCard label="Sessões" value={points.length} />
       </div>
-      <SessionChart
-        title="Mais repetições numa série, por sessão"
-        points={points}
-        field="maxReps"
-        name="Repetições"
-        unit="rep."
-      />
+      {extraLoad > 0 ? (
+        <RepsByLoadChart points={points} />
+      ) : (
+        <SessionChart
+          title={REPS_CHART_TITLE}
+          points={points}
+          field="maxReps"
+          name="Repetições"
+          unit="rep."
+        />
+      )}
     </>
+  );
+}
+
+function RepsByLoadChart({ points }: { points: Points }) {
+  const lines = [
+    { key: "repsPlain", name: "Sem peso extra", color: MAIN_COLOR },
+    {
+      key: "repsExtra",
+      name: "Com peso extra",
+      color: SECOND_COLOR,
+      detailKey: "extraText",
+    },
+  ].filter(({ key }) => points.some((p) => p[key as "repsPlain" | "repsExtra"] != null));
+  return (
+    <div className="card">
+      <div className="stat-label">{REPS_CHART_TITLE}</div>
+      <div className="stat-label mb-1 flex flex-wrap gap-x-4">
+        {lines.map(({ key, name, color }) => (
+          <LegendItem key={key} color={color}>
+            {name}
+          </LegendItem>
+        ))}
+      </div>
+      <ProgressChart
+        data={points.map((p) => ({
+          ...p,
+          extraText: p.extraKg == null ? null : `+${fmtKg(p.extraKg)}`,
+        }))}
+        unit="rep."
+        digits={0}
+        yTicks={roundTicks(
+          points.flatMap((p) => [p.repsPlain ?? [], p.repsExtra ?? []].flat()),
+        )}
+        lines={lines}
+      />
+    </div>
   );
 }
 

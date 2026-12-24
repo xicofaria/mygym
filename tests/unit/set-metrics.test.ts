@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   estimate1RM,
+  repsByLoad,
   summarizeSets,
   type LoggedSet,
 } from "../../src/lib/set-metrics";
@@ -64,4 +65,16 @@ test("bodyweight work has no volume and no 1RM", () => {
   const summary = summarizeSets([set(10, 8)], "reps");
   assert.equal(summary?.volume, 0);
   assert.equal(summary?.best1RM, null);
+});
+
+test("repetitions with extra load are kept apart, with the load they had", () => {
+  assert.deepEqual(
+    repsByLoad([set(0, 8), set(0, 10), set(5, 6), set(7.5, 6), set(10, 4), warmup(0, 20)], "reps"),
+    { repsPlain: 10, repsExtra: 6, extraKg: 7.5 },
+  );
+  assert.deepEqual(repsByLoad([set(0, 8)], "reps"), {
+    repsPlain: 8,
+    repsExtra: null,
+    extraKg: null,
+  });
 });

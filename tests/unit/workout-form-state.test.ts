@@ -20,12 +20,9 @@ const blank = () =>
     performance: {},
   });
 
-test("an empty workout has no sets, only the choice of an exercise", () => {
+test("an empty workout has no sets", () => {
   const state = blank();
   assert.deepEqual(state.rows, []);
-  assert.equal(state.choosing, true);
-  // There is nothing to go back to yet.
-  assert.equal(workoutFormReducer(state, { type: "choosing", open: false }).choosing, true);
   assert.equal(state.dirty, false);
   assert.equal(state.draftReady, false);
 });
@@ -67,10 +64,9 @@ test("another exercise adds its sets only once it is chosen", () => {
     index: 0,
     patch: { reps: "8" },
   });
-  state = workoutFormReducer(state, { type: "choosing", open: true });
-  assert.equal(state.rows.length, 1);
   state = workoutFormReducer(state, { type: "useExercise", exerciseId: 5 });
-  assert.equal(state.choosing, false);
+  // The person moves on to it, so the one before can fold.
+  assert.deepEqual(state.used, [state.rows[1].id]);
   assert.deepEqual(
     state.rows.map((row) => row.exerciseId),
     [4, 5],
@@ -78,13 +74,12 @@ test("another exercise adds its sets only once it is chosen", () => {
   assert.equal(state.dirty, true);
 });
 
-test("removing the last set goes back to choosing an exercise", () => {
+test("removing the last set leaves an empty workout", () => {
   const state = [
     { type: "useExercise" as const, exerciseId: 4 },
     { type: "removeRow" as const, index: 0 },
   ].reduce(workoutFormReducer, blank());
   assert.deepEqual(state.rows, []);
-  assert.equal(state.choosing, true);
 });
 
 test("an older draft loses its blank sets without an exercise, never typed ones", () => {
@@ -95,10 +90,9 @@ test("an older draft loses its blank sets without an exercise, never typed ones"
       needsResumeChoice: false,
     });
   const blankRow = { exerciseId: 0, weight: "", reps: "" };
-  assert.equal(restore([blankRow]).choosing, true);
+  assert.deepEqual(restore([blankRow]).rows, []);
   const state = restore([{ ...blankRow, weight: "60" }, blankRow]);
   assert.deepEqual(shown(state.rows), [["60×", undefined]]);
-  assert.equal(state.choosing, false);
 });
 
 const set = (weight: number, reps: number, kind: "working" | "warmup" = "working") => ({
@@ -113,6 +107,7 @@ const session = (...sets: ReturnType<typeof set>[]) => ({
   date: "2026-12-14",
   summary: "",
   sets,
+  bestWeight: Math.max(...sets.map(({ weight }) => weight)),
 });
 /** What a row shows: [typed or done, suggested]. */
 const shown = (rows: WorkoutRow[]) =>
@@ -238,8 +233,28 @@ test("changing the exercise keeps typed sets and replaces the suggestions", () =
     patch: { weight: "90", reps: "10" },
   });
   change(3);
-  assert.deepEqual(shown(state.rows), [["90×10", undefined]]);
-  assert.equal(state.rows[0].exerciseId, 3);
+  // Nothing to suggest: as many blank sets as there were still to do.
+  assert.deepEqual(shown(state.rows), [
+    ["90×10", undefined],
+    ["×", undefined],
+    ["×", undefined],
+  ]);
+  assert.ok(state.rows.every(({ exerciseId }) => exerciseId === 3));
+});
+
+test("an exercise with no history opens with the working sets still to do", () => {
+  const start = () => {
+    const form = open({ ...set(20, 10), kind: "warmup" }, set(60, 8), set(60, 8), set(60, 8));
+    form.do({ type: "confirm", indices: [0, 1] });
+    return form;
+  };
+  const added = start();
+  added.do({ type: "splitGroup", indices: [0, 1, 2, 3], exerciseId: 2 });
+  assert.deepEqual(added.state.rows.map(({ exerciseId }) => exerciseId), [1, 1, 2, 2]);
+  assert.equal(new Set(added.state.rows.map(({ id }) => id)).size, 4);
+  const cardio = start();
+  cardio.do({ type: "splitGroup", indices: [0, 1, 2, 3], exerciseId: 2, measure: "cardio" });
+  assert.deepEqual(cardio.state.rows.map(({ exerciseId }) => exerciseId), [1, 1, 2]);
 });
 
 test("an exercise that comes back gets the sets its first block left over", () => {

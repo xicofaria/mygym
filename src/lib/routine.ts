@@ -142,12 +142,8 @@ export function routinePlansEnding(
   return lastDate < dateKey(start) ? "ended" : "ending";
 }
 
-/**
- * What stands in for a deleted template wherever it was planned: its muscle
- * groups, most exercises first, or its name when no exercise has a group.
- */
-export function templateGroups(
-  name: string,
+/** Muscle groups of a list of exercises, as stored, most exercises first. */
+export function musclesByCount(
   muscleGroups: readonly (string | null)[],
 ): string[] {
   const counts = new Map<string, number>();
@@ -156,8 +152,19 @@ export function templateGroups(
     const name = knownMuscleGroup(group);
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
-  const groups = normalizeGroupNames(
+  return normalizeGroupNames(
     [...counts].sort((a, b) => b[1] - a[1]).map(([group]) => group),
   );
+}
+
+/**
+ * What stands in for a deleted template wherever it was planned: its muscle
+ * groups, most exercises first, or its name when no exercise has a group.
+ */
+export function templateGroups(
+  name: string,
+  muscleGroups: readonly (string | null)[],
+): string[] {
+  const groups = musclesByCount(muscleGroups);
   return groups.length > 0 ? groups : normalizeGroupNames([name]);
 }

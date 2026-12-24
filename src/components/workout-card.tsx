@@ -17,15 +17,12 @@ export function RepeatLink({ workout }: { workout: WorkoutWithSets }) {
   );
 }
 
-export function WorkoutCard({ workout }: { workout: WorkoutWithSets }) {
+export function ShareLink({ workout }: { workout: WorkoutWithSets }) {
   return (
-    <div className="card">
-      <div className="-mt-2 -mr-2 mb-1 flex items-center justify-between gap-2">
-        <span className="font-semibold">{fmtDate(workout.date)}</span>
-        <RepeatLink workout={workout} />
-      </div>
-      <WorkoutSets workout={workout} />
-    </div>
+    <Link href={`/workouts/${workout.id}/treinei`} className={WORKOUT_ACTION}>
+      Partilhar
+      <span className="sr-only"> treino de {fmtDate(workout.date)}</span>
+    </Link>
   );
 }
 

@@ -1,7 +1,13 @@
 "use client";
 import type { AIProvider } from "@/lib/ai-config";
 import { useState, type Dispatch, type RefObject } from "react";
-import { nutrientKeys, nutrientLabels, servingQuantity } from "@/lib/nutrition";
+import {
+  energyEstimated,
+  nutrientKeys,
+  nutrientLabels,
+  servingQuantity,
+} from "@/lib/nutrition";
+import { findBaseFood } from "@/lib/base-foods";
 import { DiaryPortion } from "../diary-portion";
 import { parseWeight } from "@/lib/decimal";
 import { fmtKcal, fmtUnit } from "@/lib/format";
@@ -48,6 +54,7 @@ export function EntryForm({
   onMeal,
   onSubmit,
   onSwap,
+  onDelete,
 }: {
   draft: EntryDraft;
   dispatch: Dispatch<DraftAction>;
@@ -59,6 +66,7 @@ export function EntryForm({
   onMeal: (meal: string) => void;
   onSubmit: () => void;
   onSwap: () => void;
+  onDelete: () => void;
 }) {
   const { editing, productId, quantity, quantityMode, meal } = draft;
   const { chosen, portionKey, amount, preview } = derived;
@@ -75,6 +83,8 @@ export function EntryForm({
       </p>
     );
   const serving = servingQuantity(chosen.details);
+  const { baseFood } = chosen.details;
+  const usual = baseFood ? findBaseFood(baseFood)?.portion.label : undefined;
   return (
     <form
       aria-label={
@@ -127,8 +137,13 @@ export function EntryForm({
           >
             <option value="weight">Peso / volume ({chosen.unit})</option>
             {serving !== null && <option value="serving">Porções</option>}
-            <option value="package">Embalagens</option>
-            <option value="pieces">Unidades</option>
+            {/* A built-in food comes with its usual portion: fewer choices. */}
+            {baseFood === undefined && (
+              <>
+                <option value="package">Embalagens</option>
+                <option value="pieces">Unidades</option>
+              </>
+            )}
           </select>
         </label>
         <label className="label">
@@ -184,8 +199,10 @@ export function EntryForm({
       )}
       {quantityMode === "serving" && serving !== null && (
         <p className="text-sm text-zinc-500">
-          {countLabel("serving", 1)} = {fmtUnit(serving, chosen.unit, 3)}, como no
-          rótulo.
+          {countLabel("serving", 1)} ={" "}
+          {usual && usual !== countLabel("serving", 1) && `${usual}, `}
+          {fmtUnit(serving, chosen.unit, 3)}
+          {baseFood === undefined && ", como no rótulo"}.
         </p>
       )}
       {(quantityMode === "pieces" || quantityMode === "package") && (
@@ -211,7 +228,7 @@ export function EntryForm({
         />
       )}
       {preview && (
-        <details className="text-sm">
+        <details className="text-sm" open={editing !== null}>
           <summary className="cursor-pointer py-1 text-zinc-500">
             Nutrientes desta quantidade
           </summary>
@@ -239,7 +256,7 @@ export function EntryForm({
           className="mb-2 min-h-5 text-sm font-medium text-indigo-700 dark:text-indigo-300"
         >
           {preview &&
-            `${fmtKcal(preview.kcal)} para ${fmtUnit(amount, chosen.unit)}${chosen.source === "estimate-ai" ? " · estimativa" : ""}`}
+            `${fmtKcal(preview.kcal)} para ${fmtUnit(amount, chosen.unit)}${energyEstimated(chosen) ? " · estimativa" : ""}`}
         </p>
         {error && (
           <p
@@ -249,16 +266,25 @@ export function EntryForm({
             {error}
           </p>
         )}
-        <button
-          className="btn-primary min-h-12 w-full"
-          disabled={pending}
-        >
-          {pending
-            ? "A guardar…"
-            : editing
-              ? "Guardar consumo"
-              : "Registar consumo"}
-        </button>
+        <div className="flex gap-2">
+          {editing && (
+            <button
+              type="button"
+              className="btn-danger min-h-12"
+              disabled={pending}
+              onClick={onDelete}
+            >
+              Eliminar
+            </button>
+          )}
+          <button className="btn-primary min-h-12 flex-1" disabled={pending}>
+            {pending
+              ? "A guardar…"
+              : editing
+                ? "Guardar consumo"
+                : "Registar consumo"}
+          </button>
+        </div>
       </div>
     </form>
   );

@@ -5,15 +5,27 @@
 
 Treinos e nutrição numa só app, feita para usar no telemóvel, entre séries.
 Fotografa uma máquina do ginásio e a IA diz-te que exercício é; fotografa um
-alimento e ela preenche os valores nutricionais. Tudo em português de Portugal.
+alimento e ela preenche os valores nutricionais. No fim do treino, carrega em
+«Treinei!» e partilha o que levantaste. Tudo em português de Portugal.
 
 **[Abrir a app](https://mygym-tan.vercel.app)** · [O que há de novo](CHANGELOG.md) · [Próximos passos](docs/PROXIMOS_PASSOS.md)
 
-| Início | Registar treino | Treinos | Corpo |
-| --- | --- | --- | --- |
-| <img src="docs/images/inicio.png" width="200" alt="Início com as calorias de hoje, a semana de treinos e o peso"> | <img src="docs/images/treino.png" width="200" alt="Registo de um treino com séries de aquecimento e os valores da última vez"> | <img src="docs/images/treinos.png" width="200" alt="Lista de treinos com calendário e aviso de carga nova"> | <img src="docs/images/corpo.png" width="200" alt="Peso, gordura corporal, IMC e tendência do peso"> |
+| Início | Registar treino | Treinei! | Treinos | Corpo |
+| --- | --- | --- | --- | --- |
+| <img src="docs/images/inicio.png" width="200" alt="Início com o treino e as calorias de hoje, a semana e o peso"> | <img src="docs/images/treino.png" width="200" alt="Registo de um treino com séries de aquecimento e os valores da última vez"> | <img src="docs/images/treinei.png" width="200" alt="Cartão do fim do treino: o equivalente a 2 elefantes asiáticos, com o botão Partilhar"> | <img src="docs/images/treinos.png" width="200" alt="Lista de treinos com calendário e aviso de carga nova"> | <img src="docs/images/corpo.png" width="200" alt="Peso, média de 7 dias, IMC e tendência do peso"> |
 
 Os dados das imagens são inventados.
+
+## Treinei!
+
+O botão «Treinei!» guarda o treino e conta-o de forma divertida: levantaste o
+equivalente a um elefante, a um carro ou a várias outras coisas. Em treinos sem
+pesos, conta o cardio, as repetições ou o tempo.
+
+«Partilhar» abre a partilha do telemóvel com uma imagem, para o Instagram, o
+WhatsApp ou outra app. Onde o browser não o permite, podes guardar a imagem ou
+enviar o texto por WhatsApp. A imagem não leva o teu nome, o teu peso nem as
+tuas notas. Nos treinos antigos, o mesmo está em «Partilhar».
 
 ## Inteligência artificial
 
@@ -40,24 +52,30 @@ Mais pormenores: [máquinas](docs/AI_RECOGNITION.md) e [alimentos](docs/CALORIES
 
 ## Nutrição
 
+- **Alimentos comuns:** 114 alimentos com a porção habitual, sem criar o produto.
 - **Diário por refeição**, com calorias, proteína, hidratos e gorduras do dia.
-- **Metas** de energia e de proteína, em gramas ou por quilo de peso.
+- **Metas** de energia e de proteína, em gramas ou por quilo de peso. Abaixo de
+  1200 kcal a app pede confirmação; o mínimo é 800 kcal.
 - **Registo rápido:** os alimentos frequentes entram num toque, com «Anular».
 - **Produtos:** os teus, ou do Open Food Facts por nome e código de barras.
-- **Evolução** por dia, semana e mês, com a média dos dias concluídos.
+- **Evolução** por semana e mês, com a média dos dias terminados.
 
 A app não calcula as tuas necessidades nem recomenda dietas.
 
 ## Treino e corpo
 
-- **Treinos:** sugere os valores da última vez, separa aquecimentos, conta o
-  descanso e assinala cargas novas. A passadeira regista minutos e quilómetros;
-  a prancha, segundos.
-- **Rotina:** um modelo por dia da semana e planos de 4, 8 ou 12 semanas no calendário.
-- **Exercícios:** catálogo em português com pesquisa, filtros por grupo muscular,
-  histórico e máximo estimado para 1 repetição. Podes criar os teus.
-- **Corpo:** tendência do peso, gordura corporal, IMC e perímetros.
-- **Relatório semanal:** na app e, se quiseres, por email.
+- **Treinos:** sugere os valores da última vez (ou da última semana normal),
+  separa aquecimentos, conta o descanso, assinala cargas novas e pergunta antes
+  de gravar um peso improvável. A passadeira regista minutos e quilómetros; a
+  prancha, segundos.
+- **Rotina:** um modelo por dia da semana e planos de 4, 8 ou 12 semanas no
+  calendário. «Fazer hoje» recupera um dia falhado.
+- **Exercícios:** catálogo em português, explicado, com pesquisa, filtros por
+  grupo muscular, histórico e máximo estimado para 1 repetição. Podes criar os teus.
+- **Corpo:** tendência do peso, gordura corporal, IMC e perímetros, com medições
+  que podes corrigir.
+- **Relatório semanal:** treinos, séries por músculo, alimentação e corpo, na app
+  e, se quiseres, por email.
 - **Pouca rede:** os rascunhos de treinos e medidas ficam no telemóvel até os guardares.
 
 Cada conta só vê os seus dados.
@@ -149,6 +167,7 @@ reais. Antes de mexer em dados de produção, lê [backup e restauro](docs/BACKU
 Cada alteração entra por PR e só é integrada com os testes a passar. Começa por
 [CONTRIBUTING.md](CONTRIBUTING.md), que explica também como lançar uma versão.
 Para comunicar uma falha de segurança, segue o [SECURITY.md](SECURITY.md).
+As fontes de terceiros usadas na app estão em [CREDITOS.txt](CREDITOS.txt).
 
 ## Mais documentação
 

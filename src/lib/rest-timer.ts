@@ -11,7 +11,7 @@ export const FINISHED_VISIBLE_MS = 5 * 60_000;
 const LATE_SESSION_MS = 6 * 60 * 60_000;
 
 /** Whether a workout of `date` can be under way: otherwise nobody is resting. */
-export function isTrainingDay(date: string, now: number): boolean {
+export function isTrainingDay(date: string, now = Date.now()): boolean {
   return (
     date === lisbonDateKey(new Date(now)) ||
     date === lisbonDateKey(new Date(now - LATE_SESSION_MS))
@@ -30,6 +30,10 @@ export type RestTimer = {
   duration: number;
   /** Start by itself when a set is confirmed. */
   autoStart: boolean;
+  /** Last length chosen for each exercise, by ID. */
+  byExercise?: Record<string, number>;
+  /** Last length chosen for any of them: what the others start with. */
+  chosen?: number;
 };
 
 export const DEFAULT_REST: RestTimer = {
@@ -49,8 +53,39 @@ export function isRestTimer(value: unknown): value is RestTimer {
       (Number.isFinite(timer.deadline) && timer.deadline > 0)) &&
     seconds(timer.remaining) &&
     seconds(timer.duration) &&
-    typeof timer.autoStart === "boolean"
+    typeof timer.autoStart === "boolean" &&
+    (timer.chosen === undefined || seconds(timer.chosen)) &&
+    (timer.byExercise === undefined ||
+      (typeof timer.byExercise === "object" &&
+        timer.byExercise !== null &&
+        Object.values(timer.byExercise).every(seconds)))
   );
+}
+
+/** With the length of `exerciseId`. A rest going on or paused is not changed. */
+export function restOf(
+  timer: RestTimer,
+  exerciseId: number | undefined,
+  now: number,
+): RestTimer {
+  if (restView(timer, now).phase !== "idle") return timer;
+  const duration =
+    timer.byExercise?.[exerciseId ?? ""] ?? timer.chosen ?? timer.duration;
+  return { ...timer, deadline: null, duration, remaining: duration };
+}
+
+/** The length somebody picked, for this exercise and for those without one. */
+export function rememberRest(
+  timer: RestTimer,
+  exerciseId: number | undefined,
+): RestTimer {
+  const { duration, byExercise } = timer;
+  return {
+    ...timer,
+    chosen: duration,
+    byExercise:
+      exerciseId == null ? byExercise : { ...byExercise, [exerciseId]: duration },
+  };
 }
 
 export function restView(timer: RestTimer, now: number) {

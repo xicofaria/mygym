@@ -17,6 +17,10 @@ export const exerciseInputSchema = z.object({
   equipment: z.enum(["", ...EQUIPMENT]).optional(),
   measure: z.enum(MEASURES).optional(),
 });
+/** On the field, instead of the browser's own message. */
+export const exerciseNameRule = (value: string): string | null =>
+  value.trim() ? null : "Escreve o nome do exercício.";
+
 type Searchable = {
   id: number;
   /** Null in the common catalogue. */
@@ -26,7 +30,10 @@ type Searchable = {
   aliases?: string;
   equipment?: string;
 };
-export type SearchableExercise = Searchable & { measure: Measure };
+export type SearchableExercise = Searchable & {
+  measure: Measure;
+  description?: string;
+};
 export function normalizeSearch(value: string) {
   return value
     .normalize("NFD")
@@ -56,42 +63,73 @@ export function labelOwnDuplicates<T extends Searchable>(
 }
 
 /**
- * Everyday words the catalogue does not use, by muscle group or, where a group
- * is too broad, by movement. Movements are matched against normalized names and
- * aliases, so private and legacy exercises are found too.
+ * Everyday words the catalogue does not use, by muscle group, by equipment or,
+ * where those are too broad, by movement. Movements are matched against normalized
+ * names and aliases, so private and legacy exercises are found too. `english` only
+ * matches whole words once complete: inside others, "back" finds kickbacks, "run"
+ * finds crunches and "lats" finds laterals.
  */
-const MUSCLE_SYNONYMS: readonly {
-  words: string;
+type Synonyms = {
+  words?: string;
+  english?: string;
   group?: string;
+  equipment?: (typeof EQUIPMENT)[number];
   movement?: RegExp;
-}[] = [
-  { group: "Peito", words: "peitoral" },
-  { group: "Costas", words: "dorsal dorsais" },
-  { group: "Lombar", words: "costas" },
-  { group: "Ombros", words: "deltoides" },
-  { group: "Bíceps", words: "braços" },
-  { group: "Tríceps", words: "braços" },
-  { group: "Antebraço", words: "braços" },
-  { group: "Pernas", words: "coxas" },
-  { group: "Glúteos", words: "nádegas" },
-  { group: "Gémeos", words: "panturrilhas barriga da perna" },
-  { group: "Abdominais", words: "barriga abs core" },
+};
+const MUSCLE_SYNONYMS = ([
+  { group: "Peito", words: "peitoral", english: "chest pecs" },
+  { group: "Costas", words: "dorsal dorsais", english: "back upper lats" },
+  { group: "Lombar", words: "costas", english: "back lower" },
+  { group: "Ombros", words: "deltoides", english: "shoulders shoulder delts" },
+  { group: "Bíceps", words: "braços", english: "arms arm" },
+  { group: "Tríceps", words: "braços", english: "arms arm" },
+  { group: "Antebraço", words: "braços", english: "forearms forearm" },
+  { group: "Pernas", words: "coxas", english: "legs leg thighs thigh" },
+  { group: "Glúteos", words: "nádegas rabo", english: "glutes glute butt" },
+  { group: "Gémeos", words: "panturrilhas", english: "calves calf" },
+  { group: "Abdominais", words: "barriga abs core", english: "stomach belly" },
+  { equipment: "Máquina", words: "machine" },
+  { equipment: "Polia / cabo", words: "cable pulley" },
+  { equipment: "Barra", words: "barbell" },
+  { equipment: "Halteres", words: "dumbbells" },
+  { equipment: "Peso corporal", words: "bodyweight" },
   {
     movement:
-      /agachamento|squat|prensa de pernas|leg press|extensao de (pernas|quadri)|leg extension|afundos|lunge/,
+      /agachamento|squat|prensa de pernas|leg press|extensao de (pernas|quadri)|leg extension|afundos|lunge|subidas? ao banco|step up/,
     words: "quadríceps quadricípites",
+    english: "quads",
   },
   {
     movement:
       /peso morto|deadlift|\brdl\b|femoral|flexao de pernas|leg curl|hamstring/,
     words: "isquiotibiais posterior da coxa",
+    english: "hamstrings hamstring",
   },
-  { movement: /\badut|adductor/, words: "interior da coxa" },
-].map(({ group, movement, words }) => ({
+  // The hips lift it, so its group is "Pernas"; the back still gets tired.
+  { movement: /peso morto|deadlift/, words: "lombar costas" },
+  { movement: /\badut|adductor/, words: "interior da coxa", english: "inner thighs thigh" },
+  { movement: /hip thrust|elevacao da anca/, words: "ponte" },
+  { movement: /puxada|pulldown|pull up|elevacoes na barra|remada/, words: "puxar" },
+  { movement: /remada|\bremo\b|\brow/, words: "remar", english: "row rowing" },
+  { movement: /abertura|\bfly\b|crossover/, english: "flies flyes" },
+  { movement: /elevac(ao|oes) latera|lateral raise/, english: "side" },
+  { movement: /prancha lateral|side plank/, words: "oblíquos obliques" },
+  { movement: /encolhimento|shrug/, words: "trapézio traps" },
+  { movement: /caminhada|passadeira|treadmill/, words: "andar caminhar", english: "walk walking" },
+  { movement: /corrida|passadeira|treadmill/, words: "correr", english: "run running" },
+  { movement: /bicicleta|\bbike\b/, words: "pedalar", english: "cycling" },
+  {
+    movement: /aula de grupo/,
+    words: "zumba yoga ioga pilates aeróbica localizada hiit bodypump",
+  },
+] as Synonyms[]).map(({ group, equipment, movement, words = "", english = "" }) => ({
   group: group && normalizeSearch(group),
+  equipment,
   movement,
   words: normalizeSearch(words),
+  english: english.split(" ").filter(Boolean),
 }));
+const ENGLISH_WORDS = new Set(MUSCLE_SYNONYMS.flatMap(({ english }) => english));
 
 /** "posterior da coxa" is about the nouns; "da" alone rules out good results. */
 const CONNECTIVES = new Set(
@@ -100,7 +138,9 @@ const CONNECTIVES = new Set(
 
 /** Good enough to make "abdominal" and "abdominais" the same search. */
 function singular(word: string) {
+  if (word === "ups") return "up";
   if (word.length <= 3 || word.endsWith("ss")) return word;
+  if (/(ch|sh|ss)es$/.test(word)) return word.slice(0, -2);
   return word
     .replace(/ais$/, "al")
     .replace(/oes$/, "ao")
@@ -113,22 +153,40 @@ export function matchesExercise(exercise: Searchable, search: string) {
   if (!search.trim()) return true;
   const group = normalizeSearch(formatMuscleGroup(exercise.muscleGroup ?? ""));
   const names = normalizeSearch(`${exercise.name} ${exercise.aliases ?? ""}`);
+  const synonyms = MUSCLE_SYNONYMS.filter(
+    (entry) =>
+      entry.group === group ||
+      (entry.equipment && entry.equipment === exercise.equipment) ||
+      entry.movement?.test(names),
+  );
   const text = [
     names,
     normalizeSearch(`${exercise.equipment ?? ""} ${exercise.muscleGroup ?? ""}`),
     group,
-    ...MUSCLE_SYNONYMS.filter(
-      (entry) =>
-        entry.group === group || entry.movement?.test(names),
-    ).map((entry) => entry.words),
+    ...synonyms.map((entry) => entry.words),
   ].join(" ");
   // The original stays next to the singular: a word still being typed
   // ("elevaco…") must not lose its results half way.
-  const haystack = `${text} ${text.split(/[\s,]+/).map(singular).join(" ")}`;
+  const words = text.split(/[\s,]+/);
+  const haystack = `${text} ${words.map(singular).join(" ")}`;
+  const english = synonyms.flatMap((entry) => entry.english);
+  // "pushup" and "skullcrusher" are as common as the spaced forms.
+  const joined = names.replace(/ /g, "");
+  const matches = (term: string) => {
+    if (ENGLISH_WORDS.has(term)) return english.includes(term) || words.includes(term);
+    return (
+      haystack.includes(term) ||
+      (term.length >= 4 && english.some((word) => word.startsWith(term))) ||
+      (term.length >= 5 && joined.includes(term))
+    );
+  };
 
-  const terms = normalizeSearch(search).split(/\s+/);
+  const terms = normalizeSearch(search)
+    // The calf, not the belly, which is what "barriga" alone asks for.
+    .replace(/barrigas? das? pernas?/, "panturrilha")
+    .split(/\s+/);
   const meaningful = terms.filter((term) => !CONNECTIVES.has(term));
   return (meaningful.length > 0 ? meaningful : terms).every(
-    (term) => haystack.includes(term) || haystack.includes(singular(term)),
+    (term) => matches(term) || (!ENGLISH_WORDS.has(term) && matches(singular(term))),
   );
 }

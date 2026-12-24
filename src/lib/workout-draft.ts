@@ -10,6 +10,8 @@ type WorkoutDraft = {
   date: string;
   notes: string;
   suggestionsDate?: string | null;
+  trustedWeights?: Record<string, number>;
+  name?: string;
   rows: {
     exerciseId: number;
     reps: string;
@@ -32,6 +34,12 @@ type WorkoutDraft = {
 const isOptionalText = (value: unknown) =>
   value === undefined || typeof value === "string";
 
+const isWeights = (value: unknown) =>
+  value === undefined ||
+  (typeof value === "object" &&
+    value !== null &&
+    Object.values(value).every((weight) => typeof weight === "number"));
+
 const isOldSet = (old: unknown) => {
   if (typeof old !== "object" || old === null) return false;
   const { reps, weight, durationS, distanceM } = old as Partial<SetValues>;
@@ -50,6 +58,8 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
   // rejecting it here would delete the very data the person needs to correct.
   return typeof draft.date === "string" &&
     typeof draft.notes === "string" &&
+    isWeights(draft.trustedWeights) &&
+    isOptionalText(draft.name) &&
     Array.isArray(draft.rows) &&
     draft.rows.every(row => row !== null && typeof row === "object" &&
       Number.isSafeInteger(row.exerciseId) && row.exerciseId >= 0 &&
@@ -134,7 +144,7 @@ export function workoutDraftHref(key: string, userId: number): string | null {
 }
 
 export function listWorkoutDrafts(storage: Storage, userId: number) {
-  const drafts: { key: string; href: string; date: string; savedAt: string }[] = [];
+  const drafts: { key: string; href: string; date: string; name?: string; savedAt: string }[] = [];
   try {
     for (const key of Object.keys(storage)) {
       const href = workoutDraftHref(key, userId);
@@ -143,7 +153,7 @@ export function listWorkoutDrafts(storage: Storage, userId: number) {
         const envelope = JSON.parse(storage.getItem(key) ?? "null");
         if (envelope?.version !== 1 || !isWorkoutDraft(envelope.data) ||
           typeof envelope.savedAt !== "string" || !Number.isFinite(Date.parse(envelope.savedAt))) continue;
-        drafts.push({ key, href, date: envelope.data.date, savedAt: envelope.savedAt });
+        drafts.push({ key, href, date: envelope.data.date, name: envelope.data.name, savedAt: envelope.savedAt });
       } catch { /* Ignore malformed local data; never affect another account. */ }
     }
   } catch { /* Storage unavailable: no promise of recovery. */ }

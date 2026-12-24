@@ -1,0 +1,26 @@
+/* The load lands and the bar gives: one movement, once per comparison. */
+@media (prefers-reduced-motion: no-preference) {
+  .load {
+    animation: land 0.45s cubic-bezier(0.5, 0, 0.9, 0.6) backwards;
+  }
+  .bar {
+    animation: bend 0.5s 0.4s ease-out backwards;
+  }
+}
+@keyframes land {
+  from {
+    transform: translateY(-70px);
+    opacity: 0;
+  }
+}
+@keyframes bend {
+  0% {
+    transform: scaleY(0);
+  }
+  45% {
+    transform: scaleY(1.5);
+  }
+  75% {
+    transform: scaleY(0.8);
+  }
+}

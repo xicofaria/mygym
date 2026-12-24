@@ -23,6 +23,8 @@ type ChartLine = {
   color?: string;
   /** Faded dots without a line: raw readings behind a trend. */
   scatter?: boolean;
+  /** Field of each row whose text completes the value in the tooltip. */
+  detailKey?: string;
   /** `false` draws the line alone. */
   dot?: boolean;
 };
@@ -80,7 +82,7 @@ export function ProgressChart({
           <XAxis
             dataKey={xKey}
             hide={minimal}
-            tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+            tick={{ fontSize: 12, fill: "var(--chart-tick)" }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(v: string | number) => fmtShortDate(v)}
@@ -95,7 +97,7 @@ export function ProgressChart({
           <YAxis
             hide={minimal}
             width={52}
-            tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+            tick={{ fontSize: 12, fill: "var(--chart-tick)" }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(v: number) => fmtNumber(v)}
@@ -115,11 +117,15 @@ export function ProgressChart({
               color: "#fafafa",
               fontSize: 12,
             }}
+            // The line colours are too dark to read on this background.
+            itemStyle={{ color: "#fafafa" }}
             labelFormatter={(v) => fmtShortDate(v as string | number)}
-            formatter={(value, name) => [
-              fmtUnit(Number(value), unit, digits),
-              name,
-            ]}
+            formatter={(value, name, item) => {
+              const line = lines.find((l) => l.key === item.dataKey);
+              const detail = line?.detailKey && item.payload[line.detailKey];
+              const text = fmtUnit(Number(value), unit, digits);
+              return [detail ? `${text} · ${detail}` : text, name];
+            }}
           />
           {lines.map((l, i) => (
             <Line

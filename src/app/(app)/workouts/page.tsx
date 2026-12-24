@@ -12,7 +12,7 @@ import {
   type WorkoutWithSets,
 } from "@/lib/workout-queries";
 import { requireUser } from "@/lib/auth";
-import { DayPlans, planTitle } from "@/components/day-plans";
+import { DayPlans, PlanName, planTitle } from "@/components/day-plans";
 import { ExerciseFilter } from "@/components/exercise-filter";
 import { MonthCalendar } from "@/components/month-calendar";
 import { MoreLink } from "@/components/more-link";
@@ -40,9 +40,9 @@ import {
 import { routinePlansEnding } from "@/lib/routine";
 import { groupByMonth } from "@/lib/workout-summary";
 import {
+  headerAction,
   planHref,
   readPositiveInt,
-  registerHref,
   workoutsHref,
 } from "@/lib/workouts-href";
 
@@ -52,6 +52,9 @@ const FIRST_WORKOUTS = 10;
 const MORE_WORKOUTS = 20;
 /** How far ahead "A seguir" looks for the next planned workout. */
 const UPCOMING_DAYS = 14;
+
+const SUBTITLE_LINK =
+  "-my-3 inline-flex min-h-11 items-center font-medium text-indigo-600 dark:text-indigo-400";
 
 type SearchParam = string | string[] | undefined;
 
@@ -120,11 +123,22 @@ export default async function WorkoutsPage({
     (plan) => plan.date.getTime() === dateFromKey(todayKey).getTime(),
   );
   const upcoming = pendingToday.length > 0 ? pendingToday : pendingPlans.slice(0, 1);
-  const register = selectedDate
-    ? `/workouts/new?date=${selectedDate}`
-    : registerHref(pendingToday);
+  const showsNext = !selectedDate && !chosenMonth && !exerciseId;
+  const register = headerAction({
+    selectedDate,
+    todayKey,
+    pending: selectedDate
+      ? dayPlans.filter((plan) => plan.workoutId == null)
+      : pendingToday,
+    plansListed: selectedDate != null || showsNext,
+  });
+  // Done on another day, a plan is no longer something to do on its own.
+  const markedPlans = monthPlans.filter(
+    ({ date, completedOn }) =>
+      !completedOn || completedOn.getTime() === date.getTime(),
+  );
   const planLabels = aggregatePlanLabels(
-    monthPlans.map((plan) => ({
+    markedPlans.map((plan) => ({
       date: plan.date.toISOString().slice(0, 10),
       label: planTitle(plan),
     })),
@@ -147,32 +161,36 @@ export default async function WorkoutsPage({
   );
 
   return (
-    // Read by the app layout, which gives this page two columns' width.
-    <div data-wide className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Treinos"
         subtitle={
-          selectedDate
-            ? `Dia ${fmtDate(dateFromKey(selectedDate))}`
-            : "O teu registo de treinos"
-        }
-        action={
-          <>
-            {/* A selected day swaps "Rotina" for a label as short: one more
-                line here would move the calendar under the finger that tapped it. */}
-            {selectedDate ? (
-              <Link href="/workouts" className="btn-ghost px-3">
+          // The links are here because beside the button they would need a line of
+          // their own on a phone, and choosing a day would then move the calendar
+          // under the finger that tapped it.
+          selectedDate ? (
+            <>
+              Dia {fmtDate(dateFromKey(selectedDate))} ·
+              <Link href="/workouts" className={`${SUBTITLE_LINK} px-1.5`}>
                 Todos
               </Link>
-            ) : (
-              <Link href="/workouts/routine" className="btn-ghost px-3">
-                Rotina
-              </Link>
-            )}
-            <Link href={register} className="btn-primary px-3">
-              + Registar
+            </>
+          ) : (
+            <Link href="/workouts/routine" className={SUBTITLE_LINK}>
+              Rotina e modelos
             </Link>
-          </>
+          )
+        }
+        action={
+          register && (
+            <Link
+              href={register.href}
+              data-register
+              className={`${register.label === "+ Registar" ? "btn-primary" : "btn-ghost"} px-3`}
+            >
+              {register.label}
+            </Link>
+          )
         }
       />
 
@@ -184,7 +202,7 @@ export default async function WorkoutsPage({
             calendar={buildMonthCalendar(
               monthKey,
               monthWorkoutDates,
-              monthPlans.map((plan) => plan.date),
+              markedPlans.map((plan) => plan.date),
             )}
             selectedDate={selectedDate}
             exercise={exerciseId}
@@ -204,7 +222,7 @@ export default async function WorkoutsPage({
             />
           )}
 
-          {!selectedDate && !chosenMonth && !exerciseId && upcoming.length > 0 && (
+          {showsNext && upcoming.length > 0 && (
             <section className="card flex flex-col gap-2 py-3" aria-labelledby="next-plan">
               <h2 id="next-plan" className="stat-label">
                 {pendingToday.length > 0
@@ -213,13 +231,13 @@ export default async function WorkoutsPage({
               </h2>
               {upcoming.map((plan) => (
                 <div key={plan.id} className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <p className="min-w-0 flex-[1_1_8rem] font-semibold text-pretty">
-                    {planTitle(plan)}
-                  </p>
+                  <div className="min-w-0 flex-[1_1_8rem]">
+                    <PlanName plan={plan} />
+                  </div>
                   {pendingToday.length > 0 ? (
-                    <Link href={planHref(plan)} className="btn-ghost shrink-0 px-3">
-                      Registar
-                      <span className="sr-only"> {planTitle(plan)}</span>
+                    <Link href={planHref(plan)} className="btn-primary shrink-0 px-3">
+                      Começar treino
+                      <span className="sr-only">: {planTitle(plan)}</span>
                     </Link>
                   ) : (
                     <Link
@@ -235,7 +253,7 @@ export default async function WorkoutsPage({
             </section>
           )}
 
-          {!selectedDate && !chosenMonth && !exerciseId && (
+          {showsNext && (
             <RoutineEnding
               state={routinePlansEnding(routineEnd)}
               lastDate={routineEnd}
@@ -250,31 +268,36 @@ export default async function WorkoutsPage({
             />
           )}
 
-          {workouts.length === 0 ? (
-            <EmptyState
-              {...(selectedDate
-                ? {
-                    title: "Sem treinos neste dia",
-                    hint: "Podes registar uma sessão nesta data ou voltar ao histórico completo.",
-                    href: register,
-                    cta: "Registar treino",
-                  }
-                : chosenMonth || exerciseId
-                  ? {
-                      title: "Nenhum treino encontrado",
-                      hint: "Escolhe outro mês ou outro exercício, ou volta ao histórico completo.",
-                      href: "/workouts",
-                      cta: "Ver todos os treinos",
-                    }
-                  : {
-                      title: "Ainda não há treinos",
-                      hint: "Toca em + Registar para gravares a tua primeira sessão.",
-                      href: register,
-                      cta: "Registar treino",
-                    })}
-            />
-          ) : selectedDate ? (
-            list(workouts)
+          {selectedDate ? (
+            workouts.length > 0 ? (
+              list(workouts)
+            ) : (
+              // From today on, the form to plan the day is there instead.
+              selectedDate < todayKey &&
+              dayPlans.length === 0 && (
+                <p className="card text-center text-sm font-medium">
+                  Sem treinos neste dia
+                </p>
+              )
+            )
+          ) : workouts.length === 0 ? (
+            showsNext ? (
+              pendingToday.length === 0 && (
+                <EmptyState
+                  title="Ainda não há treinos"
+                  hint="Toca em + Registar para gravares a tua primeira sessão."
+                  href="/workouts/new"
+                  cta="Registar treino"
+                />
+              )
+            ) : (
+              <EmptyState
+                title="Nenhum treino encontrado"
+                hint="Escolhe outro mês ou outro exercício, ou volta ao histórico completo."
+                href="/workouts"
+                cta="Ver todos os treinos"
+              />
+            )
           ) : (
             groupByMonth(workouts).map(({ month, workouts: rows }) => (
               <section key={month} aria-labelledby={`month-${month}`}>

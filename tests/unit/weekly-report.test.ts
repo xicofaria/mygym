@@ -7,13 +7,18 @@ import {
   type TrainingSetRow,
   type WeeklyReportInput,
 } from "../../src/lib/weekly-report";
-import { weeklyReportEmail } from "../../src/lib/weekly-report-text";
+import {
+  loggedDaysBasis,
+  waistText,
+  weeklyReportEmail,
+} from "../../src/lib/weekly-report-text";
 
 const base: WeeklyReportInput = {
   fromKey: "2026-08-31",
   toKey: "2026-09-07",
   sets: [],
   weighIns: [],
+  waist: null,
   intake: [],
   completedDays: [],
   goals: [],
@@ -31,6 +36,7 @@ const row = (
   exerciseId: 1,
   exercise: "Supino plano",
   measure: "load",
+  muscleGroup: "Peito",
   kind: "working",
   weight,
   reps,
@@ -43,7 +49,7 @@ const training = (sets: TrainingSetRow[]) =>
   calculateWeeklyReport({ ...base, sets }).training;
 
 test("counts workouts, not days, and only working sets of the week", () => {
-  const { workouts, sets, volume } = training([
+  const { workouts, sets } = training([
     row(1, "2026-08-31", 50, 10),
     row(1, "2026-08-31", 20, 10, { kind: "warmup" }),
     row(2, "2026-08-31", 100, 5),
@@ -52,7 +58,7 @@ test("counts workouts, not days, and only working sets of the week", () => {
     row(98, "2026-08-30", 999, 1),
     row(99, "2026-09-07", 999, 1),
   ]);
-  assert.deepEqual({ workouts, sets, volume }, { workouts: 3, sets: 2, volume: 1000 });
+  assert.deepEqual({ workouts, sets }, { workouts: 3, sets: 2 });
 });
 
 /** Three workouts before the week, which is when records start to count. */
@@ -117,7 +123,7 @@ test("new loads lead, then the biggest relative gain", () => {
 
 const cardio = { exerciseId: 9, exercise: "Passadeira", measure: "cardio" } as const;
 
-test("cardio has its own line and is neither a record, a set nor volume", () => {
+test("cardio has its own line and is neither a record nor a set", () => {
   const week = training([
     row(1, "2026-08-01", 0, 0, { ...cardio, durationS: 600 }),
     row(2, "2026-09-01", 0, 0, { ...cardio, durationS: 1800, distanceM: 5000 }),
@@ -126,7 +132,6 @@ test("cardio has its own line and is neither a record, a set nor volume", () => 
     row(3, "2026-09-02", 50, 10),
   ]);
   assert.equal(week.sets, 1);
-  assert.equal(week.volume, 500);
   assert.equal(week.workouts, 2);
   assert.deepEqual(week.records, []);
   assert.deepEqual(week.cardio, { sessions: 2, durationS: 3300, distanceM: 6400 });
@@ -139,7 +144,7 @@ test("repetitions typed for cardio count as a workout and are not added up", () 
   ]);
   assert.deepEqual(
     { ...week, records: week.records.length },
-    { workouts: 1, sets: 0, volume: 0, cardio: null, records: 0 },
+    { workouts: 1, sets: 0, cardio: null, records: 0, muscles: [], previousCardio: null },
   );
 });
 
@@ -150,8 +155,6 @@ test("averages use completed days only and say how many", () => {
       { dateKey: "2026-08-31", kcal: 1500, proteinG: 100 },
       { dateKey: "2026-08-31", kcal: 700, proteinG: 40 },
       { dateKey: "2026-09-01", kcal: 2600, proteinG: 90 },
-      // Coffee without a protein value hides nothing.
-      { dateKey: "2026-09-01", kcal: 0, proteinG: null },
       // Completed, but one food has no protein value.
       { dateKey: "2026-09-02", kcal: 1800, proteinG: 120 },
       { dateKey: "2026-09-02", kcal: 300, proteinG: null },
@@ -226,7 +229,13 @@ test("the email carries the same figures as the page and skips what is missing",
   const { text } = weeklyReportEmail(
     calculateWeeklyReport({
       ...base,
-      sets: [...past(70, 8), row(9, "2026-09-01", 70, 9)],
+      sets: [
+        ...past(70, 8),
+        row(8, "2026-08-26", 60, 8, { exerciseId: 2, muscleGroup: "Dorsal" }),
+        row(8, "2026-08-26", 60, 8, { exerciseId: 2, muscleGroup: "back" }),
+        row(9, "2026-09-01", 70, 9),
+      ],
+      waist: { cm: 88.5, previous: { cm: 89, dateKey: "2026-08-20" } },
       weighIns: [
         { dateKey: "2026-08-25", kg: 82 },
         { dateKey: "2026-08-27", kg: 82 },
@@ -241,10 +250,11 @@ test("the email carries the same figures as the page and skips what is missing",
     text.replaceAll("\u00a0", " "),
     [
       "Olá Ana, o teu resumo da semana passada (31 ago. – 6 set.):",
+      "1 treino · peso médio −0,5 kg",
       "",
-      "- Treinos: 1 (1 série)",
-      "- Volume: 630 kg (peso × repetições, sem aquecimentos)",
+      "- Séries por músculo, com a semana anterior entre parênteses: Peito 1 (0), Costas 0 (2)",
       "- Peso: média de 81,5 kg, menos 0,5 kg do que na semana anterior (−0,6 %)",
+      "- Cintura: 88,5 cm, menos 0,5 cm do que em 20/08",
       "",
       "Recordes:",
       "- Supino plano: 70 kg × 9 (mais 1 repetição)",
@@ -276,7 +286,73 @@ test("the email of a cardio week says what was done and never 0 kg", () => {
   );
   assert.match(
     text.replaceAll("\u00a0", " "),
-    /- Treinos: 1\n- Cardio: 1 sessão · 25 min · 3,2 km\n/,
+    /\n1 treino · 25 min de cardio\n\n- Cardio: 1 sessão · 25 min · 3,2 km\n/,
   );
   assert.ok(!text.includes("0\u00a0kg"));
+});
+
+test("sets by muscle stand beside the whole week before, without warm-ups or cardio", () => {
+  const { muscles, previousCardio } = training([
+    row(1, "2026-08-23", 50, 8),
+    row(2, "2026-08-24", 50, 8, { muscleGroup: "Dorsal" }),
+    row(2, "2026-08-30", 50, 8, { muscleGroup: null }),
+    row(2, "2026-08-30", 0, 0, { ...cardio, durationS: 1800 }),
+    row(3, "2026-08-31", 50, 8, { muscleGroup: "Costas" }),
+    row(3, "2026-08-31", 20, 8, { kind: "warmup" }),
+    row(3, "2026-09-06", 50, 8, { muscleGroup: "Dorsal" }),
+    row(3, "2026-09-06", 50, 8),
+  ]);
+  assert.deepEqual(muscles, [
+    { group: "Costas", sets: 2, previousSets: 1 },
+    { group: "Peito", sets: 1, previousSets: 0 },
+    { group: "Outros", sets: 0, previousSets: 1 },
+  ]);
+  assert.equal(previousCardio?.durationS, 1800);
+});
+
+test("the running week counts its days so far", () => {
+  const { days } = calculateWeeklyReport({ ...base, toKey: "2026-09-02" });
+  assert.equal(loggedDaysBasis(days), "de 2 dias até hoje");
+  assert.equal(loggedDaysBasis(1), "de 1 dia até hoje");
+  assert.equal(loggedDaysBasis(calculateWeeklyReport(base).days), "de 7");
+});
+
+test("an average is rounded once, like the diary", () => {
+  const { nutrition } = calculateWeeklyReport({
+    ...base,
+    intake: [{ dateKey: "2026-08-31", kcal: 2177.46, proteinG: 72.46 }],
+    completedDays: ["2026-08-31"],
+  });
+  assert.deepEqual([nutrition.kcalAvg, nutrition.proteinAvg], [2177, 72]);
+});
+
+test("kcal are whole per entry, and protein is judged before rounding", () => {
+  const entry = (date: string, kcal: number, protein: number | null) =>
+    entryIntake({
+      date,
+      quantity: 100,
+      snapshot: JSON.stringify({ nutrients: { kcal, protein } }),
+    });
+  const { nutrition } = calculateWeeklyReport({
+    ...base,
+    intake: [
+      // Shown as 101 + 101, so the day is 202, not 201.
+      entry("2026-08-31", 100.5, 10),
+      entry("2026-08-31", 100.5, 10),
+      // Coffee without a protein value hides nothing.
+      entry("2026-08-31", 0, null),
+      entry("2026-09-01", 299, 20),
+      // Shown as 0 kcal, but it has energy: the protein stays unknown.
+      entry("2026-09-01", 0.4, null),
+    ],
+    completedDays: ["2026-08-31", "2026-09-01"],
+  });
+  const { kcalAvg, proteinAvg, proteinDays } = nutrition;
+  assert.deepEqual([kcalAvg, proteinAvg, proteinDays], [251, 20, 1]);
+});
+
+test("a waist measurement alone is worth a report", () => {
+  const report = calculateWeeklyReport({ ...base, waist: { cm: 90, previous: null } });
+  assert.equal(isEmptyWeek(report), false);
+  assert.equal(waistText(report.waist!), "90\u00a0cm");
 });

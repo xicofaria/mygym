@@ -11,11 +11,16 @@ estão em [AGENTS.md](../AGENTS.md).
 - Legacy exercises have no recorded creator and remain common/read-only; preserve
   their IDs, metadata, decimal sets and plan/template links. Seed missing defaults
   once in the migration without overwriting existing metadata.
-- The base catalogue is defined only by migrations (0011: 66 movements), never by
+- The base catalogue is defined only by migrations (0011 and 0016: 82 movements), never by
   the seed script or runtime metadata. Names are the ones used in Portuguese gyms;
   English names and variants are aliases, and no name or alias repeats across
   entries. `muscle_group` and the optional `secondary_muscle_group` use
   `MUSCLE_GROUP_SUGGESTIONS`. Rename base entries in place: IDs carry the history.
+  A legacy common entry already named like a movement stands in for it: fill only
+  what it is missing, never add a second one.
+- `exercises.description` is one or two short sentences in pt-PT for every base
+  entry, including the nine that people added by hand before 0008 (0016 matches them by name): how it is done, then what it trains. Private exercises have none. The
+  exercise page shows it all; the list shows the first sentence, only in "Bons para começar".
 - Assisted machines (pull-ups, dips) stay out of the base catalogue: their kg are help, so records and 1RM would read backwards.
 - A base exercise can gain a name an account already uses privately. Never merge
   or rename the private one: `selectableExercises` leaves the base entry out of
@@ -54,7 +59,17 @@ estão em [AGENTS.md](../AGENTS.md).
   through it too before BMI: an implausible one is ignored, never displayed.
 - Weight change compares two 7-day averages, each with weigh-ins on at least two
   different days. Readings on one day are averaged into one; days without a reading
-  are never filled in. When a week is short, say what is missing, not a number.
+  are never filled in. When a week is short, say how often to weigh in, not a number.
+- Only waist and body fat changes are coloured. Weight, chest, arm, thigh and hips are
+  neutral: they also shrink when someone loses weight on purpose.
+- `updateBodyMetric` validates like creation, writes only a row of the session user and
+  replaces it whole: a blank field is erased.
+- Two questions, asked by the client only (`src/lib/body-measurements.ts`): a doubtful
+  weight and a day that already has a measurement. A weight is doubtful when it is more
+  than 10 % away from the last one in the 90 days before it or, with none there, below
+  35 kg or above 250 kg. It is asked wherever a weight is saved, the Início card
+  included; an edit that leaves the weight alone is not asked. "Alterar" writes what was typed over the latest one of that day and keeps
+  the rest; "Guardar outra" adds a second one, which stays valid.
 
 ## Workout input
 
@@ -71,7 +86,10 @@ estão em [AGENTS.md](../AGENTS.md).
 - Suggestions come from the last session of the exercise strictly before the
   workout date, never from the workout being edited, one row per set with
   warm-ups kept as warm-ups. "Última vez" lists its working sets only and skips
-  sessions with nothing but warm-ups. Effort (`rir`) is never suggested or copied
+  sessions with nothing but warm-ups. When the best set of that session (weight ×
+  repetitions as in Epley) is over 10% below the best of the 6 weeks before it, the
+  last normal session is suggested instead and both lines are shown ("mais leve", or
+  "poucas repetições" when its heaviest set was no lighter; "Antes disso"). A third light session in a row is the new normal. Effort (`rir`) is never suggested or copied
   to the next set.
 - Every suggestion has a `source`. `last` follows the date and the exercise;
   `repeat` (the workout being repeated) and `adjusted` (a suggestion changed
@@ -84,6 +102,21 @@ estão em [AGENTS.md](../AGENTS.md).
   (`workout/carry-weight.ts`), extra load included. It is worked out on every change:
   correcting the set corrects them, clearing it brings their suggestion back. Warm-ups,
   earlier sets, ticked or typed weights and sets planned with another weight never change.
+- A `load` weight above 1.5× the best one ever logged in that exercise is asked about
+  ("375 kg?", "Corrigir" / "Está certo") on ✓, "Marcar todas", "+ Adicionar série" and
+  save. Extra load of `reps` work is asked about ("50 kg de peso extra?") only when it is
+  also more than 10 kg above the best. Without history nothing is asked. The answer goes in the draft
+  (`trustedWeights`) and is not asked again up to that weight; it is only a client
+  question, the server keeps its limits.
+- "Treinei!" asks one thing at a time (`workout/questions.ts`), in this order: with more
+  sets to do than done, "Já acabaste o treino?" (new workouts only); repetitions typed
+  over an extra load in grey, "fizeste com +5 kg?", once per exercise; an unlikely
+  weight. Fields with errors come first, and closing a question saves nothing.
+- A date after today (Europe/Lisbon) shows why under the field and is not sent.
+  It is not refused while typing: a day is typed before its month.
+- An open plan is completed whatever the date of the workout. `?plan=<id>&today=1`
+  starts today for a plan of another day; a plan or date still to come always starts
+  today. The draft keeps the scope of the plan's own day, so it is found either way.
 - "Marcar todas como feitas" does what ✓ does in each set, half-typed ones included. A
   set with a value missing stays unticked with its error, and the button stays.
 - Changing the date drops `last` suggestions at once, so ✓ can never confirm a
@@ -96,7 +129,8 @@ estão em [AGENTS.md](../AGENTS.md).
   with the values of the set above, always as a working set. On screen working sets
   are numbered 1..n per exercise and warm-ups show "Aquec." without a number.
 - The interface never says "RIR": it asks "Quantas repetições ainda conseguias
-  fazer?" in the options of a working set and shows "sobram 2" on the row.
+  fazer?" in the options of a working set and shows "Ainda conseguias mais 2
+  repetições" below the row.
   Marking a set as warm-up clears it.
 - Nothing in the form submits it: Enter moves to the next field and only the
   save button saves.
@@ -106,10 +140,19 @@ estão em [AGENTS.md](../AGENTS.md).
 - Choosing exercises alone does not create a draft; doing, typing or changing
   the date does.
 - Disable all set/date/exercise editing during submission. Sets exist
-  only for a chosen exercise: "+ Adicionar outro exercício" opens the choice, with
-  nothing selected, and an empty workout shows only that choice. Older drafts lose
-  their blank sets without an exercise, never typed ones.
-- Leaving the workout or body form keeps the local draft; discarding
+  only for a chosen exercise: "Escolher exercício", "+ Adicionar outro exercício" and
+  "Trocar" open the same sheet as the templates (`template-exercise-sheet.tsx`).
+  Older drafts lose their blank sets without an exercise, never typed ones.
+- An exercise already in the workout is marked "Já está neste treino", and choosing it
+  (list or photo, new or "Trocar") goes to its block and changes nothing. Cardio is the
+  exception: two entries on one machine are two efforts.
+- One exercise is in use: the last one touched, or the first with something to do
+  (`workout/block-in-use.ts`). Only it has ± buttons, and a finished one folds to one
+  line once another is in use, never under the finger. What folds above keeps the
+  touched block in place, by hand: Safari has no scroll anchoring.
+- The choice of a template disappears once there are sets started.
+- Leaving the workout or body form keeps the local draft (the body form has no button
+  for it and says nothing); discarding
   modified input requires confirmation. Do not claim preservation when storage fails.
 - Recovery (Início and Treinos) lists only the session user's local keys,
   preserving their date/template/plan/repeat context. Its links carry `resume=1`,
@@ -118,17 +161,26 @@ estão em [AGENTS.md](../AGENTS.md).
 - A draft outlives its plan and its template: once either is deleted, resuming opens
   it with its content and without a plan. Saving with a plan that no longer exists
   (deleted while the form was open) saves the workout unlinked.
+- No workout can be saved on a day still to come (Lisbon), new or edited. One already
+  stored there can be edited once its date is corrected.
+- A workout completes the plan it was opened from whatever its date, and keeps it when
+  its date is edited. Only deleting the workout makes the plan pending again.
+- `workouts.title` is written once, on creation, by the server: the name of the
+  `templateId` sent, if it belongs to the session user, or else of the plan's template.
+  Client text is never accepted. A template that is gone leaves the workout unnamed
+  instead of refusing it; renaming or deleting one later changes no workout.
 - A plan already completed by another workout: the draft is saved unlinked when both
   carry a `submission_id`, because two different ids prove it is not a retry. When
-  either has none (saved or sent by an older version) a duplicate is likely, so it is
-  refused, and the message says that changing the date keeps the workout.
+  either has none (saved or sent by an older version) and both are on the same day, a
+  duplicate is likely, so it is refused, and the message says that changing the date keeps the workout.
 - `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
   0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
   the form and every submitted entry must carry both, or editing would erase them.
 - Each row carries the `measure` of its exercise, which decides its fields
   (`workout/set-fields.ts`): `reps` asks for repetitions first and an optional extra
   load, `time` for seconds, `cardio` for minutes and an optional distance. An empty
-  optional field in a done set means none, whatever was suggested in grey.
+  optional field in a done set means none, whatever was suggested in grey. One typed but
+  never ticked is asked about on save; "+ Adicionar série" ticks it like ✓ does.
 - Cardio has no sets: one entry is one block, even twice in a row on one machine, with
   no number, warm-up, effort, "+ Adicionar série" or automatic rest. A block takes one
   entry of the last session. Warm-up and effort are not offered for `time` either.
@@ -140,7 +192,8 @@ estão em [AGENTS.md](../AGENTS.md).
 - Changing the exercise of a block with typed or ticked sets always asks: "Juntar X"
   keeps them and opens X in a block below, dropping only pending suggestions; "Era X"
   moves them to X, or discards them when X is logged in another form, and says so.
-  A photo always opens its own block, so it never moves a set.
+  A photo never moves a set. With no history to suggest, the new exercise opens with as
+  many blank sets as there were working sets still to do.
 - Editing a template keeps its ID and replaces its ordered list in one transaction,
   after checking owner and `visibleExercises`. Logged workouts hold their own sets
   and never change; plans keep their row and start from the list as it is on the day.
@@ -148,15 +201,22 @@ estão em [AGENTS.md](../AGENTS.md).
   A group selector updates that block only.
 - Rest timer uses a user-scoped absolute deadline in localStorage and never
   saves or mutates workout sets. Use elapsed wall time, not interval counts.
-  Confirming a set starts it unless the person turned that off, and only when
+  Confirming a working set starts it (never a warm-up) unless the person turned that off, and only when
   the workout date is today, or yesterday until 6:00 for a session that crossed
-  midnight. Vibration only where the browser supports it.
+  midnight; on any other date the timer is not shown. The last length chosen is kept
+  per exercise, on this device and account; an exercise without one gets the last
+  chosen for any. Vibration only where the browser supports it.
 - A private exercise with the name of a common one is shown as "Nome (meu)" in
   pick lists (`labelOwnDuplicates`); stored names never change.
 - Catalogue search includes aliases, equipment and translated muscle groups.
   It ignores accents, hyphens, plurals and connectives ("de", "da"). Everyday muscle
   words ("costas", "quadríceps", "posterior da coxa") live in `MUSCLE_SYNONYMS`, by group
   or movement: as aliases they would repeat across entries and feed AI matching.
+  So do the verbs ("andar", "remar") and the class names ("zumba", "yoga"). Deadlifts
+  belong to "Pernas" and are still found by "lombar" and "costas".
+  English works the same way: muscle and equipment words ("chest", "calves", "dumbbells"),
+  plurals and joined names ("push ups", "pullup"). A complete English word only
+  matches whole words, so "back" does not list kickbacks.
 
 ## Exercise measures
 
@@ -184,7 +244,7 @@ estão em [AGENTS.md](../AGENTS.md).
   exercise later becomes `time`, and vice versa.
 - Migration 0014 classified the base catalogue (5 `cardio`, 1 `time`, 6 `reps`) and made
   private exercises whose group is "Cardio" (any case, trimmed) `cardio`. Every other
-  private exercise stayed `load`. New ones start from `suggestMeasure`; the person has
+  private exercise stayed `load`. Migration 0016 added 3 `cardio`, 1 `time` and 1 `reps`. New ones start from `suggestMeasure`; the person has
   the last word, also for AI suggestions, whose contract with the model has no measure.
 - Every screen writes sets with `src/lib/set-text.ts`: ", " between sets, " · " inside one.
 - The muscle group of a private exercise is chosen from a list. Free text saved before
@@ -226,7 +286,7 @@ the client, one per intention to save, unique per account.
 - `src/lib/records.ts` is the only definition of a record, for the workouts list, the
   exercise page, the dashboard, the weekly report and its email. `findRecord` needs at
   least 3 earlier workouts of the exercise with comparable sets and returns at most one:
-  - `load`: more weight than any earlier set, with 3 or more repetitions;
+  - `load`: more weight than any earlier set, even for a single repetition;
   - `reps`: more repetitions with the heaviest load already used, never with a lighter
     one. Bodyweight work also has it without extra load;
   - `time`: the longest hold, by 5 s or more.
@@ -243,17 +303,59 @@ the client, one per intention to save, unique per account.
   the body is part of the load and its weight is not in the set. In `time` the longest
   set is the record. `cardio` has no records, sets or volume: it counts as a workout and
   has its own totals line (sessions, duration, distance). No screen shows "0 kg".
+- The report opens with one line: workouts, cardio time and the change in average weight,
+  leaving out what does not exist. Instead of volume, which adds a leg press to a lateral
+  raise, it shows working sets by main muscle group beside the whole week before; cardio
+  also names the week before. Volume stays on the exercise page.
+- The chart of `reps` exercises splits into "Sem peso extra" and "Com peso extra" once any
+  session has extra load (`repsByLoad`); the tooltip gives the kg.
 - Calorie and protein averages use only completed days with intake and always state how
   many. A day with any food of unknown protein leaves the protein average, except foods
   with 0 kcal (water, coffee), whose missing protein counts as 0. A day with an unreadable
   food snapshot is logged but never complete; it must not break the report. The goal shown
   is the one in force on the last day of the week, even with no completed day; each
   day is judged against the goal of that day.
-- Logged days are shown as "n de 7", without judging. Weight compares weekly averages
+- Kcal are whole per entry (`entryKcal`), as in the diary and Evolução; averages are
+  rounded once, to whole kcal and grams. "0 kcal" is judged before that rounding.
+- Logged days are shown as "n de 7", or "n de 2 dias até hoje" while the week is running,
+  without judging. The waist compares the last measurement of the week with the last one
+  before it, whose date is named. Weight compares weekly averages
   through `weeklyWeightChange`, never two isolated weigh-ins, and has no good/bad colour.
   The report compares calendar weeks; dashboard and Corpo compare the last 7 days with the
   7 before, so both can differ and each text names its window.
 - The email links to `/relatorios?semana=<Monday>`, so it opens the same week later on.
+
+## Finished workout and sharing
+
+`/workouts/<id>/treinei` tells a saved workout as something to be proud of. It is worked
+out from the stored sets on every visit, so it also exists for old workouts, and only for
+their owner (anyone else gets "not found").
+
+- The total is `setsVolume`: repetitions × load as recorded, without warm-ups. It is never
+  more than what was lifted. Dumbbells are recorded "por halter" and lunges "por perna", and
+  the total counts one of each, because the set does not say how many were used. The
+  extra load of `reps` and `time` work is left out, as in every volume of the app.
+  Decimals are dropped, not rounded.
+- `src/lib/lifted-comparison.ts` holds the things to compare with, their typical weights
+  and where each came from. A total is told as a count up to 20% below it, or as "quase"
+  within 7% above it; beyond the table, as "mais de". Never as more than was lifted.
+  Halves exist only for objects. The workout ID picks the first comparison, so a
+  reload repeats it and the next workout tells another.
+- With load and cardio in the same workout, the cardio time leads the counts line
+  ("45 min de cardio · 2 exercícios · 1 série").
+- Without load it tells minutes of cardio, else repetitions, else time held, else "mais um
+  treino". Old records (`isOldRecord`) are never read as any of these. Never "0 kg".
+- No comment on the body. The page speaks to the person ("levantaste"); the picture and
+  the text speak for them ("levantei").
+- The picture and the text hold only the total, the comparison, counts, the date and the app
+  name: no name, email, body weight, notes, exercise names or link. The picture is drawn on
+  the phone and nothing is sent to the server.
+- The page, never the picture, also says "Treino guardado": it is the confirmation after
+  saving, and stays true when opened from the history.
+- The web cannot post to Instagram: "Partilhar" opens the phone's own share sheet, and no
+  text may promise more. The picture is ready before the tap, because iOS refuses to share
+  after waiting. Closing the sheet is not an error. Where files cannot be shared, or sharing
+  fails, the page offers saving the picture and a WhatsApp link with the text.
 
 ## Machine photo recognition
 
@@ -323,6 +425,17 @@ the client, one per intention to save, unique per account.
   their goal. A day counts towards milestones only when explicitly completed
   and inside the user-configured range; missing days are not successes. Edits and
   deletions reopen the affected day. No calorie recommendations or deficit rewards.
+- New goals accept 800–10000 kcal, enforced on the server. Under 1200 the form asks
+  for confirmation first, and over 5000 whether it is in kJ (client only). Lower goals saved earlier stay readable: never
+  parse stored goals with `goalInputSchema`.
+- Energy is added in whole kcal per entry (`entryKcal`, `nutritionTotal`), so entries,
+  meals, days and periods add up and one day reads the same on every page. Round an
+  average only once, when showing it. `goalRange` is the band shown and compared.
+  Its lower end never goes under 1200 for goals of 1200 or more, nor under 800 for lower
+  ones; a stored goal under 800 starts at itself. Never compute the band elsewhere.
+  Whether an entry has no energy is decided on the unrounded value.
+- Energy far from 4P + 4C + 9F (over 30% and 40 kcal per 100 g/ml, fibre at 0–2 kcal/g)
+  shows a possible-kJ notice. It never blocks saving nor changes a value.
 - `calorie_goals.protein_g` is the optional protein target in force from that day,
   always in grams: comparisons read only this column. For a g/kg target,
   `protein_per_kg` records the ratio and `protein_g` the grams resolved from the
@@ -388,6 +501,15 @@ the client, one per intention to save, unique per account.
   product while active (same unit), or the entry's own snapshot once archived, and
   keeps the count and unit weight. If the count no longer fits the limits with the
   current serving, the entry is repeated from its own snapshot. The original entry and the catalogue never change.
+- Built-in foods (`src/lib/base-foods.ts`) are read-only and shared. Logging one sends
+  only its slug; the server finds or creates the account's private product, with its own
+  values, in the transaction that writes the entry. `details.baseFood` marks that copy:
+  only the server writes it and `saveFoodProduct` always removes it. Never add a
+  `source` value for it: version 1.0.0 rejects unknown sources, so a rollback would make
+  those rows unreadable. The usual portion is stored as a serving. Published slugs are
+  never renamed or reused.
+- Built-in foods whose energy was calculated show as an estimate. The source credit
+  lives in `CREDITOS.txt` and, by the owner's decision, is not shown in the app.
 - Frequent foods are private, ranked over the latest 200 entries and independent of
   the day on screen. Undo deletes one entry by id and owner, and completes the day
   again only when that logging reopened it. Double taps are ignored while writing.

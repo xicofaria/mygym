@@ -397,9 +397,14 @@ export function changeExercise(
   measure: Measure,
   session: readonly PerformedSet[] = [],
 ): WorkoutRow[] {
-  const group = previous.filter(
-    (row) => !row.old && sameFields(measureOf(row), measure),
-  );
+  const group = previous.flatMap((row) => {
+    if (row.old) return [];
+    if (sameFields(measureOf(row), measure)) return [row];
+    // Three sets still to do are three planks to hold, but one treadmill.
+    return isPending(row) && !isWarmup(row) && measure !== "cardio"
+      ? [{ ...emptyRow(exerciseId, measure), id: row.id }]
+      : [];
+  });
   const started = group.some(isOwn);
   const rows: WorkoutRow[] = [];
   for (
@@ -422,8 +427,17 @@ export function changeExercise(
       });
     }
     else if (set) rows.push(openRow(row, exerciseId, measure, set));
+    // With nothing to suggest, as many sets as there were still to do.
+    else if (row && session.length === 0 && !isWarmup(row))
+      rows.push({
+        ...row,
+        exerciseId,
+        measure,
+        plan: undefined,
+        suggestion: undefined,
+      });
     // Blank rows came from the person; suggested ones leave with their session.
-    else if (row && !row.suggestion && (started || session.length === 0))
+    else if (row && !row.suggestion && started)
       rows.push({ ...row, exerciseId, measure, plan: undefined });
   }
   return rows.length > 0

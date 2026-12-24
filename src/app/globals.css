@@ -73,17 +73,23 @@ body {
   background: #4f46e5;
   border-radius: 999px;
 }
-/* Above the range: stripes, so that it does not depend on telling colours apart. */
+/* Above the range: the text beside the bar says so, colour only repeats it. */
 .nutrition-progress-over::-webkit-progress-value {
-  background: repeating-linear-gradient(135deg, #b45309 0 6px, #fbbf24 6px 10px);
+  background: #b45309;
 }
 .nutrition-progress-over::-moz-progress-bar {
-  background: repeating-linear-gradient(135deg, #b45309 0 6px, #fbbf24 6px 10px);
+  background: #b45309;
 }
 @media (prefers-color-scheme: dark) {
   .nutrition-progress,
   .nutrition-progress::-webkit-progress-bar {
     background: #27272a;
+  }
+  .nutrition-progress-over::-webkit-progress-value {
+    background: #fbbf24;
+  }
+  .nutrition-progress-over::-moz-progress-bar {
+    background: #fbbf24;
   }
 }
 
@@ -112,6 +118,10 @@ body {
   .btn-ghost {
     @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/20;
   }
+  /* Drafts are only known in the browser: with one open, resuming comes first. */
+  :root:has([data-workout-draft]) .btn-primary[data-register] {
+    @apply bg-black/5 text-zinc-700 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-200 dark:hover:bg-white/20;
+  }
   .btn-danger {
     @apply inline-flex cursor-pointer items-center justify-center gap-2 min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-400;
   }
@@ -130,6 +140,12 @@ body {
   .stat-label {
     @apply text-xs font-medium text-zinc-500 dark:text-zinc-400;
   }
+}
+
+/* Every page of the app has the same frame on a computer, so that nothing jumps
+   between tabs; its forms keep a readable width inside it. */
+main form {
+  max-width: 36rem;
 }
 
 /* `display` only while open: setting it unconditionally would show a closed

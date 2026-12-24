@@ -13,7 +13,7 @@ test("criar conta, sair e voltar a entrar", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Palavra-passe").fill("fresh-e2e-password-123");
   await page.getByRole("button", { name: "Iniciar sessão" }).click();
-  await expect(page.getByRole("heading", { name: "O teu progresso" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
 });
 
 test("registar um treino com decimais", async ({ page }) => {
@@ -22,8 +22,9 @@ test("registar um treino com decimais", async ({ page }) => {
   await chooseExercise(page);
   await page.locator("#reps-0").fill("8");
   await page.locator("#weight-0").fill("42,5");
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   const sets = await queryE2e(
     "SELECT reps, weight FROM sets WHERE workout_id IN (SELECT w.id FROM workouts w JOIN users u ON u.id = w.user_id WHERE u.email = ?)",
     [email],

@@ -22,9 +22,17 @@ test("a confirmação sobrevive à navegação e não reaparece ao recarregar", 
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("8");
   await page.getByLabel("Peso (kg) da série 1").fill("40");
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  // A new workout is confirmed by the page it opens, not over it.
+  await expect(page.getByRole("link", { name: "Ver os meus treinos", exact: true })).toBeVisible();
+  await expect(page.getByText("Treino guardado.", { exact: true })).toHaveCount(0);
+  const id = /workouts\/(\d+)/.exec(page.url())![1];
+  await page.goto(`/workouts/${id}/edit`);
+  await page.getByLabel("Repetições da série 1").fill("9");
+  await page.getByRole("button", { name: "Guardar alterações", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  const toast = page.getByRole("status").filter({ hasText: "Treino guardado." });
+  const toast = page.getByRole("status").filter({ hasText: "Alterações guardadas." });
   await expect(toast).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Treinos", exact: true })).toBeVisible();
