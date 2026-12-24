@@ -16,7 +16,7 @@ const weight = (page: Page, row: number) => page.locator(`#weight-${row - 1}`);
 const reps = (page: Page, row: number) => page.locator(`#reps-${row - 1}`);
 const rest = (page: Page) => page.getByRole("button", { name: /^Descanso \d/ });
 const save = (page: Page) =>
-  page.getByRole("button", { name: "Treinei!", exact: true });
+  page.getByRole("button", { name: "Terminar treino", exact: true });
 
 const daysAgo = (days: number) =>
   new Date(Date.parse(lisbonDateKey()) - days * 86_400_000)
@@ -230,7 +230,7 @@ test("o descanso é o de cada exercício e não arranca depois do aquecimento", 
 
 const PULL_UP = "Elevações na barra";
 
-test("«Treinei!» a meio pergunta se acabou, uma só vez", async ({ page }) => {
+test("«Terminar treino» a meio pergunta se acabou, uma só vez", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await insertSession(email, daysAgo(7), Array.from({ length: 4 }, () => ({ weight: 60, reps: 8 })));
   await page.goto("/workouts/new");

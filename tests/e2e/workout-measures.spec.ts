@@ -13,7 +13,7 @@ async function newWorkout(page: Page, query = "") {
   await page.waitForLoadState("networkidle");
 }
 
-async function save(page: Page, name = "Treinei!") {
+async function save(page: Page, name = "Terminar treino") {
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page).toHaveURL(/\/workouts(\/\d+\/treinei)?$/);
   await page.goto("/workouts");
@@ -157,7 +157,7 @@ test("um rascunho anterior mostra as repetições da passadeira e pede a duraç�
   await page.reload();
   await expect(page.getByText(/^Neste rascunho estava 20 \(registo antigo\)/)).toBeVisible();
   await expect(done(page, 1)).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Falta a duração de Passadeira." })).toBeVisible();
   await field(page, "Duração (min) de Passadeira").fill("20");
   await save(page);

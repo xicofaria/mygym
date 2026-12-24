@@ -76,7 +76,7 @@ bloqueava; os de gravidade média foram corrigidos antes de publicar. Falta:
 - [ ] Elevações assistidas na máquina: só com recordes em que menos peso é melhor.
 - [ ] Pesquisas sem resultado: press Arnold, good morning, burpees, kettlebell, natação, elástico.
 - [ ] «Sem ligação ao servidor.» continua a aparecer nos erros de rede.
-- [ ] Experimentar «Treinei!» e a partilha num iPhone e num Android reais.
+- [ ] Experimentar «Terminar treino» e a partilha num iPhone e num Android reais.
 
 ## Não mexer (os revisores elogiaram)
 Alimentos frequentes num toque com «Anular», lista de Treinos, pesquisa de exercícios, «Última vez», cardio sem repetições, recuperação de rascunhos, tendência do peso em cor neutra.

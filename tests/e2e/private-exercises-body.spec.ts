@@ -118,7 +118,7 @@ test("private catalogue isolates edits, direct IDs and equal names between accou
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
   const workoutPromise = page.waitForRequest(actionRequest);
   await page
-    .getByRole("button", { name: "Treinei!", exact: true })
+    .getByRole("button", { name: "Terminar treino", exact: true })
     .click();
   const workout = await workoutPromise;
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);

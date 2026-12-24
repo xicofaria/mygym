@@ -92,7 +92,7 @@ test("um dia da rotina com modelo abre os exercícios, fecha o plano e sobrevive
   ]);
   await page.getByLabel("Repetições da série 1").first().fill("8");
   await page.getByLabel("Peso (kg) da série 1").first().fill("60");
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   await page.goto(`/workouts?date=${today}`);
@@ -155,7 +155,7 @@ test("um treino a meio continua a abrir e a guardar-se depois de o plano ou o mo
     await expect(draft).toHaveCount(0);
   }
   async function save() {
-    await page.getByRole("button", { name: "Treinei!" }).click();
+    await page.getByRole("button", { name: "Terminar treino" }).click();
     await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
     await page.goto("/workouts");
   }

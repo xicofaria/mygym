@@ -5,27 +5,27 @@
 
 Treinos e nutrição numa só app, feita para usar no telemóvel, entre séries.
 Fotografa uma máquina do ginásio e a IA diz-te que exercício é; fotografa um
-alimento e ela preenche os valores nutricionais. No fim do treino, carrega em
-«Treinei!» e partilha o que levantaste. Tudo em português de Portugal.
+alimento e ela preenche os valores nutricionais. No fim, carrega em
+«Terminar treino» e partilha o que levantaste. Tudo em português de Portugal.
 
 **[Abrir a app](https://mygym-tan.vercel.app)** · [O que há de novo](CHANGELOG.md) · [Próximos passos](docs/PROXIMOS_PASSOS.md)
 
-| Início | Registar treino | Treinei! | Treinos | Corpo |
+| Início | Registar treino | Fim do treino | Treinos | Corpo |
 | --- | --- | --- | --- | --- |
-| <img src="docs/images/inicio.png" width="200" alt="Início com o treino e as calorias de hoje, a semana e o peso"> | <img src="docs/images/treino.png" width="200" alt="Registo de um treino com séries de aquecimento e os valores da última vez"> | <img src="docs/images/treinei.png" width="200" alt="Cartão do fim do treino: o equivalente a 2 elefantes asiáticos, com o botão Partilhar"> | <img src="docs/images/treinos.png" width="200" alt="Lista de treinos com calendário e aviso de carga nova"> | <img src="docs/images/corpo.png" width="200" alt="Peso, média de 7 dias, IMC e tendência do peso"> |
+| <img src="docs/images/inicio.png" width="200" alt="Início com o treino e as calorias de hoje, a semana e o peso"> | <img src="docs/images/treino.png" width="200" alt="Registo de um treino com séries de aquecimento e os valores da última vez"> | <img src="docs/images/treinei.png" width="200" alt="Cartão do fim do treino: o equivalente a 2 elefantes asiáticos, com o botão para partilhar no Instagram"> | <img src="docs/images/treinos.png" width="200" alt="Lista de treinos com calendário e aviso de carga nova"> | <img src="docs/images/corpo.png" width="200" alt="Peso, média de 7 dias, IMC e tendência do peso"> |
 
 Os dados das imagens são inventados.
 
-## Treinei!
+## Fim do treino
 
-O botão «Treinei!» guarda o treino e conta-o de forma divertida: levantaste o
+O botão «Terminar treino» guarda o treino e conta-o de forma divertida: levantaste o
 equivalente a um elefante, a um carro ou a várias outras coisas. Em treinos sem
 pesos, conta o cardio, as repetições ou o tempo.
 
-«Partilhar» abre a partilha do telemóvel com uma imagem, para o Instagram, o
-WhatsApp ou outra app. Onde o browser não o permite, podes guardar a imagem ou
-enviar o texto por WhatsApp. A imagem não leva o teu nome, o teu peso nem as
-tuas notas. Nos treinos antigos, o mesmo está em «Partilhar».
+O botão de partilha abre a folha do telemóvel com uma imagem, para o Instagram, o
+WhatsApp ou outra app. Onde o browser não o permite, como em muitos computadores,
+guarda a imagem e abre o Instagram para a escolheres. A imagem não leva o teu nome,
+o teu peso nem as tuas notas. Nos treinos antigos, o mesmo está em «Partilhar».
 
 ## Inteligência artificial
 

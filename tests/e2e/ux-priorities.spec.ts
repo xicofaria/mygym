@@ -71,7 +71,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   await page.goto("/workouts/new");
   await expect(exerciseBlocks(page)).toHaveCount(0);
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveCount(0);
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Ainda não há séries feitas" })).toBeVisible();
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("8");
@@ -82,7 +82,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
     if (route.request().headers()["next-action"]) { await held; await route.abort(); }
     else await route.continue();
   });
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page.getByRole("button", { name: "A guardar…", exact: true })).toBeDisabled();
   await expect(page.getByLabel("Peso (kg) da série 1")).toBeDisabled();
   await expect(page.getByRole("button", { name: "Trocar Remada com barra" })).toBeDisabled();
@@ -93,7 +93,7 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
   await expect(page.getByLabel("Peso (kg) da série 1")).toHaveValue("40");
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("gym-tracker:workout-draft:user-")))).toEqual([]);
@@ -128,14 +128,14 @@ test("treino exige exercício e conserva rascunho durante envio e falha", async 
 test("catálogo mostra a última sessão e novo bloco não escolhe exercício", async ({ page }) => {
   await register(page);
   await newWorkout(page, "2026-01-05", "40");
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   await newWorkout(page, "2026-01-12", "30");
   await page.getByRole("button", { name: "+ Adicionar outro exercício", exact: true }).click();
   await exerciseSheet(page).getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(exerciseBlocks(page)).toHaveCount(1);
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   await page.goto("/exercises");
@@ -168,7 +168,7 @@ test("produto preserva campos entre separadores e pede confirmação ao sair", a
 test("eliminação aguarda o servidor, apresenta falha e permite repetir", async ({ page }) => {
   await register(page);
   await newWorkout(page, "2026-01-05", "20");
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   let release!: () => void;
@@ -192,7 +192,7 @@ test("eliminação aguarda o servidor, apresenta falha e permite repetir", async
 test("falha ao guardar distingue falta de rede de erro do servidor e mantém o rascunho", async ({ page }) => {
   await register(page);
   await newWorkout(page, "2026-01-05", "20");
-  const save = page.getByRole("button", { name: "Treinei!", exact: true });
+  const save = page.getByRole("button", { name: "Terminar treino", exact: true });
 
   await page.route("**/workouts/new", route => route.abort());
   await save.click();

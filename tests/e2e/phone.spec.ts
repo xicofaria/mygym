@@ -22,7 +22,7 @@ test("registar um treino com decimais", async ({ page }) => {
   await chooseExercise(page);
   await page.locator("#reps-0").fill("8");
   await page.locator("#weight-0").fill("42,5");
-  await page.getByRole("button", { name: "Treinei!" }).click();
+  await page.getByRole("button", { name: "Terminar treino" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   const sets = await queryE2e(

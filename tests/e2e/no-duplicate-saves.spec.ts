@@ -118,7 +118,7 @@ const EXERCISE = "Remada com barra";
 const field = (page: Page, label: string, set = 1) =>
   page.getByLabel(`${label} da série ${set} de ${EXERCISE}`, { exact: true });
 const saveWorkout = (page: Page) =>
-  page.getByRole("button", { name: "Treinei!", exact: true });
+  page.getByRole("button", { name: "Terminar treino", exact: true });
 const savedWorkouts = (email: string) =>
   queryE2e(
     "SELECT s.weight, s.reps FROM workouts w JOIN sets s ON s.workout_id = w.id WHERE w.user_id = (SELECT id FROM users WHERE email = ?) ORDER BY s.id",

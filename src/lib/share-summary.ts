@@ -143,14 +143,3 @@ export function shareSummary(
 /** A wrapped line starts no part with "·" and ends none in the middle. */
 export const unbroken = (tally: string) =>
   tally.replace(/ de /g, "\u00a0de\u00a0").replace(/ · /g, "\u00a0· ");
-
-/** For apps that only take text; the same facts as the picture. */
-export function shareText(summary: ShareSummary, scene: ShareScene): string {
-  return [
-    `${scene.sharedLead} ${scene.headline} ${scene.emoji}`,
-    [summary.total, summary.tally].filter(Boolean).join(" · "),
-    `Gym Tracker · ${summary.date}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-}

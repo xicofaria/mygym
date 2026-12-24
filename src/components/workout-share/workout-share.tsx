@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { shareText, unbroken, type ShareScene, type ShareSummary } from "@/lib/share-summary";
+import { unbroken, type ShareScene, type ShareSummary } from "@/lib/share-summary";
 import { LoadedBarbell } from "./loaded-barbell";
 import { shareImage } from "./share-image";
 
@@ -90,9 +90,11 @@ export function WorkoutShare({ summary }: { summary: ShareSummary }) {
   const [index, setIndex] = useState(0);
   const [sharing, setSharing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [saved, setSaved] = useState(false);
   const scene = summary.scenes[index];
   const picture = usePicture(summary, scene);
   const shareRef = useRef<HTMLButtonElement>(null);
+  const saveRef = useRef<HTMLAnchorElement>(null);
   const direct = !failed && (picture == null || canShareFile(picture.file));
 
   async function share() {
@@ -158,33 +160,49 @@ export function WorkoutShare({ summary }: { summary: ShareSummary }) {
           disabled={picture == null}
           className="btn-primary min-h-12 text-base"
         >
-          Partilhar
+          Partilhar no Instagram ou noutra app
         </button>
       ) : (
         <>
-          {failed && (
+          {failed && picture?.url && (
             <p role="alert" className="text-center text-sm">
               Não foi possível abrir a partilha. Guarda a imagem e partilha-a a
               partir da galeria.
             </p>
           )}
-          {picture?.url && (
-            <a
-              href={picture.url}
-              download="treinei.png"
-              className="btn-primary min-h-12 text-base"
-            >
-              Guardar imagem
-            </a>
+          {picture?.url ? (
+            <>
+              {/* No site can hand Instagram a picture: it is saved, and picked there. */}
+              <a
+                href="https://www.instagram.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  saveRef.current?.click();
+                  setSaved(true);
+                }}
+                className="btn-primary min-h-12 text-base"
+              >
+                Partilhar no Instagram
+              </a>
+              <p role="status" className="text-center text-sm empty:sr-only">
+                {saved &&
+                  "Imagem guardada. No Instagram, cria uma publicação ou história e escolhe-a."}
+              </p>
+              <a
+                ref={saveRef}
+                href={picture.url}
+                download="treino.png"
+                className="btn-ghost"
+              >
+                Guardar imagem
+              </a>
+            </>
+          ) : (
+            <p role="alert" className="text-center text-sm">
+              Este browser não conseguiu criar a imagem. Tenta noutro.
+            </p>
           )}
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(shareText(summary, scene))}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-ghost"
-          >
-            Enviar texto por WhatsApp
-          </a>
         </>
       )}
     </>

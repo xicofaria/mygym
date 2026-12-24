@@ -22,7 +22,7 @@ test("a confirmação sobrevive à navegação e não reaparece ao recarregar", 
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("8");
   await page.getByLabel("Peso (kg) da série 1").fill("40");
-  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await page.getByRole("button", { name: "Terminar treino", exact: true }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   // A new workout is confirmed by the page it opens, not over it.
   await expect(page.getByRole("link", { name: "Ver os meus treinos", exact: true })).toBeVisible();
