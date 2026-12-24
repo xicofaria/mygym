@@ -74,6 +74,8 @@ export const exercises = sqliteTable(
     secondaryMuscleGroup: text("secondary_muscle_group"),
     aliases: text("aliases").notNull().default(""),
     equipment: text("equipment").notNull().default(""),
+    /** One plain sentence on how to do it; empty for private exercises. */
+    description: text("description").notNull().default(""),
     /** What a set of it is made of; see `exercise-measure.ts`. */
     measure: text("measure", { enum: MEASURES })
       .notNull()
@@ -97,6 +99,8 @@ export const workouts = sqliteTable("workouts", {
     .references(() => users.id, { onDelete: "cascade" }),
   date: integer("date", { mode: "timestamp" }).notNull(),
   notes: text("notes"),
+  /** Template name when saved: renaming or deleting the template keeps history. */
+  title: text("title"),
   createdAt: integer("created_at", { mode: "timestamp" })
     .notNull()
     .default(sql`(unixepoch())`),

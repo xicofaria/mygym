@@ -289,6 +289,7 @@ test("upgrading a populated database renames in place and keeps what people type
         secondaryMuscleGroup: null,
         aliases: "",
         equipment: "",
+        description: "",
         measure: "load",
         createdAt: null,
       },

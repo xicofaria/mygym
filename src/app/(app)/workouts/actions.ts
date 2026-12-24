@@ -163,12 +163,12 @@ export async function createWorkout(
   const { date, notes, entries, plannedWorkoutId, submissionId } = parsed.data;
 
   const workoutDate = dateFromKey(date);
-  let differsFrom: number | null;
+  let saved: { id: number; unchanged: boolean };
   try {
-    differsFrom = await db.transaction(async (tx) => {
+    saved = await db.transaction(async (tx) => {
       // First of all: the checks below would refuse the plan it completed.
       const submitted = await findSubmitted(tx, user.id, parsed.data);
-      if (submitted) return submitted.unchanged ? null : submitted.id;
+      if (submitted) return submitted;
 
       const invalid = await entriesError(tx, user.id, entries);
       if (invalid) throw new TransactionRollback(invalid);
@@ -240,16 +240,16 @@ export async function createWorkout(
           throw new TransactionRollback("Esse plano já não pode ser concluído.");
         }
       }
-      return null;
+      return { id: workout.id, unchanged: true };
     });
   } catch (error) {
     if (error instanceof TransactionRollback) return { error: error.message };
     throw error;
   }
 
-  if (differsFrom != null) return { differsFrom };
+  if (!saved.unchanged) return { differsFrom: saved.id };
   revalidateWorkoutPages();
-  return { success: true as const };
+  return { success: true as const, workoutId: saved.id };
 }
 
 export async function updateWorkout(id: number, input: NewWorkoutInput) {
