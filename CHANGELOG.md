@@ -20,6 +20,7 @@ O que muda para quem usa a app. Como publicar uma versão:
 - **Metas de calorias:** abaixo de 1200 kcal a app pede confirmação e o mínimo é 800 kcal. A margem já não aceita dias abaixo de 1200 kcal (800 em metas mais baixas).
 - **Registar treino:** ecrã mais curto, troca fácil de exercício e descanso lembrado por exercício.
 - **Treino a meio:** «Continuar treino» em destaque, e «Treinei!» pergunta se já acabaste quando falta muito.
+- **Pesquisa de exercícios:** também em inglês, como «push ups», «chest» ou «calves».
 - **Planos:** «Fazer hoje» recupera um dia falhado, e o plano conta mesmo feito noutra data.
 - **Calorias:** diário e produtos mais compactos; ver semanas anteriores já não muda o dia do diário.
 - **Início, Corpo e relatório:** menos texto e o mais importante primeiro, com séries por músculo.

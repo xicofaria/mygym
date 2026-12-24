@@ -91,7 +91,7 @@ export function exercisesHref(view: ExercisesView, exerciseId?: number): string 
 }
 
 /** Stable, easy to learn and together they train nearly the whole body. */
-export const STARTERS = [
+const STARTERS = [
   "Prensa de pernas",
   "Press de peito na máquina",
   "Puxada à frente",
@@ -103,6 +103,18 @@ export const STARTERS = [
   "Passadeira",
 ];
 export const STARTERS_TITLE = "Bons para começar";
+/** By alias too: older common entries keep the name on the machine ("Leg Extension"). */
+export function startersFrom<
+  T extends { userId?: number | null; name: string; aliases?: string },
+>(exercises: readonly T[]): T[] {
+  return STARTERS.flatMap(
+    (starter) =>
+      exercises.find(
+        ({ userId, name, aliases = "" }) =>
+          userId == null && [name, ...aliases.split(", ")].includes(starter),
+      ) ?? [],
+  );
+}
 /** Of a description: how it is done. The rest says which muscles it trains. */
 export const firstSentence = (text: string) =>
   `${text.split(". ")[0].replace(/\.$/, "")}.`;
@@ -151,11 +163,7 @@ export function listExercises<T extends Listed>(
     .slice(0, SECTION_ROWS);
   const starters = exercises.some((exercise) => exercise.lastPerformed)
     ? []
-    : STARTERS.flatMap(
-        (name) =>
-          unmarked.find((exercise) => exercise.userId == null && exercise.name === name) ??
-          [],
-      );
+    : startersFrom(unmarked);
   const above = new Set([...favorite, ...recent, ...starters].map(({ id }) => id));
   const others = byName.filter(({ id }) => !above.has(id));
   return {

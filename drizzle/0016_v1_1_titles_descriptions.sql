@@ -55,6 +55,32 @@ UPDATE `exercises` SET `muscle_group` = 'Dorsal', `secondary_muscle_group` = 'Om
 WHERE `user_id` IS NULL AND `name` = 'Encolhimento de ombros'
   AND `muscle_group` = 'Ombros' AND `secondary_muscle_group` IS NULL;
 --> statement-breakpoint
+-- Entries the first users added to the common catalogue by the name on the machine,
+-- before exercises had an owner. Names, groups and equipment somebody typed stay.
+CREATE TABLE `__legacy_entries` (`name` text, `muscle_group` text, `secondary_muscle_group` text, `aliases` text, `equipment` text, `description` text);
+--> statement-breakpoint
+INSERT INTO `__legacy_entries` VALUES
+('Supino Reto 2', 'Peito', 'Tríceps', 'Supino reto', '', 'Deitado num banco plano, empurras o peso para cima a partir do peito. Trabalha o peito e os tríceps.'),
+('Hack slide 603', 'Pernas', 'Glúteos', 'Máquina hack, Hack na máquina, Hack slide', 'Máquina', 'Encostado ao apoio inclinado, dobras os joelhos para descer e empurras com os pés. Trabalha sobretudo a frente das coxas.'),
+('Hip Abductor', 'Glúteos', NULL, 'Abdução na máquina, Hip abductor machine', 'Máquina', 'Sentado na máquina, afastas os joelhos contra os apoios. Trabalha a parte de fora dos glúteos.'),
+('Pulldown', 'Dorsal', 'Bíceps', 'Puxada vertical, Puxada para baixo, Pulldown machine', 'Máquina', 'Sentado, puxas a pega de cima até ao peito. Trabalha as costas e os bíceps.'),
+('Rameur assis', 'Dorsal', 'Bíceps', 'Remada sentada com apoio, Seated row', 'Máquina', 'Sentado, puxas as pegas até à barriga, com as costas direitas. Trabalha as costas e os bíceps.'),
+('Iso Lateral Row', 'Dorsal', 'Bíceps', 'Remada de braços independentes, Remada iso-lateral, Iso-lateral row machine', 'Máquina', 'Sentado na máquina, puxas as pegas até ao tronco; cada braço move-se sozinho. Trabalha as costas e os bíceps.'),
+('Nitro Pullover', 'Dorsal', NULL, 'Pullover na máquina, Pullover machine', 'Máquina', 'Sentado na máquina, levas os braços de cima da cabeça até à barriga. Trabalha as costas.'),
+('Arm Curl', 'Bíceps', 'Antebraço', 'Curl na máquina, Curl de bíceps na máquina, Machine curl, Biceps curl machine', 'Máquina', 'Com os braços apoiados na máquina, dobras os cotovelos para puxar as pegas. Trabalha os bíceps.'),
+('Seated Bicep', 'Bíceps', 'Antebraço', 'Bíceps sentado, Curl de bíceps sentado, Seated biceps curl', 'Máquina', 'Sentado, dobras os cotovelos para levar o peso até aos ombros. Trabalha os bíceps.');
+--> statement-breakpoint
+UPDATE `exercises` SET
+  `muscle_group` = CASE WHEN coalesce(`exercises`.`muscle_group`, '') = '' THEN l.`muscle_group` ELSE `exercises`.`muscle_group` END,
+  `secondary_muscle_group` = coalesce(`exercises`.`secondary_muscle_group`, l.`secondary_muscle_group`),
+  `aliases` = CASE WHEN `exercises`.`aliases` = '' THEN l.`aliases` ELSE `exercises`.`aliases` END,
+  `equipment` = CASE WHEN `exercises`.`equipment` = '' THEN l.`equipment` ELSE `exercises`.`equipment` END,
+  `description` = CASE WHEN `exercises`.`description` = '' THEN l.`description` ELSE `exercises`.`description` END
+FROM `__legacy_entries` l
+WHERE `exercises`.`user_id` IS NULL AND `exercises`.`name` = l.`name`;
+--> statement-breakpoint
+DROP TABLE `__legacy_entries`;
+--> statement-breakpoint
 CREATE TABLE `__base_descriptions` (`name` text, `description` text);
 --> statement-breakpoint
 INSERT INTO `__base_descriptions` VALUES

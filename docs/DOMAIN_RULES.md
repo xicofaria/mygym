@@ -19,7 +19,7 @@ estão em [AGENTS.md](../AGENTS.md).
   A legacy common entry already named like a movement stands in for it: fill only
   what it is missing, never add a second one.
 - `exercises.description` is one or two short sentences in pt-PT for every base
-  entry: how it is done, then what it trains. Private exercises have none. The
+  entry, including the nine that people added by hand before 0008 (0016 matches them by name): how it is done, then what it trains. Private exercises have none. The
   exercise page shows it all; the list shows the first sentence, only in "Bons para começar".
 - Assisted machines (pull-ups, dips) stay out of the base catalogue: their kg are help, so records and 1RM would read backwards.
 - A base exercise can gain a name an account already uses privately. Never merge
@@ -214,6 +214,9 @@ estão em [AGENTS.md](../AGENTS.md).
   or movement: as aliases they would repeat across entries and feed AI matching.
   So do the verbs ("andar", "remar") and the class names ("zumba", "yoga"). Deadlifts
   belong to "Pernas" and are still found by "lombar" and "costas".
+  English works the same way: muscle and equipment words ("chest", "calves", "dumbbells"),
+  plurals and joined names ("push ups", "pullup"). A complete English word only
+  matches whole words, so "back" does not list kickbacks.
 
 ## Exercise measures
 

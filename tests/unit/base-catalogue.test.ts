@@ -86,6 +86,43 @@ test("the catalogue is found by English name, by Portuguese name and without acc
   });
 });
 
+test("English gym words find what the Portuguese ones do", async () => {
+  await withDatabase(async (client) => {
+    await apply(client, 0);
+    const catalogue = await baseCatalogue(client);
+    const names = (search: string) =>
+      catalogue.filter((entry) => matchesExercise(entry, search)).map((entry) => entry.name);
+
+    for (const [search, group] of [
+      ["shoulders", "Ombros"],
+      ["glutes", "Glúteos"],
+      ["calves", "Gémeos"],
+      ["lower back", "Lombar"],
+    ])
+      assert.deepEqual(
+        names(search),
+        catalogue.filter((entry) => entry.muscleGroup === group).map((entry) => entry.name),
+        search,
+      );
+    for (const [search, expected] of [
+      ["push ups", "Flexões de braços"],
+      ["pushup", "Flexões de braços"],
+      ["pullups", "Elevações na barra"],
+      ["bench presses", "Supino com barra"],
+      ["chest flyes", "Aberturas com halteres"],
+      ["hamstrings", "Curl femoral deitado"],
+      ["bodyweight", "Crunch"],
+      ["back squat", "Agachamento com barra"],
+      ["side raise", "Elevação lateral com halteres"],
+    ])
+      assert.ok(names(search).includes(expected), `${search}: ${names(search).join(", ")}`);
+    // Words that also live inside others.
+    assert.ok(!names("back").includes("Kickback de glúteos na polia"));
+    assert.ok(!names("lats").includes("Prancha lateral"));
+    assert.deepEqual(names("run"), ["Passadeira", "Corrida"]);
+  });
+});
+
 test("everyday muscle words find their exercises and nothing else", async () => {
   await withDatabase(async (client) => {
     await apply(client, 0);
@@ -425,7 +462,10 @@ test("1.1 extends a populated catalogue without touching what people have", asyn
         (202,NULL,'Leg extension','legs','Extensão de pernas, Leg extension','Máquina','load'),
         (203,NULL,'Máquina antiga','back','','','load'),
         (204,1,'Corrida','Cardio','Minha','','cardio'),
-        (205,1,'Peso morto','Lombar','','','load');
+        (205,1,'Peso morto','Lombar','','','load'),
+        (206,NULL,'Arm Curl','Bicep','','Máquina','load'),
+        (207,NULL,'Hip Abductor','','','','load'),
+        (208,1,'Pulldown','Dorsal','','','load');
       INSERT INTO workouts(id,user_id,date) VALUES (1,1,1788825600);
       INSERT INTO sets(workout_id,exercise_id,set_number,reps,weight)
         SELECT 1, id, 1, 12, 2.8 FROM exercises WHERE id >= 200 OR name = 'Peso morto';
@@ -457,12 +497,20 @@ test("1.1 extends a populated catalogue without touching what people have", asyn
     assert.equal(byId.get(201)!.aliases, "A minha");
     assert.match(byId.get(202)!.description, /esticas os joelhos/);
     assert.equal(byId.get(203)!.description, "");
+    // Added by hand to the common catalogue: explained, and typed values stay.
+    const curl = byId.get(206)!;
+    assert.equal(curl.muscleGroup, "Bicep");
+    assert.match(curl.description, /dobras os cotovelos/);
+    assert.ok(matchesExercise(curl, "curl de bíceps na máquina"));
+    assert.ok(matchesExercise(curl, "arms"));
+    assert.equal(byId.get(207)!.muscleGroup, "Glúteos");
+    assert.ok(byId.get(207)!.description);
     const common = after.filter((entry) => entry.userId == null);
     for (const name of ["Subida ao banco", "Prancha lateral"])
       assert.ok(!common.some((entry) => entry.name === name), name);
 
     // Private exercises keep every value.
-    for (const id of [204, 205]) {
+    for (const id of [204, 205, 208]) {
       const { description, ...rest } = (await read(`SELECT * FROM exercises WHERE id = ${id}`))[0] as Record<string, unknown>;
       assert.equal(description, "");
       assert.deepEqual(rest, before.find((row) => row.id === id));

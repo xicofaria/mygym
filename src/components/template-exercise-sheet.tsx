@@ -5,7 +5,7 @@ import {
   matchesExercise,
   type SearchableExercise,
 } from "@/lib/exercise-catalog";
-import { firstSentence, STARTERS, STARTERS_TITLE } from "@/lib/exercise-list";
+import { firstSentence, startersFrom, STARTERS_TITLE } from "@/lib/exercise-list";
 import { BottomSheet } from "./bottom-sheet";
 
 /**
@@ -52,10 +52,7 @@ export function TemplateExerciseSheet({
   const starters =
     recentIds.length > 0
       ? []
-      : STARTERS.flatMap(
-          (name) =>
-            matching.find((ex) => ex.userId == null && ex.name === name) ?? [],
-        );
+      : startersFrom(matching);
   const sections = [
     {
       title: "Favoritos",
