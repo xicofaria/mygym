@@ -1,11 +1,13 @@
 "use client";
 import {
+  energyFromMacros,
   nutrientKeys,
   nutrientLabels,
   type FoodProduct,
   type NutritionReference,
 } from "@/lib/nutrition";
-import { fmtNumber, fmtUnit } from "@/lib/format";
+import { fmtKcal, fmtNumber, fmtUnit } from "@/lib/format";
+import { nutrientsFromFields } from "./product-input";
 import { NutritionReferenceEditor } from "../nutrition-reference";
 
 type ProductDetails = FoodProduct["details"];
@@ -33,6 +35,9 @@ export function NutritionTable({
   onValue: (key: string, value: string) => void;
   onConfirm: (checked: boolean) => void;
 }) {
+  const nutrients = nutrientsFromFields(values);
+  // NaN while a field is empty or half typed: every comparison is then false.
+  const expected = energyFromMacros(nutrients, reference.quantity);
   return (
     <>
       <h3 className="font-semibold">Tabela nutricional</h3>
@@ -102,6 +107,16 @@ export function NutritionTable({
             )}
           </label>
         ))}
+      </div>
+      <div role="status">
+        {expected !== null && (
+          <p className="text-sm text-amber-700 dark:text-amber-300">
+            As calorias não batem com os macros (dão cerca de{" "}
+            {fmtKcal(expected)}).
+            {nutrients.kcal > expected &&
+              " Copiaste os kJ? Nas bebidas com álcool é normal."}
+          </p>
+        )}
       </div>
       <p className="text-xs text-zinc-500">
         Quanto comeste? Indica unidades, gramas ou embalagens no diário, depois

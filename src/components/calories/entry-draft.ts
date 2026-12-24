@@ -133,7 +133,8 @@ export function useEntryDraft() {
 export function deriveEntry(draft: EntryDraft, products: CalorieData["products"]) {
   const { editing } = draft;
   const chosen =
-    editing?.productId === Number(draft.productId)
+    // As text: an entry whose product is gone has no id to compare as a number.
+    editing && String(editing.productId) === draft.productId
       ? editing.snapshot
       : products.find((p) => p.id === Number(draft.productId));
   const portionKey = `${draft.productId}:${editing?.id ?? "new"}:${draft.quantityMode}`;

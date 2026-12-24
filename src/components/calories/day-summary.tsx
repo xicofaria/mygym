@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import {
   aboveGoal,
   dayResult,
+  goalRange,
   nutrientLabels,
   nutritionTotal,
   type DailyGoal,
@@ -51,14 +52,19 @@ export function DaySummary({
   const shown = (["protein", "carbs", "fat"] as const).filter(
     (key) => key !== "protein" || goal?.proteinG == null,
   );
+  // From the numbers on screen, so that eaten plus left is the goal.
+  const left = goal ? Math.round(goal.kcal) - totals.kcal : 0;
+  const range = goal ? goalRange(goal) : { min: 0, max: 0 };
   return (
     <section
       aria-label="Resumo do dia"
       className="border-b border-black/10 pb-5 dark:border-white/10"
     >
       <p className="text-sm text-zinc-500">
-        {date === today ? "Hoje" : fmtDate(date)} ·{" "}
-        {dayResult(totals.kcal, goal, complete, entryCount > 0)}
+        {date === today ? "Hoje" : fmtDate(date)}
+        {complete && goal && entryCount > 0
+          ? ` · ${dayResult(totals.kcal, goal, true, true)}`
+          : ""}
       </p>
       <p className="my-2">
         <span className="text-5xl font-semibold tracking-tight tabular-nums">
@@ -77,10 +83,14 @@ export function DaySummary({
             value={Math.min(totals.kcal, goal.kcal)}
           />
           <p className="mt-2 text-xs text-zinc-500">
-            {totals.kcal <= goal.kcal
-              ? `${fmtKcal(goal.kcal - totals.kcal)} até à meta`
-              : `${fmtKcal(totals.kcal - goal.kcal)} acima da meta`}{" "}
-            · intervalo ±{fmtUnit(goal.tolerance, "%")}
+            {left > 0
+              ? `${fmtKcal(left)} até à meta · `
+              : aboveGoal(totals.kcal, goal)
+                ? `${fmtKcal(-left)} acima da meta · `
+                : ""}
+            Meta:{" "}
+            {goal.tolerance > 0 ? `${fmtNumber(range.min, 0)} a ` : ""}
+            {fmtKcal(range.max)}
           </p>
         </>
       ) : laterGoalFrom ? (
@@ -113,9 +123,9 @@ export function DaySummary({
             value={totals.protein}
             goal={goal.proteinG}
           >
-            {fmtNumber(totals.protein)}
+            {fmtNumber(totals.protein, 0)}
             {incomplete.includes("protein") ? "*" : ""} /{" "}
-            {fmtUnit(goal.proteinG, "g")}
+            {fmtUnit(goal.proteinG, "g", 0)}
           </GoalBar>
         </div>
       )}
@@ -124,7 +134,7 @@ export function DaySummary({
           <div key={key}>
             <p className="text-xs text-zinc-500">{nutrientLabels[key]}</p>
             <p className="font-semibold">
-              {fmtUnit(totals[key], "g")}
+              {fmtUnit(totals[key], "g", 0)}
               {incomplete.includes(key) ? "*" : ""}
             </p>
           </div>
@@ -137,23 +147,29 @@ export function DaySummary({
         </p>
       )}
       <UnreadableEntries count={unreadable} />
-      <div className="mt-4 flex flex-col items-start gap-2">
-        <p role="status" className="text-sm">
-          {complete ? "Dia concluído" : "Registo do dia em aberto"}
-        </p>
-        <button
-          type="button"
-          className="btn-ghost"
-          disabled={pending || !entryCount}
-          onClick={onToggleComplete}
-        >
-          {complete ? "Reabrir dia" : "Concluir registo do dia"}
-        </button>
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
-          Conclui quando tiveres registado todas as refeições. Alterar consumos
-          reabre o dia. Comer menos não é automaticamente cumprir a meta.
-        </p>
-      </div>
+      {entryCount > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+          {complete && <p role="status">Dia terminado ·</p>}
+          {/* One button for both states, so that it keeps the focus. */}
+          <button
+            type="button"
+            className={
+              complete
+                ? "-m-2 min-h-11 cursor-pointer p-2 font-semibold text-indigo-600 underline disabled:opacity-50 dark:text-indigo-400"
+                : "btn-ghost"
+            }
+            disabled={pending}
+            onClick={onToggleComplete}
+          >
+            {complete ? "Reabrir" : "Terminei o dia"}
+          </button>
+          {!complete && (
+            <p className="w-full text-xs text-zinc-500">
+              Só os dias terminados contam para as médias.
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -16,8 +16,9 @@ A nova tab **Calorias** tem três áreas:
 - **Produtos:** catálogo privado, nome/marca, valores nutricionais, fotografia,
   criação/edição/arquivo, pesquisa local e consulta externa por código de barras
   ou amostras de produtos associados ao Continente, Lidl, Pingo Doce, Mercadona e Aldi em Portugal.
-- **Evolução:** dia, semana (segunda–domingo) e mês civil; kcal registadas,
-  média dos dias concluídos (com o número de dias), dias dentro da meta e dias em falta.
+- **Evolução:** semana (segunda–domingo, a que abre) e mês civil; as setas andam um
+  período inteiro. Kcal registadas, médias de kcal e de proteína dos dias terminados
+  (com o número de dias), dias dentro da meta e dias em falta.
 
 Nutrientes: kcal, proteína, hidratos de carbono, lípidos, saturados, açúcares,
 fibra e sal. Campos desconhecidos mantêm-se desconhecidos; totais parciais são
@@ -27,7 +28,14 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
 ## Metas e cálculos
 
 - A pessoa define a sua meta calórica e uma margem percentual (0–30%).
-  A app não calcula necessidades energéticas nem recomenda uma dieta.
+  A app não calcula necessidades energéticas nem recomenda uma dieta: a ajuda junto
+  do campo sugere registar uma semana sem meta e partir da média.
+- O mínimo é 800 kcal, também no servidor. Abaixo de 1200, o formulário pergunta antes
+  de guardar («Rever meta» / «Guardar mesmo assim»). Metas antigas mais baixas
+  continuam a ler-se, mas não se podem voltar a guardar.
+- As kcal somam-se em inteiros, alimento a alimento (`entryKcal`): o que está no ecrã
+  dá o total da refeição, do dia e do período, e o que falta para a meta parte do
+  número mostrado. A margem aparece como intervalo («Meta: 1 978 a 2 322 kcal»).
 - Uma meta alterada entra em vigor no dia atual em Lisboa. Não reescreve dias
   anteriores. Antes da primeira meta, os dias apresentam “Sem meta”.
 - A meta pode guardar também um alvo opcional de proteína, versionado na mesma
@@ -41,11 +49,12 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
   1,6–2,2 g/kg é informação geral: não é aplicada nem recomendada.
 - Um dia passado mostra a meta que vigorava nesse dia. O formulário edita sempre a
   meta atual e avisa que guardar só muda de hoje em diante.
-- Só dias explicitamente concluídos e dentro do intervalo contam como cumpridos.
+- Só dias explicitamente terminados e dentro do intervalo contam como cumpridos.
   Um dia sem refeições não é um sucesso; ingerir abaixo da margem também não.
 - Alterar/eliminar um consumo reabre o respetivo dia. Dias futuros não entram
-  nas estatísticas. A média usa só dias concluídos com energia
-  registada, como o relatório semanal, e diz quantos são.
+  nas estatísticas. As médias usam só dias terminados com energia
+  registada, como o relatório semanal, e dizem quantos são. Dias com um alimento sem
+  valor de proteína ficam fora da média de proteína («1 dia sem proteína completa»).
 - Valores guardados por 100 g **ou** 100 ml. Consumo = valor × quantidade / 100.
   Não se faz conversão implícita entre g e ml. Aceita vírgula ou ponto decimal.
 - Cada consumo contém uma cópia dos valores do produto. Alterar o catálogo
@@ -167,6 +176,9 @@ produto guardado sem revisão.
   sempre disponíveis, mesmo nos produtos antigos sem esses pesos.
   A IA pode sugerir valores com indícios suficientes, sempre marcados se estimados;
   uma embalagem sem escala/peso/formato identificável fica com peso desconhecido.
+- Se as calorias diferirem mais de 30 % e 40 kcal (por 100 g/ml) de 4×proteína +
+  4×hidratos + 9×gorduras, o formulário avisa que podem ser kJ, sem impedir de guardar.
+  A fibra pode ou não estar contada; sem os três macros não se compara.
 - No diário pode-se indicar g/ml, unidades (ex.: 20 amendoins), embalagens (ex.:
   0,5) ou, se o rótulo foi lido por porção, **porções**: o peso é o do rótulo e não
   se edita ali. Um produto com porção abre em porções; senão, com embalagem, abre em
@@ -181,8 +193,8 @@ produto guardado sem revisão.
   máximo que cabe (10 000 g/ml por registo). Só ao registar o consumo se guarda a conversão para reutilizar.
   Cancelar/simular uma quantidade não altera produtos. O servidor recalcula a
   quantidade efetiva; editar um consumo não reescreve outros nem o catálogo.
-- O histórico mantém os pesos e nutrientes originais. A indicação aproximada de
-  unidades no histórico é calculada desse peso médio, não uma contagem por visão.
+- O histórico mantém os pesos e nutrientes originais. As unidades só aparecem
+  no histórico quando o consumo foi registado assim.
   Ao editar explicitamente a conversão de um consumo, apenas esse registo muda;
   os nutrientes por 100 g/ml continuam a ser os do snapshot original.
 - `OPENROUTER_VISION_MODEL=z-ai/glm-5.3-flash` tem um adaptador JSON explícito
@@ -286,7 +298,8 @@ persistentes depois de fechar/navegar: não confundir com os rascunhos de treino
 
 A validação de produtos identifica cada nutriente inválido junto do campo,
 explica os limites do schema e foca o primeiro erro, sem limpar os outros valores.
-Editar um consumo abre a folha com o foco no título «Editar consumo»; guardar ou fechar
+No diário, cada alimento é uma linha (nome, quantidade e kcal). Tocar nela abre
+«Editar consumo», com os nutrientes e «Eliminar». Editar um consumo abre a folha com o foco no título «Editar consumo»; guardar ou fechar
 devolve o foco ao consumo de origem. Falhar a gravação mantém o formulário aberto.
 
 ## Continuidade e repetição
@@ -295,7 +308,8 @@ devolve o foco ao consumo de origem. Falhar a gravação mantém o formulário a
 formulário começa pelo cartão de fotografia, e o código de barras vive na secção
 do Open Food Facts logo abaixo, pelo que não existe um passo intermédio a
 escolher o método: seria um clique a mais para uma decisão que não ramifica.
-Guardar mantém o catálogo.
+Guardar mantém o catálogo. «Código de barras», ao lado, leva ao campo da consulta.
+Tocar num produto mostra «Adicionar ao diário», «Editar» e «Arquivar».
 Criar a partir do diário mantém o dia/refeição e regressa à quantidade, sem criar
 um consumo automaticamente. A pesquisa local só aparece com produtos no catálogo;
 catálogo vazio explica como criar o primeiro e pesquisa sem correspondências
@@ -303,7 +317,7 @@ mantém o termo e propõe criar. A secção externa identifica-se como «Encontr
 Open Food Facts» e os botões das lojas indicam que mostram exemplos, não o
 catálogo completo dessa loja.
 
-«Concluir registo do dia» fica junto do resumo, com estado aberto/concluído.
+«Terminei o dia» fica junto do resumo; depois lê-se «Dia terminado · Reabrir».
 Se a energia ficar abaixo de metade da meta, a confirmação pergunta se faltam
 refeições; não bloqueia nada.
 

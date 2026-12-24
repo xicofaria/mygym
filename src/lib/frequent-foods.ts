@@ -2,7 +2,7 @@ import {
   applyDiaryPortion,
   portionQuantity,
   productSchema,
-  scaleNutrition,
+  entryKcal,
   servingQuantity,
   type EntrySnapshot,
   type FoodEntry,
@@ -97,8 +97,7 @@ export function frequentFoods(
         food: {
           ...consumed,
           entryId: entry.id,
-          kcal: scaleNutrition(consumed.snapshot.nutrients, consumed.quantity)
-            .kcal,
+          kcal: entryKcal(consumed.snapshot.nutrients, consumed.quantity),
         },
       });
   }

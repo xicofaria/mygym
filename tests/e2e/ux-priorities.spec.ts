@@ -290,7 +290,7 @@ test("validação alimentar identifica campos e editar consumo conserva o percur
   await page.getByLabel("Quantidade consumida", { exact: true }).fill("100");
   await page.getByRole("button", { name: "Registar consumo", exact: true }).click();
   const entry = page.getByRole("article", { name: "Produto UX validação", exact: true });
-  const edit = entry.getByRole("button", { name: "Editar consumo", exact: true });
+  const edit = entry.getByRole("button");
   await edit.click();
   await expect(page.getByRole("heading", { name: "Editar consumo", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();

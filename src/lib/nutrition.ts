@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isDateKey } from "./workout-calendar";
+import { addUtcDays, dateFromKey, dateKey, isDateKey } from "./workout-calendar";
 
 export const nutrientKeys = [
   "kcal",
@@ -89,6 +89,22 @@ export function nutrientsAtReference(nutrients: Nutrients, quantity: number): Nu
   return Object.fromEntries(nutrientKeys.map((key) => [key,
     nutrients[key] === null ? null : nutrients[key] * (quantity / 100),
   ])) as Nutrients;
+}
+/**
+ * What the macros add up to, in kcal, when the energy typed next to them is far
+ * off: usually the kJ column of the label. Compared per 100 g/ml, so that a small
+ * serving is judged like the rest. Null when they agree or a macro is unknown.
+ */
+export function energyFromMacros(
+  { kcal, protein, carbs, fat, fiber }: Nutrients,
+  quantity: number,
+): number | null {
+  if (protein === null || carbs === null || fat === null) return null;
+  const expected = 4 * protein + 4 * carbs + 9 * fat;
+  // EU labels keep fibre (2 kcal/g) out of the carbs; others include it.
+  const withFibre = expected + 2 * (fiber ?? 0);
+  const gap = Math.max(kcal - withFibre, expected - kcal);
+  return gap > expected * 0.3 && gap * (100 / quantity) > 40 ? expected : null;
 }
 export const unitSuggestionSchema = z.object({
   quantity: portionAmount,
@@ -299,8 +315,11 @@ export type DailyGoal = CalorieGoal & {
   proteinG: number | null;
   proteinPerKg: number | null;
 };
+/** Below this a goal is only saved after a warning: too little for most adults. */
+export const LOW_GOAL_KCAL = 1200;
+// Input only: goals saved under an earlier, lower minimum are never parsed again.
 export const goalInputSchema = z.object({
-  kcal: z.number().finite().min(100).max(10000),
+  kcal: z.number().finite().min(800).max(10000),
   tolerance: z.number().finite().min(0).max(30),
   // Absent keeps the target in force; "none" removes it from today on.
   protein: z
@@ -329,6 +348,13 @@ export function scaleNutrition(
     ]),
   ) as Nutrients;
 }
+/**
+ * Whole kcal of one entry, the unit every total is built from: adding what is on
+ * screen gives the meal, the day and the period, on any page.
+ */
+export function entryKcal(nutrients: Pick<Nutrients, "kcal">, quantity: number) {
+  return Math.round((nutrients.kcal * quantity) / 100);
+}
 /** Water or coffee: without energy, an unstated macro can only be zero. */
 const energyKeys: readonly string[] = ["protein", "carbs", "fat"];
 export function nutritionTotal(entries: FoodEntry[]) {
@@ -348,8 +374,9 @@ export function nutritionTotal(entries: FoodEntry[]) {
     for (const key of nutrientKeys) {
       if (scaled[key] === null) {
         if (scaled.kcal !== 0 || !energyKeys.includes(key)) incomplete.add(key);
-      } else totals[key] += scaled[key];
+      } else if (key !== "kcal") totals[key] += scaled[key];
     }
+    totals.kcal += entryKcal(entry.snapshot.nutrients, entry.quantity);
   }
   return { totals, incomplete: [...incomplete] };
 }
@@ -363,14 +390,20 @@ export function goalForDate<T extends { effectiveFrom: string }>(
       .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] ?? null
   );
 }
+/** The goal's tolerance band in whole kcal, as shown and as compared. */
+export function goalRange(goal: CalorieGoal): { min: number; max: number } {
+  const kcal = Math.round(goal.kcal);
+  const margin = Math.round((kcal * goal.tolerance) / 100);
+  return { min: kcal - margin, max: kcal + margin };
+}
 /** True when the day's intake sits inside the goal's tolerance band. */
 export function withinGoal(kcal: number, goal: CalorieGoal): boolean {
-  const margin = (goal.kcal * goal.tolerance) / 100;
-  return kcal >= goal.kcal - margin && kcal <= goal.kcal + margin;
+  const { min, max } = goalRange(goal);
+  return Math.round(kcal) >= min && Math.round(kcal) <= max;
 }
 /** Past the tolerance band, not merely past the number. */
 export function aboveGoal(kcal: number, goal: CalorieGoal): boolean {
-  return kcal > goal.kcal * (1 + goal.tolerance / 100);
+  return Math.round(kcal) > goalRange(goal).max;
 }
 export function dayResult(
   kcal: number,
@@ -379,15 +412,34 @@ export function dayResult(
   hasEntries: boolean,
 ) {
   if (!hasEntries) return "Sem registos";
-  if (!completed) return "Por completar";
+  if (!completed) return "Por terminar";
   if (!goal) return "Sem meta";
   return withinGoal(kcal, goal)
     ? "Dentro da meta"
     : kcal < goal.kcal
-      ? "Abaixo do intervalo"
-      : "Acima do intervalo";
+      ? "Abaixo da meta"
+      : "Acima da meta";
 }
-export function periodDates(date: string, period: "day" | "week" | "month") {
+export type Period = "week" | "month";
+/** Same weekday or day of the month, one whole period away, never after today. */
+export function shiftPeriod(
+  date: string,
+  period: Period,
+  step: 1 | -1,
+  today: string,
+): string {
+  const from = dateFromKey(date);
+  let to = addUtcDays(from, 7 * step);
+  if (period === "month") {
+    const year = from.getUTCFullYear();
+    const month = from.getUTCMonth() + step;
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    to = new Date(Date.UTC(year, month, Math.min(from.getUTCDate(), lastDay)));
+  }
+  const key = dateKey(to);
+  return key > today ? today : key;
+}
+export function periodDates(date: string, period: Period) {
   const start = new Date(date + "T00:00:00Z");
   if (period === "week")
     start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));

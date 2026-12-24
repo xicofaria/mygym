@@ -165,14 +165,14 @@ test("alterar um dia concluído reabre-o, anular volta a concluí-lo, e um dia m
   await habit(email, "Fruta concluída", [0]);
   await goal(email, daysAgo(5), 2000);
   await page.goto("/calories");
-  await page.getByRole("button", { name: "Concluir registo do dia", exact: true }).click();
-  await expect(toast(page, "Faltam refeições?")).toContainText(/Dia concluído com 150 de 2\s000\skcal/);
+  await page.getByRole("button", { name: "Terminei o dia", exact: true }).click();
+  await expect(toast(page, "Faltam refeições?")).toContainText(/Dia terminado com 150 de 2\s000\skcal/);
   await page.getByRole("button", { name: "Adicionar", exact: true }).click();
   await frequent(page, "Fruta concluída").click();
   await expect(toast(page, "Dia reaberto.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Concluir registo do dia", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Terminei o dia", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Anular", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Reabrir dia", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reabrir", exact: true })).toBeVisible();
   await expect(article(page, "Fruta concluída")).toHaveCount(1);
 });
 
@@ -336,14 +336,14 @@ test("enquanto outro dia carrega não se altera o que está no ecrã, e editar m
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route(`**/calories?date=${daysAgo(1)}*`, async (route) => { await held; await route.continue(); });
   await page.getByRole("button", { name: "Dia anterior", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Concluir registo do dia", exact: true })).toBeDisabled();
-  await expect(article(page, "Ovo de hoje").getByRole("button", { name: "Editar consumo", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Terminei o dia", exact: true })).toBeDisabled();
+  await expect(article(page, "Ovo de hoje").getByRole("button")).toBeDisabled();
   release();
   await expect(article(page, "Ovo de hoje")).toHaveCount(0);
   await page.getByRole("button", { name: "Dia seguinte", exact: true }).click();
 
   // The product editor outlives the sheet, so the day can change under the edit.
-  await article(page, "Ovo de hoje").getByRole("button", { name: "Editar consumo", exact: true }).click();
+  await article(page, "Ovo de hoje").getByRole("button").click();
   await page.getByRole("button", { name: "Escolher outro alimento", exact: true }).click();
   await sheet(page).getByRole("button", { name: "Criar ou fotografar", exact: true }).click();
   await page.getByLabel("Nome do alimento", { exact: true }).fill("Tosta");
@@ -432,7 +432,7 @@ test("a média da Evolução usa só dias concluídos e diz quantos", async ({ p
   await page.goto("/calories?date=2026-01-06&period=week");
   await page.getByRole("button", { name: "Evolução", exact: true }).click();
   const summary = page.getByLabel("Resumo do período");
-  await expect(summary).toContainText("Conclui o registo de um dia para veres a média.");
+  await expect(summary).toContainText("Termina um dia no Diário para veres a média.");
 
   await queryE2e(
     "INSERT INTO food_days (user_id, date, completed) SELECT id, '2026-01-05', 1 FROM users WHERE email = ?",
@@ -440,6 +440,6 @@ test("a média da Evolução usa só dias concluídos e diz quantos", async ({ p
   );
   await page.reload();
   await page.getByRole("button", { name: "Evolução", exact: true }).click();
-  await expect(summary).toContainText(/Média de 2\s000\skcal por dia em 1 dia concluído/);
-  await expect(summary).toContainText("Os dias por concluir não entram na média.");
+  await expect(summary).toContainText(/Média de 2\s000\skcal por dia em 1 dia terminado/);
+  await expect(page.getByText("Só os dias terminados contam para as médias e para a meta.", { exact: true })).toBeVisible();
 });
