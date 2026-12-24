@@ -4,10 +4,14 @@ import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createExercise, updateExercise } from "@/app/(app)/exercises/actions";
 import { useAction } from "@/lib/use-action";
-import type { SearchableExercise } from "@/lib/exercise-catalog";
+import {
+  exerciseNameRule,
+  type SearchableExercise,
+} from "@/lib/exercise-catalog";
 import { suggestMeasure, type Measure } from "@/lib/exercise-measure";
 import { knownMuscleGroup } from "@/lib/muscle-groups";
 import { MeasureField, MuscleGroupField } from "./exercise-fields";
+import { FormField, useFieldErrors } from "./form-field";
 
 /** The button that opens the form in place. */
 export function AddExercise({ exercise }: { exercise?: SearchableExercise }) {
@@ -54,6 +58,7 @@ export function ExerciseForm({
   const shownMeasure =
     measure ?? suggestMeasure({ name, muscleGroup, equipment });
   const { pending, error, run } = useAction();
+  const { errors, formProps } = useFieldErrors({ name: exerciseNameRule });
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,29 +84,29 @@ export function ExerciseForm({
     );
   }
 
+  const validated = formProps(submit);
   return (
     <form
-      onSubmit={submit}
-      onChange={() => onDirtyChange?.(true)}
+      {...validated}
+      onChange={(event) => {
+        validated.onChange(event);
+        onDirtyChange?.(true);
+      }}
       className="flex flex-col gap-3 border-t border-black/10 py-4 dark:border-white/10"
     >
       <p className="text-xs text-zinc-500">
         Este exercício fica disponível apenas na tua conta.
       </p>
-      <div>
-        <label className="label" htmlFor={prefix + "name"}>
-          Nome do exercício
-        </label>
-        <input
-          id={prefix + "name"}
-          className="input"
-          value={name}
-          maxLength={80}
-          required
-          onChange={(e) => setName(e.target.value)}
-          placeholder="ex.: Crucifixo no cabo"
-        />
-      </div>
+      <FormField
+        name="name"
+        id={prefix + "name"}
+        label="Nome do exercício"
+        error={errors.name}
+        value={name}
+        maxLength={80}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="ex.: Crucifixo no cabo"
+      />
       <MeasureField
         value={shownMeasure}
         onChange={setMeasure}

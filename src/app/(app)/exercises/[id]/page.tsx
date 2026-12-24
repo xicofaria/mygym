@@ -43,6 +43,10 @@ export default async function ExerciseDetailPage({
         }
       />
 
+      {exercise.description && (
+        <p className="-mt-2 text-zinc-700 dark:text-zinc-200">{exercise.description}</p>
+      )}
+
       {exercise.userId != null && (
         <div>
           <AddExercise exercise={exercise} />

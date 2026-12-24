@@ -9,8 +9,10 @@ import { fmtDuration, round } from "./format";
 import {
   countsForProgress,
   NOT_TIMED,
+  repsByLoad,
   summarizeSets,
   type LoggedSet,
+  type RepsByLoad,
 } from "./set-metrics";
 import { recordsByWorkout, type SetRecord } from "./records";
 import { bestText, cardioText, setsText, setText } from "./set-text";
@@ -83,6 +85,7 @@ export type ExerciseStat = {
   muscleGroup: string | null;
   aliases: string;
   equipment: string;
+  description: string;
   measure: Measure;
   lastPerformed: Date | null;
   /** Best set of that session; null when it has none to compare. */
@@ -115,6 +118,7 @@ export async function getExercisesWithStats(
       muscleGroup: e.muscleGroup,
       aliases: e.aliases,
       equipment: e.equipment,
+      description: e.description,
       measure: e.measure,
       // Date and set of the same session, even if a later one only warmed up.
       lastPerformed: last ? new Date(last.date) : (anyDate.get(e.id) ?? null),
@@ -140,7 +144,7 @@ export type ProgressionPoint = {
   durationS: number;
   minutes: number;
   km: number | null;
-};
+} & RepsByLoad;
 
 type HistoryEntry = {
   workoutId: number;
@@ -222,6 +226,7 @@ export async function getExerciseProgression(
       maxReps: summary.maxReps,
       best1RM: summary.best1RM,
       volume: summary.volume,
+      ...repsByLoad(working, measure),
       longestS: summary.longestS,
       durationS: summary.durationS,
       minutes: round(summary.durationS / 60),

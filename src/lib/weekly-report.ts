@@ -6,6 +6,7 @@ import {
 } from "./body-progress";
 import { isTimed, type Measure } from "./exercise-measure";
 import { round } from "./format";
+import { formatMuscleGroup, knownMuscleGroup } from "./muscle-groups";
 import {
   goalForDate,
   nutrientsSchema,
@@ -13,12 +14,14 @@ import {
   type CalorieGoal,
 } from "./nutrition";
 import { compareRecords, findRecord, type SetRecord } from "./records";
-import { countsForProgress, setsVolume, type LoggedSet } from "./set-metrics";
+import { countsForProgress, type LoggedSet } from "./set-metrics";
 import { cardioTotal, type CardioTotal } from "./set-text";
 import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
 
 /** Civil days: `fromKey` inclusive (a Monday), `toKey` exclusive. */
 type Window = { fromKey: string; toKey: string };
+
+const DAY_MS = 86_400_000;
 
 const inWindow = (day: string, { fromKey, toKey }: Window) =>
   day >= fromKey && day < toKey;
@@ -29,13 +32,13 @@ export type TrainingSetRow = LoggedSet & {
   exerciseId: number;
   exercise: string;
   measure: Measure;
+  muscleGroup: string | null;
 };
 
 export type TrainingWeek = {
   workouts: number;
   /** Working sets, without cardio. */
   sets: number;
-  volume: number;
   /** Null without any duration: old records of repetitions are not added up. */
   cardio: (CardioTotal & { sessions: number }) | null;
   /** At most one per exercise, the most telling first. */
@@ -46,6 +49,11 @@ export type TrainingWeek = {
   })[];
 };
 
+const isEffort = (row: TrainingSetRow) =>
+  countsForProgress(row) && row.measure !== "cardio";
+const isCardio = (row: TrainingSetRow) =>
+  countsForProgress(row) && row.measure === "cardio" && isTimed(row);
+
 /**
  * One week of training. `rows` also holds the earlier history of the exercises
  * trained in the week, which is what a record has to beat.
@@ -55,10 +63,9 @@ export function summarizeTrainingWeek(
   window: Window,
 ): TrainingWeek {
   const week = rows.filter((row) => inWindow(row.dateKey, window));
-  const counted = week.filter(countsForProgress);
 
   const records: TrainingWeek["records"] = [];
-  const effective = counted.filter((row) => row.measure !== "cardio");
+  const effective = week.filter(isEffort);
   for (const exerciseId of new Set(effective.map((row) => row.exerciseId))) {
     const history = rows.filter((row) => row.exerciseId === exerciseId);
     const { exercise, measure } = history[0];
@@ -72,14 +79,11 @@ export function summarizeTrainingWeek(
     if (record) records.push({ ...record, exerciseId, exercise, measure });
   }
 
-  const cardio = counted.filter(
-    (row) => row.measure === "cardio" && isTimed(row),
-  );
+  const cardio = week.filter(isCardio);
   return {
     // Two sessions on one date are two workouts, even if only warm-ups.
     workouts: new Set(week.map((row) => row.workoutId)).size,
     sets: effective.length,
-    volume: setsVolume(counted),
     cardio:
       cardio.length === 0
         ? null
@@ -92,6 +96,33 @@ export function summarizeTrainingWeek(
         compareRecords(a, b) || a.exercise.localeCompare(b.exercise, "pt"),
     ),
   };
+}
+
+const UNGROUPED = "Outros";
+
+export type MuscleSets = { group: string; sets: number; previousSets: number };
+
+/** Working sets by main muscle group, most trained first. */
+function setsByMuscle(
+  week: readonly TrainingSetRow[],
+  previous: readonly TrainingSetRow[],
+): MuscleSets[] {
+  const groups = new Map<string, MuscleSets>();
+  const add = (row: TrainingSetRow, field: "sets" | "previousSets") => {
+    const group =
+      formatMuscleGroup(knownMuscleGroup(row.muscleGroup ?? "")) || UNGROUPED;
+    const total = groups.get(group) ?? { group, sets: 0, previousSets: 0 };
+    total[field] += 1;
+    groups.set(group, total);
+  };
+  for (const row of week.filter(isEffort)) add(row, "sets");
+  for (const row of previous.filter(isEffort)) add(row, "previousSets");
+  return [...groups.values()].sort(
+    (a, b) =>
+      b.sets - a.sets ||
+      b.previousSets - a.previousSets ||
+      a.group.localeCompare(b.group, "pt"),
+  );
 }
 
 type WeeklyGoal = CalorieGoal & { proteinG: number | null };
@@ -133,9 +164,16 @@ export function entryIntake(entry: {
   };
 }
 
+/** The last measurement of the week and the last one before it. */
+export type Waist = {
+  cm: number;
+  previous: { cm: number; dateKey: string } | null;
+};
+
 export type WeeklyReportInput = Window & {
   sets: TrainingSetRow[];
   weighIns: WeighIn[];
+  waist: Waist | null;
   intake: EntryIntake[];
   /** Civil days explicitly completed by the user. */
   completedDays: string[];
@@ -143,7 +181,13 @@ export type WeeklyReportInput = Window & {
 };
 
 export type WeeklyReport = Window & {
-  training: TrainingWeek;
+  /** Civil days of the window: fewer than 7 while the week is running. */
+  days: number;
+  training: TrainingWeek & {
+    muscles: MuscleSets[];
+    /** The whole week before; null without any duration. */
+    previousCardio: CardioTotal | null;
+  };
   nutrition: {
     /** Days with real intake, completed or not. */
     loggedDays: number;
@@ -160,6 +204,7 @@ export type WeeklyReport = Window & {
   };
   weight: WeeklyWeightChange;
   weighInDays: number;
+  waist: Waist | null;
 };
 
 type DayIntake = {
@@ -199,7 +244,9 @@ function intakePerDay(entries: WeeklyReportInput["intake"]): DayIntake[] {
 const averageOf = (values: readonly number[]) =>
   values.length === 0
     ? null
-    : round(values.reduce((sum, value) => sum + value, 0) / values.length);
+    : // Whole, as shown: rounding to a decimal first made 2177,46 read 2178 here
+      // and 2177 in the diary.
+      round(values.reduce((sum, value) => sum + value, 0) / values.length, 0);
 
 export function calculateWeeklyReport(input: WeeklyReportInput): WeeklyReport {
   const logged = intakePerDay(
@@ -216,10 +263,27 @@ export function calculateWeeklyReport(input: WeeklyReportInput): WeeklyReport {
     dateKey(addUtcDays(dateFromKey(input.toKey), -1)),
   );
 
+  const from = dateFromKey(input.fromKey);
+  const previousWeek = {
+    fromKey: dateKey(addUtcDays(from, -7)),
+    toKey: input.fromKey,
+  };
+  const previous = input.sets.filter((row) => inWindow(row.dateKey, previousWeek));
+  const previousCardio = previous.filter(isCardio);
+
   return {
     fromKey: input.fromKey,
     toKey: input.toKey,
-    training: summarizeTrainingWeek(input.sets, input),
+    days: (dateFromKey(input.toKey).getTime() - from.getTime()) / DAY_MS,
+    training: {
+      ...summarizeTrainingWeek(input.sets, input),
+      muscles: setsByMuscle(
+        input.sets.filter((row) => inWindow(row.dateKey, input)),
+        previous,
+      ),
+      previousCardio:
+        previousCardio.length === 0 ? null : cardioTotal(previousCardio),
+    },
     nutrition: {
       loggedDays: logged.length,
       completedDays: completed.length,
@@ -239,6 +303,7 @@ export function calculateWeeklyReport(input: WeeklyReportInput): WeeklyReport {
         .filter((row) => inWindow(row.dateKey, input))
         .map((row) => row.dateKey),
     ).size,
+    waist: input.waist,
   };
 }
 
@@ -246,6 +311,7 @@ export function isEmptyWeek(report: WeeklyReport): boolean {
   return (
     report.training.workouts === 0 &&
     report.nutrition.loggedDays === 0 &&
-    report.weighInDays === 0
+    report.weighInDays === 0 &&
+    report.waist == null
   );
 }

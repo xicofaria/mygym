@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, or, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   bodyMetrics,
@@ -31,7 +31,8 @@ export function previousLisbonWeekRange(instant: Date = new Date()): {
 
 /**
  * The week's sets plus the whole past of the exercises trained in it, which is
- * what `summarizeTrainingWeek` needs to tell a record from a normal session.
+ * what `summarizeTrainingWeek` needs to tell a record from a normal session,
+ * and everything of the week before, which the report puts beside it.
  */
 export async function getTrainingSets(
   userId: number,
@@ -56,6 +57,7 @@ export async function getTrainingSets(
       exerciseId: sets.exerciseId,
       exercise: exercises.name,
       measure: exercises.measure,
+      muscleGroup: exercises.muscleGroup,
       kind: sets.kind,
       reps: sets.reps,
       weight: sets.weight,
@@ -69,11 +71,44 @@ export async function getTrainingSets(
       and(
         eq(workouts.userId, userId),
         lt(workouts.date, to),
-        inArray(sets.exerciseId, trainedThisWeek),
+        or(
+          inArray(sets.exerciseId, trainedThisWeek),
+          gte(workouts.date, addUtcDays(from, -7)),
+        ),
       ),
     )
     .all();
   return rows.map(({ date, ...row }) => ({ ...row, dateKey: dateKey(date) }));
+}
+
+/** The last waist measurement of the week and the last one before it. */
+async function getWaist(userId: number, from: Date, to: Date) {
+  const latest = (...conditions: SQL[]) =>
+    db
+      .select({ date: bodyMetrics.date, cm: bodyMetrics.waistCm })
+      .from(bodyMetrics)
+      .where(
+        and(
+          eq(bodyMetrics.userId, userId),
+          isNotNull(bodyMetrics.waistCm),
+          ...conditions,
+        ),
+      )
+      .orderBy(desc(bodyMetrics.date), desc(bodyMetrics.id))
+      .limit(1)
+      .get();
+  const [current, previous] = await Promise.all([
+    latest(gte(bodyMetrics.date, from), lt(bodyMetrics.date, to)),
+    latest(lt(bodyMetrics.date, from)),
+  ]);
+  if (current?.cm == null) return null;
+  return {
+    cm: current.cm,
+    previous:
+      previous?.cm == null
+        ? null
+        : { cm: previous.cm, dateKey: dateKey(previous.date) },
+  };
 }
 
 /** The weekly report of one account, for the page and for the email. */
@@ -86,8 +121,9 @@ export async function getWeeklyReport(
   const fromKey = dateKey(from);
   const toKey = dateKey(to);
 
-  const [trainingSets, weights, entries, days, goals] = await Promise.all([
+  const [trainingSets, waist, weights, entries, days, goals] = await Promise.all([
     getTrainingSets(userId, from, to),
+    getWaist(userId, from, to),
     db
       .select({ date: bodyMetrics.date, kg: bodyMetrics.weightKg })
       .from(bodyMetrics)
@@ -148,6 +184,7 @@ export async function getWeeklyReport(
       kg == null ? [] : { dateKey: dateKey(date), kg },
     ),
     intake: entries.map(entryIntake),
+    waist,
     completedDays: days.map((day) => day.date),
     goals,
   });

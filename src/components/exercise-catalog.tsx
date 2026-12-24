@@ -7,6 +7,7 @@ import {
   exercisesHref,
   FAVORITES_FILTER,
   listExercises,
+  STARTERS_TITLE,
   type ExercisesView,
 } from "@/lib/exercise-list";
 import type { ExerciseStat } from "@/lib/exercise-queries";
@@ -81,7 +82,7 @@ export function ExerciseCatalog({
     show({ all: true });
   }
 
-  const row = (exercise: ExerciseStat) => (
+  const row = (exercise: ExerciseStat, showDescription = false) => (
     <ExerciseRow
       key={exercise.id}
       exercise={exercise}
@@ -89,6 +90,7 @@ export function ExerciseCatalog({
       favorite={favorites.has(exercise.id)}
       pending={pending}
       onFavorite={() => toggleFavorite(exercise.id)}
+      showDescription={showDescription}
     />
   );
 
@@ -159,7 +161,7 @@ export function ExerciseCatalog({
           return (
             rows.length > 0 && (
               <ExerciseSection key={title ?? "results"} title={title}>
-                {rows.map(row)}
+                {rows.map((exercise) => row(exercise, title === STARTERS_TITLE))}
               </ExerciseSection>
             )
           );

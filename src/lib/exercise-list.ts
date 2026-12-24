@@ -102,6 +102,7 @@ const STARTERS = [
   "Prancha",
   "Passadeira",
 ];
+export const STARTERS_TITLE = "Bons para começar";
 const SECTION_ROWS = 5;
 
 type Section<T> = { title: string | null; exercises: T[] };
@@ -158,7 +159,7 @@ export function listExercises<T extends Listed>(
     sections: [
       { title: "Favoritos", exercises: favorite },
       { title: "Treinados há pouco", exercises: recent },
-      { title: "Bons para começar", exercises: starters },
+      { title: STARTERS_TITLE, exercises: starters },
       { title: "Outros exercícios", exercises: all ? others : [] },
     ].filter((section) => section.exercises.length > 0),
     total: exercises.length,
