@@ -34,6 +34,8 @@ async function fakeShareSheet(page: Page, outcome: "shared" | "AbortError" | "No
       if (!navigator.userActivation.isActive) throw new Error("no gesture");
       const [file] = data!.files!;
       shared.push({ name: file.name, type: file.type, size: file.size, keys: Object.keys(data!) });
+      // A system sheet takes the focus with it.
+      (document.activeElement as HTMLElement).blur();
       if (outcome !== "shared") throw new DOMException("", outcome);
     };
   }, outcome);
@@ -68,17 +70,25 @@ test("o treino com peso compara-se com algo e partilha uma imagem", async ({ pag
   await expect(page.getByText("6 000 kg no total", { exact: true })).toBeVisible();
   await expect(page.getByText("1 exercício · 2 séries", { exact: true })).toBeVisible();
 
+  const saved = page.getByRole("status").filter({ hasText: "Treino guardado" });
+  await expect(saved).toHaveCount(1);
+
   const first = await heading.textContent();
   await page.reload();
   await expect(heading).toHaveText(first!);
-  await page.getByRole("button", { name: "Outra comparação" }).click();
+  const another = page.getByRole("button", { name: "Outra comparação" });
+  const buttonTop = async () => (await shareButton(page).boundingBox())!.y;
+  const before = await buttonTop();
+  await another.click();
   await expect(heading).not.toHaveText(first!);
+  expect(await buttonTop()).toBe(before);
 
   await shareButton(page).click();
   await expect.poll(() => shared(page)).toHaveLength(1);
   const [file] = await shared(page);
   expect(file).toMatchObject({ name: "treinei.png", type: "image/png", keys: ["files"] });
   expect(file.size).toBeGreaterThan(10_000);
+  await expect(shareButton(page)).toBeFocused();
   await expect(alternatives(page)).toHaveCount(0);
 
   await page.getByRole("link", { name: "Ver os meus treinos" }).click();
@@ -92,7 +102,7 @@ test("fechar a partilha não é um erro; uma falha dá alternativas", async ({ p
   await page.goto(`/workouts/${id}/treinei`);
   await shareButton(page).click();
   await expect.poll(() => shared(page)).toHaveLength(1);
-  await expect(shareButton(page)).toBeEnabled();
+  await expect(shareButton(page)).toBeFocused();
   await expect(alternatives(page)).toHaveCount(0);
 
   await fakeShareSheet(page, "NotAllowedError");

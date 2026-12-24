@@ -150,7 +150,8 @@ with the muscles below as in the plans (`PlanName`); without one, the muscles ar
 the server (`share-summary.ts`, `lifted-comparison.ts`: pure, unit-tested) and hands them to
 `components/workout-share/`. The card is HTML and SVG; `share-image.ts` draws the same
 barbell (`barbell.ts`) on a 1080 × 1920 canvas, clear of Instagram's own controls, and
-shares it as a file with the Web Share API. The CSP and `Permissions-Policy` needed no change. Rules in
+shares it as a file with the Web Share API. The page's "Treino guardado" is the save
+confirmation of a new workout. The CSP and `Permissions-Policy` needed no change. Rules in
 [DOMAIN_RULES](DOMAIN_RULES.md#finished-workout-and-sharing).
 
 **Muscle groups & the weekly routine.** A plan says *what* it trains

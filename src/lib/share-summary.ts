@@ -75,8 +75,15 @@ export function shareSummary(
     date: `${day} de ${workout.date.getUTCFullYear()}`,
   });
 
+  const readable = counted.filter((set) => !isOldRecord(set, set.measure));
+  const cardio = cardioTotal(readable.filter((set) => set.measure === "cardio"));
+
   const kg = setsVolume(counted);
   if (kg > 0) {
+    // The headline tells the weight; the cardio of the same workout goes below.
+    const alsoCardio = [
+      cardio.durationS > 0 && `${fmtDuration(cardio.durationS)} de cardio`,
+    ];
     const comparisons = comparisonsFor(kg, workout.id);
     if (comparisons.length > 0)
       return summary(
@@ -88,16 +95,16 @@ export function shareSummary(
         ),
         // Down, so that the figure never says more than was lifted.
         `${fmtUnit(Math.floor(kg), "kg", 0)} no total`,
+        alsoCardio,
       );
     return summary(
       [scene(["levantaste", "levantei"], { text: fmtKg(kg), emoji: "💪", count: 1 })],
       null,
+      alsoCardio,
     );
   }
 
   const did = ["fizeste", "fiz"] as const;
-  const readable = counted.filter((set) => !isOldRecord(set, set.measure));
-  const cardio = cardioTotal(readable.filter((set) => set.measure === "cardio"));
   const held = cardioTotal(readable.filter((set) => set.measure !== "cardio"));
   const reps = readable.reduce((sum, set) => sum + set.reps, 0);
   const repsText = plural(reps, "repetição", "repetições");
@@ -132,6 +139,10 @@ export function shareSummary(
   // Only warm-ups, or old records nobody can read as minutes or repetitions.
   return summary([scene(did, { text: "mais um treino", emoji: "🎉", count: 1 })], null);
 }
+
+/** A wrapped line starts no part with "·" and ends none in the middle. */
+export const unbroken = (tally: string) =>
+  tally.replace(/ de /g, "\u00a0de\u00a0").replace(/ · /g, "\u00a0· ");
 
 /** For apps that only take text; the same facts as the picture. */
 export function shareText(summary: ShareSummary, scene: ShareScene): string {

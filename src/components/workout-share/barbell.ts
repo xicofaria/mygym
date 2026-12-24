@@ -36,3 +36,10 @@ export function loadSpots(count: number): { x: number; y: number; size: number }
     return { x, y: BARBELL.y + sag - BARBELL.stroke / 2 - size * 0.13, size };
   });
 }
+
+/** Where the drawing really starts: small things on the bar leave the top of it empty. */
+export function drawingTop(count: number): number {
+  const plates = BARBELL.plates.map(({ half }) => BARBELL.y - half - BARBELL.stroke / 2);
+  const load = loadSpots(count).map(({ y, size }) => y - size * 0.82);
+  return Math.min(...plates, ...load);
+}
