@@ -3,14 +3,7 @@ import sourceFoods from "./base-food-nutrients.json";
 import type { Nutrients } from "./nutrition";
 import { normalizeTextMatch } from "./text-match";
 
-/** CC BY 4.0 requires the credit wherever these values are shown. */
-export const baseFoodSource = {
-  credit: "Anses. 2020. Ciqual French food composition table.",
-  url: "https://doi.org/10.5281/zenodo.4770202",
-  license: "CC BY 4.0",
-  licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-} as const;
-
+// Values under CC BY 4.0: keep the attribution in CREDITOS.txt.
 export type BaseFood = BaseFoodChoice & {
   /** Always grams: CIQUAL gives no density, not even for drinks. */
   unit: "g";

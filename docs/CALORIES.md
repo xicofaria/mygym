@@ -261,9 +261,9 @@ contas, com valores por 100 g de parte edível. Ainda não estão ligados à int
   Citação pedida: «Anses. 2020. Ciqual French food composition table.»
 - **Licença:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) no depósito da
   Anses no Zenodo; [Licence Ouverte](https://www.data.gouv.fr/datasets/table-de-composition-nutritionnelle-des-aliments-ciqual-2020)
-  no data.gouv.fr. Permitem redistribuir com indicação da fonte, que tem de aparecer
-  onde os valores forem mostrados (`baseFoodSource`). Alterações nossas: seleção,
-  nomes em português e as regras abaixo.
+  no data.gouv.fr. Permitem redistribuir com indicação da fonte, que está em
+  [CREDITOS.txt](../CREDITOS.txt) e, por decisão do dono, não aparece na app.
+  Alterações nossas: seleção, nomes em português e as regras abaixo.
 - **Versão:** a Anses publicou a CIQUAL 2025, que substitui esta. O repositório
   oficial estava em manutenção na data da consulta e não foi possível confirmar a
   licença nem descarregar os dados; fica por atualizar.
