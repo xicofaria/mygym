@@ -47,78 +47,83 @@ export default async function DashboardPage() {
       <ResumeWorkout userId={me.id} />
       {showSetup && <GettingStarted hasWeight={hasWeight} />}
 
-      <section aria-labelledby="today-title" className="card">
-        <h2 id="today-title" className="mb-3 font-semibold">
-          Hoje
-        </h2>
-        <TodayWorkout done={data.today} plans={pendingToday} />
-        <div className="mt-4 border-t border-black/5 pt-4 dark:border-white/10">
-          <TodayNutrition userId={me.id} />
-        </div>
-      </section>
-      <WeekCard week={data.week} />
-
-      {/* Two columns, or one when the text is enlarged. */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
-        <StatCard
-          label="Peso corporal"
-          value={data.latestWeight != null ? fmtKg(data.latestWeight) : "—"}
-          sub={
-            hasWeight ? (
-              <WeeklyWeight weekly={data.weeklyWeight} />
-            ) : (
-              <Link href="/body" className="underline">
-                Registar peso inicial
-              </Link>
-            )
-          }
-        />
-        <StatCard label="Total de treinos" value={data.totalWorkouts} />
-      </div>
-
-      <WorkoutCalendar calendar={data.calendar} />
-
-      {data.totalWorkouts === 0 && (
-        <EmptyState
-          title="Ainda não há treinos registados"
-          hint="Regista a tua primeira sessão para começares a acompanhar o teu progresso."
-        />
-      )}
-      {data.recent.length > 0 && (
-        <section aria-labelledby="recent-title">
-          <div className="flex items-center justify-between">
-            <h2 id="recent-title" className="font-semibold">
-              Treinos recentes
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
+          <section aria-labelledby="today-title" className="card">
+            <h2 id="today-title" className="mb-3 font-semibold">
+              Hoje
             </h2>
-            <Link
-              href="/workouts"
-              className="inline-flex min-h-11 items-center text-sm font-medium text-indigo-600 dark:text-indigo-400"
-            >
-              Ver todos
-            </Link>
+            <TodayWorkout done={data.today} plans={pendingToday} />
+            <div className="mt-4 border-t border-black/5 pt-4 dark:border-white/10">
+              <TodayNutrition userId={me.id} />
+            </div>
+          </section>
+          <WeekCard week={data.week} />
+
+          {/* Two columns, or one when the text is enlarged. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3">
+            <StatCard
+              label="Peso corporal"
+              value={data.latestWeight != null ? fmtKg(data.latestWeight) : "—"}
+              sub={
+                hasWeight ? (
+                  <WeeklyWeight weekly={data.weeklyWeight} />
+                ) : (
+                  <Link href="/body" className="underline">
+                    Registar peso inicial
+                  </Link>
+                )
+              }
+            />
+            <StatCard label="Total de treinos" value={data.totalWorkouts} />
           </div>
-          <ul className="card p-0">
-            {data.recent.map((workout) => (
-              <li
-                key={workout.id}
-                className="border-t border-black/5 first:border-0 dark:border-white/10"
-              >
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <WorkoutCalendar calendar={data.calendar} />
+
+          {data.totalWorkouts === 0 && (
+            <EmptyState
+              title="Ainda não há treinos registados"
+              hint="Regista a tua primeira sessão para começares a acompanhar o teu progresso."
+            />
+          )}
+          {data.recent.length > 0 && (
+            <section aria-labelledby="recent-title">
+              <div className="flex items-center justify-between">
+                <h2 id="recent-title" className="font-semibold">
+                  Treinos recentes
+                </h2>
                 <Link
-                  href={workoutsHref({ date: workout.dateKey })}
-                  className="flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/5"
+                  href="/workouts"
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-indigo-600 dark:text-indigo-400"
                 >
-                  <span className="shrink-0 text-zinc-500 tabular-nums dark:text-zinc-400">
-                    {fmtWeekday(workout.dateKey)}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {workout.title}
-                  </span>
+                  Ver todos
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+              </div>
+              <ul className="card p-0">
+                {data.recent.map((workout) => (
+                  <li
+                    key={workout.id}
+                    className="border-t border-black/5 first:border-0 dark:border-white/10"
+                  >
+                    <Link
+                      href={workoutsHref({ date: workout.dateKey })}
+                      className="flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 text-sm hover:bg-black/5 dark:hover:bg-white/5"
+                    >
+                      <span className="shrink-0 text-zinc-500 tabular-nums dark:text-zinc-400">
+                        {fmtWeekday(workout.dateKey)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {workout.title}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

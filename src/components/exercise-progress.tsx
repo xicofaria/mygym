@@ -45,7 +45,8 @@ export function ExerciseProgress({
 
 const REPS_CHART_TITLE = "Mais repetições numa série, por sessão";
 
-const STATS = "grid grid-cols-2 gap-3 sm:grid-cols-3";
+// Two or three columns, or one when the text is enlarged.
+const STATS = "grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3";
 
 function SessionChart({
   title,

@@ -82,7 +82,7 @@ export function ProgressChart({
           <XAxis
             dataKey={xKey}
             hide={minimal}
-            tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+            tick={{ fontSize: 12, fill: "var(--chart-tick)" }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(v: string | number) => fmtShortDate(v)}
@@ -97,7 +97,7 @@ export function ProgressChart({
           <YAxis
             hide={minimal}
             width={52}
-            tick={{ fontSize: 11, fill: "var(--chart-tick)" }}
+            tick={{ fontSize: 12, fill: "var(--chart-tick)" }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(v: number) => fmtNumber(v)}

@@ -10,8 +10,8 @@ export default async function AccountPage() {
   const user = await requireUser();
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-bold tracking-tight">A tua conta</h1>
+    <div className="flex max-w-xl flex-col gap-4">
+      <h1 className="text-xl font-bold tracking-tight">A tua conta</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 text-sm break-all text-zinc-500 dark:text-zinc-400">
           {user.email}

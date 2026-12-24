@@ -40,8 +40,7 @@ export default async function BodyPage({
   const measures = progress.fields.filter((field) => field.key !== "weightKg");
 
   return (
-    // Read by the app layout, which gives this page two columns' width.
-    <div data-wide className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader title="Corpo" />
 
       <BodyMetricForm userId={me.id} measurements={measurements} />

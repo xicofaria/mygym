@@ -132,6 +132,12 @@ body {
   }
 }
 
+/* Every page of the app has the same frame on a computer, so that nothing jumps
+   between tabs; its forms keep a readable width inside it. */
+main form {
+  max-width: 36rem;
+}
+
 /* `display` only while open: setting it unconditionally would show a closed
    dialog. The browser's own size limits for dialogs leave gaps at the edges. */
 .bottom-sheet {

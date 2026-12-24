@@ -132,3 +132,51 @@ test("Hoje mostra o treino planeado e depois o que foi feito", async ({ page }) 
   await page.getByRole("region", { name: "Calendário de treinos" }).getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/workouts\\?date=${today()}$`));
 });
+
+test("no computador a moldura é a mesma em todos os separadores", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await accountWithWorkout(page);
+  const header = page.getByRole("link", { name: "A tua conta", exact: true });
+  const nav = page.getByRole("navigation", { name: "Navegação principal" });
+  for (const path of ["/dashboard", "/workouts", "/exercises", "/body", "/calories", "/conta"]) {
+    await page.goto(path);
+    const main = (await page.getByRole("main").boundingBox())!;
+    expect.soft([main.x, main.width], path).toEqual([252, 896]);
+    const button = (await header.boundingBox())!;
+    expect.soft(button.x + button.width, path).toBe(1132);
+    const first = (await nav.getByRole("link").first().boundingBox())!;
+    expect.soft(first.x, path).toBe(252);
+  }
+});
+
+test("com o texto a 200 % não há deslocamento horizontal e a barra mantém os nomes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { exerciseId } = await accountWithWorkout(page);
+  const nav = page.getByRole("navigation", { name: "Navegação principal" });
+  // The workout form and the workouts list are left out: the docked save button
+  // and an open row's actions do not fit yet.
+  for (const path of [
+    "/dashboard",
+    "/workouts/routine",
+    "/workouts/templates",
+    "/exercises",
+    `/exercises/${exerciseId}`,
+    "/body",
+    "/calories",
+    "/relatorios?semana=atual",
+    "/conta",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    expect.soft(await pageWidth(page), path).toBeLessThanOrEqual(390);
+    const calories = nav.getByRole("link", { name: "Calorias", exact: true });
+    const box = (await calories.boundingBox())!;
+    expect.soft(box.x + box.width, path).toBeLessThanOrEqual(390);
+    expect
+      .soft(await calories.evaluate((link) => link.scrollWidth <= link.clientWidth), path)
+      .toBe(true);
+  }
+});

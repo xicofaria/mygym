@@ -161,8 +161,7 @@ export default async function WorkoutsPage({
   );
 
   return (
-    // Read by the app layout, which gives this page two columns' width.
-    <div data-wide className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <PageHeader
         title="Treinos"
         subtitle={
