@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/date-field";
 import { fmtDayRange, fmtMonth } from "@/lib/format";
 import { periodDates, shiftPeriod, type Period } from "@/lib/nutrition";
 import { addUtcDays, dateFromKey } from "@/lib/workout-calendar";
@@ -57,16 +58,18 @@ export function DayNav({
         path="m15 5-7 7 7 7"
         onClick={() => onDate(shift(date, -1))}
       />
-      <input
-        type="date"
-        aria-label="Data do diário"
-        className="input min-w-0 flex-1 text-center"
-        max={today}
-        value={date}
-        onChange={(e) => {
-          if (e.target.value) onDate(e.target.value);
-        }}
-      />
+      <div className="min-w-0 flex-1">
+        <DateField
+          id="diary-date"
+          label="Data do diário"
+          hideLabel
+          max={today}
+          value={date}
+          onChange={(value) => {
+            if (value) onDate(value);
+          }}
+        />
+      </div>
       <Arrow
         label="Dia seguinte"
         path="m9 5 7 7-7 7"

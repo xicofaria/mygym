@@ -136,7 +136,7 @@ export function SetRow({
             aria-hidden="true"
             className={`flex h-11 items-center justify-center rounded-xl font-semibold tabular-nums ${
               warmup
-                ? "bg-amber-200 text-[11px] text-amber-950 dark:bg-amber-300"
+                ? "bg-amber-200 text-xs text-amber-950 dark:bg-amber-300"
                 : "bg-black/5 text-sm text-zinc-700 dark:bg-white/10 dark:text-zinc-200"
             } ${current ? "ring-2 ring-indigo-500" : ""}`}
           >

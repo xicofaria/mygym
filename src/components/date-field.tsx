@@ -16,21 +16,24 @@ export function DateField({
   max,
   disabled,
   error,
+  hideLabel = false,
   onChange,
 }: {
   id: string;
-  name: string;
+  name?: string;
   label: string;
   value: string;
   max?: string;
   disabled?: boolean;
   error?: string;
+  /** Between arrows the label only repeats the obvious; screen readers keep it. */
+  hideLabel?: boolean;
   onChange: (value: string) => void;
 }) {
   const day = isPlausibleDate(value) ? fmtWeekday(value) : "Escolhe a data";
   return (
     <div>
-      <label className="label" htmlFor={id}>
+      <label className={hideLabel ? "sr-only" : "label"} htmlFor={id}>
         {label}
       </label>
       <div

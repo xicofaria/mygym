@@ -240,7 +240,7 @@ export function RestTimer({
           disabled={!ready}
           onClick={() => setOpen(!open)}
         >
-          <span className="block text-[11px] font-medium">Descanso</span>
+          <span className="block text-xs font-medium">Descanso</span>
           <span className="block font-semibold">{fmtRest(seconds)}</span>
         </button>
         <button

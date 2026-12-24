@@ -432,7 +432,7 @@ export function CaloriesTracker({
   return (
     <div aria-busy={busy} className="flex flex-col gap-5">
       <header>
-        <h1 className="text-2xl font-bold">Calorias</h1>
+        <h1 className="text-xl font-bold">Calorias</h1>
         <p className="text-sm text-zinc-500">
           O teu diário alimentar. As tuas metas.
         </p>

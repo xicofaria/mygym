@@ -153,12 +153,14 @@ test("com o texto a 200 % não há deslocamento horizontal e a barra mantém os 
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const { exerciseId } = await accountWithWorkout(page);
+  const { workoutId, exerciseId } = await accountWithWorkout(page);
   const nav = page.getByRole("navigation", { name: "Navegação principal" });
-  // The workout form and the workouts list are left out: the docked save button
-  // and an open row's actions do not fit yet.
   for (const path of [
     "/dashboard",
+    "/workouts",
+    "/workouts/new",
+    `/workouts/${workoutId}/edit`,
+    `/workouts/${workoutId}/treinei`,
     "/workouts/routine",
     "/workouts/templates",
     "/exercises",
@@ -170,6 +172,7 @@ test("com o texto a 200 % não há deslocamento horizontal e a barra mantém os 
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    if (path === "/workouts") await page.locator("[data-workout-id] summary").first().click();
     await page.addStyleTag({ content: "html { font-size: 200% }" });
     expect.soft(await pageWidth(page), path).toBeLessThanOrEqual(390);
     const calories = nav.getByRole("link", { name: "Calorias", exact: true });

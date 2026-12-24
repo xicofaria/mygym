@@ -715,7 +715,7 @@ export function WorkoutForm({
           }}
         />
         {dirty && (
-          <div className="mt-1 flex items-center justify-between gap-4">
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
             <p role="status" className="text-xs text-zinc-600 dark:text-zinc-400">
               {pending || error
                 ? ""
@@ -748,7 +748,7 @@ export function WorkoutForm({
             {unsaved}
           </p>
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
         {/* Typing up a session from another day, nobody is resting. */}
         {isTrainingDay(date) && (
           <RestTimer
