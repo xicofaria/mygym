@@ -64,9 +64,11 @@ estão em [AGENTS.md](../AGENTS.md).
   neutral: they also shrink when someone loses weight on purpose.
 - `updateBodyMetric` validates like creation, writes only a row of the session user and
   replaces it whole: a blank field is erased.
-- Two questions, asked by the client only (`src/lib/body-measurements.ts`): a weight more
-  than 10 % away from the last one in the 90 days before it, and a day that already has a
-  measurement. "Alterar" writes what was typed over the latest one of that day and keeps
+- Two questions, asked by the client only (`src/lib/body-measurements.ts`): a doubtful
+  weight and a day that already has a measurement. A weight is doubtful when it is more
+  than 10 % away from the last one in the 90 days before it or, with none there, below
+  35 kg or above 250 kg. It is asked wherever a weight is saved, the Início card
+  included; an edit that leaves the weight alone is not asked. "Alterar" writes what was typed over the latest one of that day and keeps
   the rest; "Guardar outra" adds a second one, which stays valid.
 
 ## Workout input

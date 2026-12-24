@@ -61,16 +61,20 @@ export function measurementOn(
 /** Older than this, a different weight is no surprise. */
 const RECENT_DAYS = 90;
 const UNUSUAL_CHANGE = 0.1;
+/** With nothing recent to compare with, only weights outside these are doubted. */
+const LOWEST_USUAL_KG = 35;
+const HIGHEST_USUAL_KG = 250;
 
 /**
- * The last recent weight before `date` when `kg` is too far from it to be
- * likely, as in 28.4 for 82.4; null when there is nothing to ask.
+ * Why `kg` should be confirmed before saving, as in 28.4 for 82.4; null when
+ * there is nothing to ask. `lastKg` is the recent weight before `date` that it
+ * is too far from, or null when there is none and `kg` itself is unlikely.
  */
-export function unusualWeightAgainst(
+export function weightDoubt(
   kg: number | undefined,
   date: string,
   measurements: readonly Measurement[],
-): number | null {
+): { kg: number; lastKg: number | null } | null {
   if (kg == null) return null;
   const oldest = dateKey(addUtcDays(dateFromKey(date), -RECENT_DAYS));
   const last = measurements.find(
@@ -79,8 +83,12 @@ export function unusualWeightAgainst(
       measurement.date <= date &&
       measurement.date >= oldest,
   )?.values.weightKg;
-  return last != null && Math.abs(kg - last) > last * UNUSUAL_CHANGE
-    ? last
+  if (last == null)
+    return kg < LOWEST_USUAL_KG || kg > HIGHEST_USUAL_KG
+      ? { kg, lastKg: null }
+      : null;
+  return Math.abs(kg - last) > last * UNUSUAL_CHANGE
+    ? { kg, lastKg: last }
     : null;
 }
 

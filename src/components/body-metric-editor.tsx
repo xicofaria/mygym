@@ -5,22 +5,20 @@ import { useRouter } from "next/navigation";
 import { deleteBodyMetric, updateBodyMetric } from "@/app/(app)/body/actions";
 import {
   BodyMetricFields,
-  SaveQuestion,
   draftOf,
-  weightQuestion,
+  WeightQuestion,
   type BodyMetricDraft,
 } from "@/components/body-metric-fields";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { FormError, useFieldErrors } from "@/components/form-field";
 import {
-  unusualWeightAgainst,
+  weightDoubt,
   type Measurement,
 } from "@/lib/body-measurements";
 import {
   bodyMetricInputSchema,
   bodyMetricRules,
 } from "@/lib/body-metric-input";
-import { fmtKg } from "@/lib/format";
 import { showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
 
@@ -90,7 +88,7 @@ function EditForm({
   const router = useRouter();
   const [initial] = useState(() => draftOf(measurement));
   const [draft, setDraft] = useState(initial);
-  const [question, setQuestion] = useState<string | null>(null);
+  const [question, setQuestion] = useState<ReturnType<typeof weightDoubt>>(null);
   const fields = useFieldErrors(bodyMetricRules);
   const { pending, error, setError, run } = useAction(
     "As alterações continuam neste formulário.",
@@ -123,12 +121,12 @@ function EditForm({
       return;
     }
     const { weightKg, date } = parsed.data;
-    const lastKg =
+    const doubt =
       confirmed || weightKg === measurement.values.weightKg
         ? null
-        : unusualWeightAgainst(weightKg, date, others);
-    if (weightKg != null && lastKg != null) {
-      setQuestion(weightQuestion(fmtKg(weightKg), fmtKg(lastKg)));
+        : weightDoubt(weightKg, date, others);
+    if (doubt) {
+      setQuestion(doubt);
       return;
     }
     run(
@@ -155,27 +153,15 @@ function EditForm({
       />
       <FormError message={error} />
       {question ? (
-        <SaveQuestion text={question}>
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={pending}
-            onClick={() => save(true)}
-          >
-            {pending ? "A guardar…" : "Confirmar"}
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={pending}
-            onClick={() => {
-              setQuestion(null);
-              document.getElementById("edit-metric-weightKg")?.focus();
-            }}
-          >
-            Corrigir
-          </button>
-        </SaveQuestion>
+        <WeightQuestion
+          {...question}
+          pending={pending}
+          onConfirm={() => save(true)}
+          onFix={() => {
+            setQuestion(null);
+            document.getElementById("edit-metric-weightKg")?.focus();
+          }}
+        />
       ) : (
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="btn-primary flex-1" disabled={pending}>

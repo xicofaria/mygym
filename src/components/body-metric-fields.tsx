@@ -5,7 +5,7 @@ import { DateField } from "@/components/date-field";
 import { FormField } from "@/components/form-field";
 import type { Measurement, MeasurementField } from "@/lib/body-measurements";
 import { BODY_METRIC_FIELDS as FIELDS } from "@/lib/body-metric-input";
-import { decimalInput, toDateInputValue } from "@/lib/format";
+import { decimalInput, fmtKg, toDateInputValue } from "@/lib/format";
 
 /** What is written in the fields, as text. */
 export type BodyMetricDraft = {
@@ -138,5 +138,29 @@ export function SaveQuestion({
   );
 }
 
-export const weightQuestion = (typed: string, last: string) =>
-  `Confirmas ${typed}? A última pesagem foi ${last}.`;
+/** The same question wherever a weight is saved. */
+export function WeightQuestion({
+  kg,
+  lastKg,
+  pending,
+  onConfirm,
+  onFix,
+}: {
+  kg: number;
+  lastKg: number | null;
+  pending: boolean;
+  onConfirm: () => void;
+  onFix: () => void;
+}) {
+  const last = lastKg == null ? "" : ` A última pesagem foi ${fmtKg(lastKg)}.`;
+  return (
+    <SaveQuestion text={`Confirmas ${fmtKg(kg)}?${last}`}>
+      <button type="button" className="btn-primary" disabled={pending} onClick={onConfirm}>
+        {pending ? "A guardar…" : "Confirmar"}
+      </button>
+      <button type="button" className="btn-ghost" disabled={pending} onClick={onFix}>
+        Corrigir
+      </button>
+    </SaveQuestion>
+  );
+}
