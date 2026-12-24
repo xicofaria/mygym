@@ -208,14 +208,16 @@ ligam aos gráficos existentes: a linha do nome é tocável (mínimo 44 px), sem
 sublinhado, com chevron decorativo e foco visível por teclado. As séries ficam
 fora da ligação, com os aquecimentos numa linha própria; Peso corporal no dashboard mostra a variação da média semanal, em tom neutro.
 `WorkoutForm` mantém o rascunho durante a submissão e bloqueia os controlos com
-um fieldset; só limpa após sucesso. O seletor vazio usa ID 0, que nunca é aceite
-como exercício persistido. Campos, séries e estado do rascunho vivem num único
+um fieldset; só limpa após sucesso. Campos, séries e estado do rascunho vivem num único
 `useReducer` puro (`src/components/workout/form-state.ts`, com testes unitários);
 as regras de uma série (sugestão, ✓, ajuste) estão em `workout/set-rows.ts` e os campos,
 unidades e limites de cada tipo de registo em `workout/set-fields.ts`.
 Cada bloco de exercício é `workout/set-group.tsx` e cada série `workout/set-row.tsx`;
-`workout/exercise-choice.tsx` escolhe o exercício seguinte antes de existirem séries.
-`latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão; ao mudar
+só o exercício em uso (`workout/block-in-use.ts`) tem ajustes, e os completos recolhem-se.
+Os exercícios escolhem-se em `template-exercise-sheet.tsx`, a mesma folha dos modelos.
+`workout/unlikely-weight.ts` decide que pesos se confirmam por parecerem um engano.
+`latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão e,
+se foi mais leve, a última normal, que `suggestedSets` sugere; ao mudar
 a data, `useLastPerformance` volta a pedi-la a `GET /api/workouts/last-performance`,
 com espera curta entre mudanças, cancelamento e nova tentativa quando a rede ou a pessoa
 volta. As linhas têm `id` estável: o estado local de um bloco nunca usa o índice. O temporizador (`rest-timer.tsx`, regras

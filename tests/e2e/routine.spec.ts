@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseBlocks } from "./exercise-selection";
 import { fmtLongDay, lisbonDateKey } from "../../src/lib/format";
 import { WEEKDAYS, weekdayOf } from "../../src/lib/routine";
 import { addUtcDays, dateFromKey, dateKey } from "../../src/lib/workout-calendar";
@@ -86,16 +86,15 @@ test("um dia da rotina com modelo abre os exercícios, fecha o plano e sobrevive
   await page.goto(`/workouts?date=${today}`);
   await expect(plans(page)).toContainText("Superior A");
   await plans(page).getByRole("link", { name: "Começar treino", exact: true }).click();
-  await expect(
-    page.getByLabel("Exercício 1").locator("option:checked"),
-  ).toHaveText("Supino com barra");
-  await expect(
-    page.getByLabel("Exercício 2").locator("option:checked"),
-  ).toHaveText("Supino com halteres");
+  await expect(exerciseBlocks(page).getByRole("heading")).toHaveText([
+    "Supino com barra",
+    "Supino com halteres",
+  ]);
   await page.getByLabel("Repetições da série 1").first().fill("8");
   await page.getByLabel("Peso (kg) da série 1").first().fill("60");
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   await page.goto(`/workouts?date=${today}`);
   await expect(plans(page)).toContainText("Concluído");
 
@@ -156,8 +155,9 @@ test("um treino a meio continua a abrir e a guardar-se depois de o plano ou o mo
     await expect(draft).toHaveCount(0);
   }
   async function save() {
-    await page.getByRole("button", { name: "Guardar treino" }).click();
-    await expect(page).toHaveURL(/\/workouts$/);
+    await page.getByRole("button", { name: "Treinei!" }).click();
+    await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+    await page.goto("/workouts");
   }
 
   // Today becomes a rest day: planning again removes its plan.

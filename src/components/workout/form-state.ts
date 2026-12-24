@@ -5,7 +5,11 @@ import {
   type SetValues,
 } from "@/lib/exercise-measure";
 import { isPlausibleDate } from "@/lib/workout-calendar";
-import type { LastPerformance, PerformedSet } from "@/lib/last-performance";
+import {
+  suggestedSets,
+  type LastPerformance,
+  type PerformedSet,
+} from "@/lib/last-performance";
 import {
   adjustRow,
   changeExercise,
@@ -31,6 +35,7 @@ import {
 } from "./set-rows";
 import { carryWeights } from "./carry-weight";
 import { sameFields } from "./set-fields";
+import type { TrustedWeights } from "./unlikely-weight";
 
 type StoredSet = PerformedSet & { exerciseId: number; rir: number | null };
 
@@ -50,6 +55,8 @@ export type WorkoutDraftData = {
    * missing. Kept in the draft, so a request that failed is made again later.
    */
   suggestionsDate?: string | null;
+  /** Absent in older drafts. */
+  trustedWeights?: TrustedWeights;
 };
 
 type FormRow = WorkoutRow & { id: number };
@@ -65,14 +72,15 @@ const formKey = (exerciseId: number, set: Pick<SetValues, "durationS">) =>
  * The fields and the local-draft lifecycle change together: every edit marks
  * the form dirty, and restoring a draft replaces fields and flags at once.
  */
-export type WorkoutFormState = WorkoutDraftData & {
+export type WorkoutFormState = Omit<WorkoutDraftData, "rows"> & {
   rows: FormRow[];
   suggestionsDate: string | null;
+  trustedWeights: TrustedWeights;
   /** Both as the form opened, to read a draft with. */
   measures: Measures;
   keptForms: ReadonlySet<string>;
-  /** Another exercise is being chosen. Always so while there are no sets. */
-  choosing: boolean;
+  /** IDs of the rows of the exercise last used. Some may be gone. */
+  used: number[];
   /** Never reused, so state kept by row ID cannot land on another set. */
   nextRowId: number;
   dirty: boolean;
@@ -119,7 +127,8 @@ export type WorkoutFormAction =
     }
   /** What came before `date` is known. */
   | { type: "performance"; date: string; performance: LastPerformance }
-  | { type: "choosing"; open: boolean }
+  | { type: "use"; ids: number[] }
+  | { type: "trustWeight"; exerciseId: number; weight: number }
   | { type: "invalid"; error: RowError }
   | { type: "error"; message: string | null }
   | { type: "draftSaved"; saved: boolean }
@@ -148,7 +157,7 @@ function initialRows(
               rows,
               exerciseId,
               measure(exerciseId),
-              performance[exerciseId]?.sets,
+              suggestedSets(performance, exerciseId),
             ),
           ),
         ],
@@ -166,7 +175,7 @@ function initialRows(
           rows,
           exerciseId,
           measure(exerciseId),
-          performance[exerciseId]?.sets,
+          suggestedSets(performance, exerciseId),
         );
         return appendUnfilled(
           rows,
@@ -241,8 +250,13 @@ export function initialWorkoutFormState({
     date,
     notes: notes ?? "",
     ...identify(rows, 1),
-    choosing: rows.length === 0,
+    used: [],
     suggestionsDate: date,
+    // Saved once is said once: correcting the notes must not ask about it.
+    trustedWeights:
+      start.type === "edit"
+        ? start.sets.reduce<TrustedWeights>(trustWeight, {})
+        : {},
     dirty: false,
     draftReady: false,
     restoredDraft: false,
@@ -253,6 +267,14 @@ export function initialWorkoutFormState({
   };
 }
 
+function trustWeight(
+  trusted: TrustedWeights,
+  { exerciseId, weight }: { exerciseId: number; weight: number },
+): TrustedWeights {
+  const heaviest = Math.max(weight, trusted[exerciseId] ?? 0);
+  return { ...trusted, [exerciseId]: heaviest };
+}
+
 /** Gives an ID to the rows that have none. */
 function identify(rows: readonly WorkoutRow[], nextRowId: number) {
   let next = nextRowId;
@@ -260,13 +282,14 @@ function identify(rows: readonly WorkoutRow[], nextRowId: number) {
   return { rows: identified, nextRowId: next };
 }
 
+const idsOf = (rows: readonly FormRow[]) => rows.map(({ id }) => id);
+
 function withRows(
   state: WorkoutFormState,
   rows: readonly WorkoutRow[],
 ): WorkoutFormState {
   return {
     ...state,
-    choosing: state.choosing || rows.length === 0,
     rowError: null,
     error: null,
     ...identify(carryWeights(rows), state.nextRowId),
@@ -309,7 +332,7 @@ function restoreDraft(
     date: draft.date,
     notes: draft.notes,
     suggestionsDate: known ? draft.date : null,
-    choosing: rows.length === 0,
+    trustedWeights: draft.trustedWeights ?? state.trustedWeights,
     // IDs start over: a stored draft is not trusted to have unique ones.
     // Opens as it was left: a weight is only carried on by a change.
     ...identify(
@@ -405,18 +428,16 @@ export function workoutFormReducer(
       const { exerciseId, measure = "load", session } = action;
       // Choosing an exercise is not an edit yet: with nothing done there is no
       // workout to keep as a draft.
-      return {
-        ...withRows(state, [
-          ...state.rows,
-          ...changeExercise(
-            [],
-            exerciseId,
-            measure,
-            sessionAfter(state.rows, exerciseId, measure, session),
-          ),
-        ]),
-        choosing: false,
-      };
+      const next = withRows(state, [
+        ...state.rows,
+        ...changeExercise(
+          [],
+          exerciseId,
+          measure,
+          sessionAfter(state.rows, exerciseId, measure, session),
+        ),
+      ]);
+      return { ...next, used: idsOf(next.rows.slice(state.rows.length)) };
     }
     case "setGroupExercise": {
       const { rows } = state;
@@ -446,7 +467,7 @@ export function workoutFormReducer(
         ...action.indices.map((index) => state.rows[index]).filter(isStarted),
       ];
       const after = state.rows.slice(at + action.indices.length);
-      return withRows(state, [
+      const next = withRows(state, [
         ...before,
         ...changeExercise(
           [],
@@ -456,6 +477,8 @@ export function workoutFormReducer(
         ),
         ...after,
       ]);
+      const added = next.rows.slice(before.length, next.rows.length - after.length);
+      return { ...next, used: idsOf(added) };
     }
     case "performance":
       if (action.date !== state.date || state.suggestionsDate === state.date)
@@ -475,7 +498,7 @@ export function workoutFormReducer(
                   rows,
                   exerciseId,
                   measureOf(current[0]),
-                  action.performance[exerciseId]?.sets,
+                  suggestedSets(action.performance, exerciseId),
                 ),
               ),
             ];
@@ -485,10 +508,20 @@ export function workoutFormReducer(
         // Nobody did anything: what they were told still stands.
         error: state.error,
       };
-    case "choosing":
-      return { ...state, choosing: action.open || state.rows.length === 0 };
+    case "use":
+      return { ...state, used: action.ids };
+    case "trustWeight":
+      return {
+        ...state,
+        trustedWeights: trustWeight(state.trustedWeights, action),
+      };
     case "invalid":
-      return { ...state, rowError: action.error };
+      return {
+        ...state,
+        rowError: action.error,
+        // A folded exercise has no field to show the error in.
+        used: idsOf([state.rows[action.error.index]]),
+      };
     case "error":
       return { ...state, error: action.message };
     case "draftSaved":

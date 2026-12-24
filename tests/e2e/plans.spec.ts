@@ -50,7 +50,7 @@ async function fillWorkout(page: Page, path: string) {
   await page.getByLabel("Peso (kg) da série 1").first().fill("60");
 }
 const save = (page: Page) =>
-  page.getByRole("button", { name: "Guardar treino", exact: true }).click();
+  page.getByRole("button", { name: "Treinei!", exact: true }).click();
 
 /** Sends the next workout with other values, as a changed client could. */
 async function sendWith(page: Page, values: Record<string, unknown>) {
@@ -131,7 +131,8 @@ test("um plano feito noutro dia fica cumprido e diz quando; o treino leva o nome
   await fillWorkout(page, `/workouts/new?date=${planned}&plan=${plan}&template=${template}`);
   await sendWith(page, { date: today });
   await save(page);
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   expect(await savedWorkouts(email)).toMatchObject([
     { title: "Inferior A", date: seconds(today), plan },
   ]);
@@ -158,7 +159,8 @@ test("o nome vem de um modelo da conta e repetir o envio não duplica nem o muda
   await fillWorkout(page, "/workouts/new");
   await sendWith(page, { templateId: foreign, title: "Escrito no cliente" });
   await save(page);
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   expect(await savedWorkouts(email)).toMatchObject([{ title: null }]);
 
   await fillWorkout(page, "/workouts/new");

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addExercise, swapExercise } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -6,19 +7,16 @@ test.use({ viewport: { width: 390, height: 844 } });
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true });
 const done = (page: Page, row: number) => page.locator(`#done-${row - 1}`);
 const rest = (page: Page) => page.getByRole("button", { name: /^Descanso \d/ });
-const choose = (page: Page, position: number, label: string) =>
-  field(page, `Exercício ${position}`).selectOption({ label });
-const another = (page: Page) =>
-  page.getByRole("button", { name: "+ Adicionar outro exercício" }).click();
 
 async function newWorkout(page: Page, query = "") {
   await page.goto(`/workouts/new${query}`);
   await page.waitForLoadState("networkidle");
 }
 
-async function save(page: Page, name = "Guardar treino") {
+async function save(page: Page, name = "Treinei!") {
   await page.getByRole("button", { name, exact: true }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts(\/\d+\/treinei)?$/);
+  await page.goto("/workouts");
 }
 
 async function storedSets(email: string) {
@@ -48,7 +46,7 @@ async function oldTreadmill(email: string, date: string) {
 test("a passadeira pede minutos e quilómetros, uma entrada por bloco", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await newWorkout(page);
-  await choose(page, 1, "Passadeira");
+  await addExercise(page, "Passadeira");
   const block = page.getByRole("region", { name: "Passadeira", exact: true });
   await expect(block.getByLabel(/Repetições|Peso/)).toHaveCount(0);
   await expect(block.getByText("Série", { exact: true })).toHaveCount(0);
@@ -72,8 +70,7 @@ test("a passadeira pede minutos e quilómetros, uma entrada por bloco", async ({
   await expect(block.getByRole("button", { name: "Remover Passadeira" })).toHaveText("Remover exercício");
 
   // The same machine again, right after.
-  await another(page);
-  await choose(page, 2, "Passadeira");
+  await addExercise(page, "Passadeira");
   await field(page, "Duração (min) de Passadeira (2)").fill("5");
   await save(page);
   expect(await storedSets(email)).toEqual([
@@ -94,15 +91,14 @@ test("a passadeira pede minutos e quilómetros, uma entrada por bloco", async ({
 test("prancha em segundos e elevações sem peso, também na sugestão seguinte", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await newWorkout(page, "?date=2026-01-05");
-  await choose(page, 1, "Prancha");
+  await addExercise(page, "Prancha");
   await field(page, "Tempo (s) da série 1 de Prancha").fill("40");
   await page.getByRole("button", { name: "+5 s", exact: true }).click();
   await page.getByRole("button", { name: "+ Adicionar série de Prancha" }).click();
   await expect(field(page, "Tempo (s) da série 2 de Prancha")).toHaveAttribute("placeholder", "45");
   await done(page, 2).click();
 
-  await another(page);
-  await choose(page, 2, "Elevações na barra");
+  await addExercise(page, "Elevações na barra");
   const reps = field(page, "Repetições da série 1 de Elevações na barra");
   await reps.fill("11");
   await reps.press("Enter");
@@ -117,7 +113,7 @@ test("prancha em segundos e elevações sem peso, também na sugestão seguinte"
   ]);
 
   await newWorkout(page, "?date=2026-01-12");
-  await choose(page, 1, "Elevações na barra");
+  await addExercise(page, "Elevações na barra");
   await expect(page.getByText(/^Última vez \(05\/01\): 11\srepetições$/)).toBeVisible();
   await expect(field(page, "Peso extra (kg) da série 1 de Elevações na barra")).toHaveAttribute("placeholder", "opcional");
   await done(page, 1).click();
@@ -148,7 +144,7 @@ test("um treino antigo de passadeira guarda-se como estava até se escrever a du
 test("um rascunho anterior mostra as repetições da passadeira e pede a duração", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await newWorkout(page);
-  await choose(page, 1, "Passadeira");
+  await addExercise(page, "Passadeira");
   await field(page, "Duração (min) de Passadeira").fill("1");
   await expect(page.getByText(/^Rascunho guardado/)).toBeVisible();
   await page.evaluate(() => {
@@ -161,7 +157,7 @@ test("um rascunho anterior mostra as repetições da passadeira e pede a duraç�
   await page.reload();
   await expect(page.getByText(/^Neste rascunho estava 20 \(registo antigo\)/)).toBeVisible();
   await expect(done(page, 1)).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Falta a duração de Passadeira." })).toBeVisible();
   await field(page, "Duração (min) de Passadeira").fill("20");
   await save(page);
@@ -171,14 +167,13 @@ test("um rascunho anterior mostra as repetições da passadeira e pede a duraç�
 test("trocar para um exercício que se regista de outra forma pergunta primeiro", async ({ page }) => {
   await registerFreshAccount(page);
   await newWorkout(page);
-  await choose(page, 1, "Supino com barra");
+  await addExercise(page, "Supino com barra");
   await field(page, "Peso (kg) da série 1 de Supino com barra").fill("60");
   await field(page, "Repetições da série 1 de Supino com barra").fill("8");
-  await choose(page, 1, "Passadeira");
+  await swapExercise(page, "Supino com barra", "Passadeira");
   await page.getByRole("button", { name: "Cancelar", exact: true }).click();
   await expect(field(page, "Peso (kg) da série 1 de Supino com barra")).toHaveValue("60");
-  await expect(field(page, "Exercício 1").locator("option:checked")).toHaveText("Supino com barra");
-  await choose(page, 1, "Passadeira");
+  await swapExercise(page, "Supino com barra", "Passadeira");
   await expect(page.getByText(/o que escreveste em Supino com barra sai deste treino/)).toBeVisible();
   await page.getByRole("button", { name: "Era Passadeira", exact: true }).click();
   await expect(field(page, "Duração (min) de Passadeira")).toHaveValue("");

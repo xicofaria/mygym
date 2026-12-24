@@ -1,4 +1,4 @@
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseSheet } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
 
 async function login(page: Page, partner = false) {
@@ -49,10 +49,9 @@ test("catalogue aliases, editable metadata and favorites persist, isolated per a
   ).toHaveCount(0);
   await page.goto("/workouts/new");
   await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Escolher exercício", exact: true }).click();
   await expect(
-    page
-      .getByLabel("Exercício 1", { exact: true })
-      .locator('optgroup[label="Favoritos"] option'),
+    exerciseSheet(page).getByRole("region", { name: "Favoritos" }).getByRole("button"),
   ).toHaveText(["Prensa de pernas"]);
 
   // Restore this account's preference; the common catalogue is read-only.
@@ -76,18 +75,13 @@ test("grouped sets preserve values and rest timer survives navigation on mobile"
   await page.getByLabel("Repetições da série 1").fill("12");
   await page.getByLabel("Peso (kg) da série 1").fill("2,8");
   await page.getByRole("button", { name: "+ Adicionar série de" }).click();
-  await expect(
-    page
-      .getByRole("region", { name: "Remada com barra" })
-      .getByRole("combobox"),
-  ).toHaveCount(1);
   await page.getByRole("button", { name: /^Feita: série 2/ }).click();
   await expect(page.getByLabel("Peso (kg) da série 2")).toHaveValue("2,8");
   await page.getByRole("button", { name: "+ Adicionar outro exercício" }).click();
   // No sets before there is an exercise, and a way back.
-  await expect(page.getByLabel("Pesquisar catálogo: 2")).toBeFocused();
+  await expect(exerciseSheet(page)).toBeVisible();
   await expect(page.getByLabel(/^Peso \(kg\)/)).toHaveCount(2);
-  await page.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await exerciseSheet(page).getByRole("button", { name: "Fechar", exact: true }).click();
   await expect(page.getByRole("button", { name: "+ Adicionar outro exercício" })).toBeFocused();
 
   const rest = page.getByRole("button", { name: /^Descanso \d/ });

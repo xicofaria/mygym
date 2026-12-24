@@ -20,12 +20,9 @@ const blank = () =>
     performance: {},
   });
 
-test("an empty workout has no sets, only the choice of an exercise", () => {
+test("an empty workout has no sets", () => {
   const state = blank();
   assert.deepEqual(state.rows, []);
-  assert.equal(state.choosing, true);
-  // There is nothing to go back to yet.
-  assert.equal(workoutFormReducer(state, { type: "choosing", open: false }).choosing, true);
   assert.equal(state.dirty, false);
   assert.equal(state.draftReady, false);
 });
@@ -67,10 +64,9 @@ test("another exercise adds its sets only once it is chosen", () => {
     index: 0,
     patch: { reps: "8" },
   });
-  state = workoutFormReducer(state, { type: "choosing", open: true });
-  assert.equal(state.rows.length, 1);
   state = workoutFormReducer(state, { type: "useExercise", exerciseId: 5 });
-  assert.equal(state.choosing, false);
+  // The person moves on to it, so the one before can fold.
+  assert.deepEqual(state.used, [state.rows[1].id]);
   assert.deepEqual(
     state.rows.map((row) => row.exerciseId),
     [4, 5],
@@ -78,13 +74,12 @@ test("another exercise adds its sets only once it is chosen", () => {
   assert.equal(state.dirty, true);
 });
 
-test("removing the last set goes back to choosing an exercise", () => {
+test("removing the last set leaves an empty workout", () => {
   const state = [
     { type: "useExercise" as const, exerciseId: 4 },
     { type: "removeRow" as const, index: 0 },
   ].reduce(workoutFormReducer, blank());
   assert.deepEqual(state.rows, []);
-  assert.equal(state.choosing, true);
 });
 
 test("an older draft loses its blank sets without an exercise, never typed ones", () => {
@@ -95,10 +90,9 @@ test("an older draft loses its blank sets without an exercise, never typed ones"
       needsResumeChoice: false,
     });
   const blankRow = { exerciseId: 0, weight: "", reps: "" };
-  assert.equal(restore([blankRow]).choosing, true);
+  assert.deepEqual(restore([blankRow]).rows, []);
   const state = restore([{ ...blankRow, weight: "60" }, blankRow]);
   assert.deepEqual(shown(state.rows), [["60×", undefined]]);
-  assert.equal(state.choosing, false);
 });
 
 const set = (weight: number, reps: number, kind: "working" | "warmup" = "working") => ({
@@ -113,6 +107,7 @@ const session = (...sets: ReturnType<typeof set>[]) => ({
   date: "2026-12-14",
   summary: "",
   sets,
+  bestWeight: Math.max(...sets.map(({ weight }) => weight)),
 });
 /** What a row shows: [typed or done, suggested]. */
 const shown = (rows: WorkoutRow[]) =>

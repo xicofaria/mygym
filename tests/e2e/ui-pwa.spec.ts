@@ -22,8 +22,8 @@ test("a confirmação sobrevive à navegação e não reaparece ao recarregar", 
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("8");
   await page.getByLabel("Peso (kg) da série 1").fill("40");
-  await page.getByRole("button", { name: "Guardar treino", exact: true }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!", exact: true }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   const toast = page.getByRole("status").filter({ hasText: "Treino guardado." });
   await expect(toast).toBeVisible();
   await page.reload();

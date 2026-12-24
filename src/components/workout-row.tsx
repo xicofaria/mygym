@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { deleteWorkout } from "@/app/(app)/workouts/actions";
 import { DeleteButton } from "@/components/delete-button";
-import { RepeatLink, WORKOUT_ACTION, WorkoutSets } from "@/components/workout-card";
+import { RepeatLink, ShareLink, WORKOUT_ACTION, WorkoutSets } from "@/components/workout-card";
 import { fmtLongDate, fmtShortWeekday } from "@/lib/format";
 import type { WorkoutWithSets } from "@/lib/workout-queries";
 import { workoutLine, workoutMuscles, workoutTitle } from "@/lib/workout-summary";
@@ -79,8 +79,9 @@ export function WorkoutRow({
         </summary>
         <div className="px-4 pb-2">
           <WorkoutSets workout={workout} newLoads={newLoads} />
-          <div className="-mx-2 mt-2 flex items-center gap-1">
+          <div className="-mx-2 mt-2 flex flex-wrap items-center gap-x-1">
             <RepeatLink workout={workout} />
+            <ShareLink workout={workout} />
             <Link href={`/workouts/${workout.id}/edit`} className={WORKOUT_ACTION}>
               Editar
             </Link>

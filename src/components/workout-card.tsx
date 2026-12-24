@@ -26,21 +26,6 @@ export function ShareLink({ workout }: { workout: WorkoutWithSets }) {
   );
 }
 
-export function WorkoutCard({ workout }: { workout: WorkoutWithSets }) {
-  return (
-    <div className="card">
-      <div className="-mt-2 -mr-2 mb-1 flex items-center justify-between gap-2">
-        <span className="font-semibold">{fmtDate(workout.date)}</span>
-        <span className="flex">
-          <ShareLink workout={workout} />
-          <RepeatLink workout={workout} />
-        </span>
-      </div>
-      <WorkoutSets workout={workout} />
-    </div>
-  );
-}
-
 /** Every set of a workout by exercise, and its notes. */
 export function WorkoutSets({
   workout,

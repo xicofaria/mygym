@@ -3,7 +3,7 @@ import { createClient } from "@libsql/client";
 import { expect, test, type Page } from "@playwright/test";
 import { fmtShortDate, lisbonDateKey } from "../../src/lib/format";
 import { addUtcDays, dateFromKey, dateKey } from "../../src/lib/workout-calendar";
-import { registerFreshAccount } from "./fresh-account";
+import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { openWorkout } from "./workouts-page";
 
 const reps = (page: Page) => page.locator("#reps-0");
@@ -35,7 +35,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
 
   await page.goto("/workouts/new");
   await fillSet(page, "10");
-  await page.getByRole("button", { name: "Guardar treino" }).click();
+  await page.getByRole("button", { name: "Treinei!" }).click();
   await expect(
     page.getByText("Falta o peso da série 1 de Remada com barra."),
   ).toBeVisible();
@@ -43,9 +43,10 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await weight(page).fill("20");
   await page.getByLabel("Data").fill(workoutDate);
   await page.getByPlaceholder("Como correu?").fill(fixtureNotes);
-  await page.getByRole("button", { name: "Guardar treino" }).click();
+  await page.getByRole("button", { name: "Treinei!" }).click();
 
-  await expect(page).toHaveURL(/\/workouts$/);
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -105,7 +106,7 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await expect(
     page.getByText("Aquec.", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Guardar treino" }).click();
+  await page.getByRole("button", { name: "Treinei!" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "Ainda não há séries feitas" }),
   ).toBeVisible();
@@ -148,8 +149,9 @@ test("planear dois treinos para hoje, registar um e mudá-lo de dia", async ({
   await expect(page.getByLabel("Data")).toHaveValue(today);
   await fillSet(page, "10", "30");
   await page.getByPlaceholder("Como correu?").fill("Sessão");
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 
   await page.goto(`/workouts?date=${today}`);
   await expect(dayCell).toHaveAttribute("data-workouts", "1");
@@ -179,6 +181,58 @@ test("planear dois treinos para hoje, registar um e mudá-lo de dia", async ({
   await planRow.getByRole("button", { name: "Eliminar" }).click();
   await expect(planRow).toHaveCount(0);
   await expect(secondPlanRow).toBeVisible();
+});
+
+test("um plano fica cumprido em qualquer dia em que o treino se faça", async ({
+  page,
+}) => {
+  const email = await registerFreshAccount(page);
+  const day = (offset: number) =>
+    new Date(Date.parse(lisbonDateKey()) + offset * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  const futureDate = day(7);
+  const planned: string[] = [];
+  for (const notes of ["Primeiro plano", "Segundo plano"]) {
+    await page.goto(`/workouts?date=${futureDate}`);
+    await page.waitForLoadState("networkidle");
+    const another = page.getByText("Planear outro treino", { exact: true });
+    if (await another.isVisible()) await another.click();
+    await page.getByPlaceholder("Notas (opcional)").fill(notes);
+    await page.getByRole("button", { name: "Planear treino" }).click();
+    const row = page
+      .locator("[data-plan-id]")
+      .filter({ has: page.getByText(notes, { exact: true }) });
+    await expect(row).toBeVisible();
+    planned.push((await row.getAttribute("data-plan-id"))!);
+  }
+  const doneOn = () =>
+    queryE2e(
+      `SELECT p.id, w.date FROM planned_workouts p JOIN workouts w ON w.id = p.workout_id
+       JOIN users u ON u.id = p.user_id WHERE u.email = ? ORDER BY p.id`,
+      [email],
+    );
+
+  // "Fazer hoje": today, and the page says which plan it is.
+  await page.goto(`/workouts/new?plan=${planned[0]}&today=1`);
+  await expect(page.getByLabel("Data")).toHaveValue(day(0));
+  await expect(page.getByText(/^Plano de /)).toBeVisible();
+  await fillSet(page, "10", "30");
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
+
+  // Another date in the form keeps the plan too.
+  await page.goto(`/workouts/new?plan=${planned[1]}&today=1`);
+  await fillSet(page, "8", "25");
+  await page.getByLabel("Data").fill(day(-1));
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
+  expect((await doneOn()).map((row) => [String(row.id), row.date])).toEqual([
+    [planned[0], Date.parse(day(0)) / 1000],
+    [planned[1], Date.parse(day(-1)) / 1000],
+  ]);
 });
 
 test("escolher os grupos musculares de um treino planeado", async ({ page }) => {

@@ -17,8 +17,10 @@ import {
 } from "./set-rows";
 
 function effortText(rir: number): string {
-  if (rir === 0) return "até ao limite";
-  return rir === 1 ? "sobra 1" : `sobram ${rir}`;
+  if (rir === 0) return "Não conseguias mais nenhuma repetição";
+  const more = rir === 1 ? "1 repetição" : `${rir} repetições`;
+  // The last choice in the options is "5 ou mais".
+  return `Ainda conseguias mais ${more}${rir === 5 ? " ou mais" : ""}`;
 }
 
 const WHAT = {
@@ -157,40 +159,39 @@ export function SetRow({
           className={`flex h-11 items-center justify-center rounded-xl border-2 transition-colors motion-reduce:transition-none ${
             done
               ? "border-emerald-600 bg-emerald-600 text-white"
-              : "border-indigo-600/40 text-indigo-600 dark:border-indigo-400/50 dark:text-indigo-400"
+              : "border-zinc-400 dark:border-zinc-500"
           }`}
         >
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={3}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m5 12.5 4.5 4.5L19 7.5" />
-          </svg>
+          {done && (
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={3}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m5 12.5 4.5 4.5L19 7.5" />
+            </svg>
+          )}
         </button>
         <button
           id={`options-${index}`}
           type="button"
-          aria-label={`Mais opções: ${name}${effort ? `, ${effort}` : ""}`}
+          aria-label={`Mais opções: ${name}`}
           aria-expanded={expanded}
           aria-controls={detailsId}
           onClick={onToggleDetails}
-          className="h-11 rounded-xl text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
+          className="h-11 rounded-xl text-xl leading-none text-zinc-700 hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
         >
-          {effort ? (
-            <span className="block text-[11px] leading-tight font-medium">
-              {effort}
-            </span>
-          ) : (
-            <span className="text-xl leading-none">⋯</span>
-          )}
+          ⋯
         </button>
       </div>
+      {effort && (
+        <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">{effort}</p>
+      )}
       {row.old && (
         <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
           {oldText(row.old, row)}

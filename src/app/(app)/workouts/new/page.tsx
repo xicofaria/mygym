@@ -14,7 +14,7 @@ import {
 import { EmptyState, PageHeader } from "@/components/ui";
 import { WorkoutForm } from "@/components/workout-form";
 import type { WorkoutStart } from "@/components/workout/form-state";
-import { lisbonDateKey } from "@/lib/format";
+import { fmtWeekday, lisbonDateKey } from "@/lib/format";
 import { dateFromKey, dateKey, readDateKey } from "@/lib/workout-calendar";
 
 export const metadata = { title: "Registar treino" };
@@ -28,6 +28,16 @@ function readPositiveInteger(
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
+/** "Plano: Peito · Tríceps", with its day when the workout is of another one. */
+function planText(
+  plan: NonNullable<Awaited<ReturnType<typeof getPlannedWorkout>>>,
+  otherDay: boolean,
+): string | null {
+  const name = plan.template?.name ?? plan.groups.join(" · ");
+  if (!otherDay) return name ? `Plano: ${name}` : null;
+  return `Plano de ${fmtWeekday(plan.date)}${name ? `: ${name}` : ""}`;
+}
+
 export default async function NewWorkoutPage({
   searchParams,
 }: {
@@ -36,6 +46,7 @@ export default async function NewWorkoutPage({
     repeat?: string | string[];
     date?: string | string[];
     plan?: string | string[];
+    today?: string;
     session?: string;
     resume?: string;
   }>;
@@ -49,6 +60,7 @@ export default async function NewWorkoutPage({
     repeat,
     date: dateParam,
     plan: planParam,
+    today,
     session,
     resume,
   } = await searchParams;
@@ -61,8 +73,12 @@ export default async function NewWorkoutPage({
   const linkedPlan = plannedWorkoutId
     ? await getPlannedWorkout(plannedWorkoutId, user.id)
     : null;
-  const initialDate = linkedPlan ? dateKey(linkedPlan.date) : requestedDate;
-  const workoutDate = initialDate ?? lisbonDateKey();
+  /** The day the link is about, which may not be the day of the workout. */
+  const linkedDate = linkedPlan ? dateKey(linkedPlan.date) : requestedDate;
+  const todayKey = lisbonDateKey();
+  // "Fazer hoje", or a day still to come, which nobody can have trained on.
+  const doneToday = today === "1" || (linkedDate ?? todayKey) > todayKey;
+  const workoutDate = doneToday ? todayKey : (linkedDate ?? todayKey);
 
   const [catalog, templates, activeTemplate, repeatedWorkout, lastPerformance] =
     await Promise.all([
@@ -108,11 +124,12 @@ export default async function NewWorkoutPage({
     );
   }
 
-  function workoutHref(nextTemplateId?: number): string {
+  function workoutHref(nextTemplateId?: number, onToday = today === "1"): string {
     const params = new URLSearchParams();
-    if (initialDate) params.set("date", initialDate);
+    if (linkedDate) params.set("date", linkedDate);
     if (linkedPlan) params.set("plan", String(linkedPlan.id));
     if (nextTemplateId != null) params.set("template", String(nextTemplateId));
+    if (onToday) params.set("today", "1");
     const query = params.toString();
     return query ? `/workouts/new?${query}` : "/workouts/new";
   }
@@ -132,10 +149,11 @@ export default async function NewWorkoutPage({
    * the blank form restores over an explicit prefill — silently saving a
    * planned session on today's date instead of the day it was planned for.
    * Plan, template and repeated workout go by the id asked for, so that the
-   * draft is still found once one of them was deleted.
+   * draft is still found once one of them was deleted. The date is that of the
+   * link, so "Fazer hoje" finds what was already begun for the plan.
    */
   const draftScope = [
-    initialDate ? `date:${initialDate}` : null,
+    linkedDate ? `date:${linkedDate}` : null,
     plannedWorkoutId != null ? `plan:${plannedWorkoutId}` : null,
     !shouldRepeat && templateId != null ? `tpl:${templateId}` : null,
     repeatId != null
@@ -148,6 +166,60 @@ export default async function NewWorkoutPage({
     .filter(Boolean)
     .join("|");
 
+  /** Where the exercises and the values in grey come from. */
+  const source =
+    [
+      linkedPlan &&
+        planText(linkedPlan, dateKey(linkedPlan.date) !== workoutDate),
+      activeTemplate &&
+        activeTemplate.id !== linkedPlan?.template?.id &&
+        `Modelo: ${activeTemplate.name}`,
+      repeatedWorkout &&
+        `A partir de ${repeatedWorkout.title ?? "um treino"}, ${fmtWeekday(repeatedWorkout.date)}`,
+    ]
+      .filter(Boolean)
+      .join(" · ") || undefined;
+
+  const pill = (active: boolean) =>
+    `inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-medium transition-colors ${
+      active
+        ? "bg-indigo-600 text-white"
+        : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"
+    }`;
+
+  const templatePills = templates.length > 0 && (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+          Começar a partir de um modelo
+        </p>
+        <Link
+          href="/workouts/templates"
+          className="-my-3 inline-flex min-h-11 items-center text-xs font-medium text-indigo-600 dark:text-indigo-400"
+        >
+          Gerir modelos
+        </Link>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href={workoutHref()}
+          className={pill(!activeTemplate && !repeatedWorkout)}
+        >
+          Do zero
+        </Link>
+        {templates.map((template) => (
+          <Link
+            key={template.id}
+            href={workoutHref(template.id)}
+            className={pill(activeTemplate?.id === template.id)}
+          >
+            {template.name}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -158,6 +230,7 @@ export default async function NewWorkoutPage({
               ? "Repetir treino"
               : "Repetir último treino"
         }
+        subtitle={source}
       />
 
       {planGone && (
@@ -166,59 +239,26 @@ export default async function NewWorkoutPage({
         </p>
       )}
 
-      {templates.length > 0 && (
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-              Começar a partir de um modelo
-            </p>
-            <Link
-              href="/workouts/templates"
-              className="-my-3 inline-flex min-h-11 items-center text-xs font-medium text-indigo-600 dark:text-indigo-400"
-            >
-              Gerir modelos
-            </Link>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={workoutHref()}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-medium transition-colors ${
-                !activeTemplate && !repeatedWorkout
-                  ? "bg-indigo-600 text-white"
-                  : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"
-              }`}
-            >
-              Do zero
-            </Link>
-            {templates.map((t) => (
-              <Link
-                key={t.id}
-                href={workoutHref(t.id)}
-                className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-medium transition-colors ${
-                  activeTemplate?.id === t.id
-                    ? "bg-indigo-600 text-white"
-                    : "bg-black/5 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"
-                }`}
-              >
-                {t.name}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
       <WorkoutForm
-        key={`${draftScope}-${repeatedWorkout?.id ?? "new"}`}
+        key={`${draftScope}-${repeatedWorkout?.id ?? "new"}-${workoutDate}`}
         userId={user.id}
         favoriteIds={favoriteIds}
         aiProvider={aiProvider}
         exercises={exercises}
         start={start}
-        initialDate={initialDate ?? undefined}
+        initialDate={workoutDate}
         draftScope={draftScope}
         lastPerformance={lastPerformance}
         lastPerformanceDate={workoutDate}
         plannedWorkoutId={linkedPlan?.id}
+        templateId={activeTemplate?.id}
+        repeatOf={repeatedWorkout?.id}
+        todayHref={
+          linkedPlan && linkedPlan.workoutId == null
+            ? workoutHref(activeTemplate?.id, true)
+            : undefined
+        }
+        templates={templatePills}
         resuming={resuming}
       />
 

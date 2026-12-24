@@ -1,5 +1,5 @@
 import { lisbonDateKey } from "../../src/lib/format";
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseBlocks } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
 import { openWorkout, workoutRow } from "./workouts-page";
 
@@ -30,8 +30,9 @@ async function createWorkout(page: Page, notes: string) {
   await page.getByLabel("Repetições da série 1").fill("8");
   await page.getByLabel("Peso (kg) da série 1").fill("42.5");
   await page.getByPlaceholder("Como correu?").fill(notes);
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   return openWorkout(page, notes);
 }
 
@@ -122,13 +123,10 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
   await expect(template).toContainText("Supino com barra, Agachamento com barra");
   await template.getByRole("link", { name: "Usar" }).click();
   await expect(page).toHaveURL(/\/workouts\/new\?template=\d+$/);
-  await expect(page.getByLabel("Exercício 1")).toHaveValue(/\d+/);
-  await expect(
-    page.getByLabel("Exercício 1").locator("option:checked"),
-  ).toHaveText("Supino com barra");
-  await expect(
-    page.getByLabel("Exercício 2").locator("option:checked"),
-  ).toHaveText("Agachamento com barra");
+  await expect(exerciseBlocks(page).getByRole("heading")).toHaveText([
+    "Supino com barra",
+    "Agachamento com barra",
+  ]);
 
   // A plan can keep using the model while switching prefills without losing
   // either its date or its identity in the URL.
@@ -157,6 +155,7 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
     new RegExp(`/workouts/new\\?date=${today}&plan=\\d+$`),
   );
   await expect(page.getByLabel("Data")).toHaveValue(today);
+  await expect(page.getByText(/^Plano: /)).toContainText(name);
   await page.getByRole("link", { name, exact: true }).click();
   await expect(page).toHaveURL(
     new RegExp(`/workouts/new\\?date=${today}&plan=\\d+&template=\\d+$`),
@@ -312,7 +311,7 @@ test("o rascunho de treino sobrevive a uma perda de ligação", async ({
 test("um rascunho do formulário em branco não substitui uma data pedida no URL", async ({
   page,
 }) => {
-  const planned = new Date(Date.now() + 12 * 24 * 60 * 60 * 1000)
+  const planned = new Date(Date.now() - 12 * 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
   const wipe = () =>
@@ -347,13 +346,13 @@ test("um rascunho do formulário em branco não substitui uma data pedida no URL
   await page.goto(`/workouts/new?date=${planned}`);
   await page.waitForLoadState("networkidle");
   await expect(page.getByLabel("Data")).toHaveValue(planned);
-  await expect(page.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
+  await expect(exerciseBlocks(page)).toHaveCount(0);
 
   // That form keeps its own draft, so offline recovery still works per URL.
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("9");
   await page.goto(`/workouts/new?date=${planned}`);
-  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Continuar este treino" }).click();
   await expect(page.getByLabel("Data")).toHaveValue(planned);
   await expect(page.getByLabel("Repetições da série 1")).toHaveValue("9");
 

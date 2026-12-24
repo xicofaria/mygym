@@ -5,15 +5,20 @@ import {
   matchesExercise,
   type SearchableExercise,
 } from "@/lib/exercise-catalog";
+import { STARTERS } from "@/lib/exercise-list";
 import { BottomSheet } from "./bottom-sheet";
 
-/** Stays open to pick several; every way of closing keeps what was picked. */
+/**
+ * The one place to choose exercises. Stays open to pick several, and every way
+ * of closing keeps what was picked; with `single` the first tap is the answer.
+ */
 export function TemplateExerciseSheet({
   open,
   exercises,
   chosen,
   favoriteIds,
   recentIds,
+  single = false,
   onToggle,
   onClose,
 }: {
@@ -22,6 +27,8 @@ export function TemplateExerciseSheet({
   chosen: number[];
   favoriteIds: number[];
   recentIds: number[];
+  /** The caller closes it on `onToggle`. */
+  single?: boolean;
   onToggle: (id: number) => void;
   onClose: () => void;
 }) {
@@ -39,10 +46,21 @@ export function TemplateExerciseSheet({
   }
 
   const matching = exercises.filter((ex) => matchesExercise(ex, search));
+  const starters =
+    recentIds.length > 0
+      ? []
+      : STARTERS.flatMap(
+          (name) =>
+            matching.find((ex) => ex.userId == null && ex.name === name) ?? [],
+        );
   const sections = [
     {
       title: "Favoritos",
       items: matching.filter((ex) => favoriteIds.includes(ex.id)),
+    },
+    {
+      title: "Bons para começar",
+      items: starters.filter((ex) => !favoriteIds.includes(ex.id)),
     },
     {
       title: "Recentes",
@@ -53,7 +71,10 @@ export function TemplateExerciseSheet({
     {
       title: "Todos",
       items: matching.filter(
-        (ex) => !favoriteIds.includes(ex.id) && !recentIds.includes(ex.id),
+        (ex) =>
+          !favoriteIds.includes(ex.id) &&
+          !recentIds.includes(ex.id) &&
+          !starters.includes(ex),
       ),
     },
   ].filter((section) => section.items.length > 0);
@@ -61,7 +82,7 @@ export function TemplateExerciseSheet({
   return (
     <BottomSheet
       open={open}
-      title="Escolher exercícios"
+      title={single ? "Escolher exercício" : "Escolher exercícios"}
       titleRef={titleRef}
       onRequestClose={close}
     >
@@ -89,7 +110,7 @@ export function TemplateExerciseSheet({
                 <li key={ex.id}>
                   <button
                     type="button"
-                    aria-pressed={position > 0}
+                    aria-pressed={single ? undefined : position > 0}
                     onClick={() => onToggle(ex.id)}
                     className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                       position > 0
@@ -113,11 +134,15 @@ export function TemplateExerciseSheet({
           </ul>
         </section>
       ))}
-      <div className="sticky bottom-0 -mx-4 mt-3 border-t border-black/5 bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-white/10">
-        <button type="button" className="btn-primary w-full" onClick={close}>
-          {chosen.length > 0 ? `Concluir (${chosen.length})` : "Concluir"}
-        </button>
-      </div>
+      {single ? (
+        <div className="pb-[calc(env(safe-area-inset-bottom)+0.75rem)]" />
+      ) : (
+        <div className="sticky bottom-0 -mx-4 mt-3 border-t border-black/5 bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] dark:border-white/10">
+          <button type="button" className="btn-primary w-full" onClick={close}>
+            {chosen.length > 0 ? `Concluir (${chosen.length})` : "Concluir"}
+          </button>
+        </div>
+      )}
     </BottomSheet>
   );
 }

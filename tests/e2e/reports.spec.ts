@@ -1,4 +1,4 @@
-import { chooseExercise } from "./exercise-selection";
+import { chooseExercise, exerciseBlocks } from "./exercise-selection";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 import { expect, test, type Page } from "@playwright/test";
 import { openWorkout } from "./workouts-page";
@@ -59,8 +59,9 @@ test("o Início leva ao relatório, que mostra a semana vazia e a semana com tre
   await chooseExercise(page);
   await page.getByLabel("Repetições da série 1").fill("10");
   await page.getByLabel("Peso (kg) da série 1").fill("50");
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 
   // Uma meta definida conta mesmo sem nenhum dia terminado.
   await queryE2e(
@@ -116,8 +117,9 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await expect(page.getByRole("heading", { name: "Repetir treino", exact: true })).toBeVisible();
   // Repeated sets are suggestions until they are marked as done.
   await page.getByRole("button", { name: "Marcar todas como feitas: Prensa de pernas" }).click();
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
 
   const saved = await queryE2e(
     "SELECT s.reps, s.weight, s.kind, s.rir FROM sets s JOIN workouts w ON w.id = s.workout_id JOIN users u ON u.id = w.user_id WHERE u.email = ? AND w.date = ? ORDER BY s.id",
@@ -134,7 +136,7 @@ test("repetir um treino do histórico copia as séries, mantém o aquecimento e 
   await registerFreshAccount(stranger);
   await stranger.goto(`/workouts/new?repeat=${older}`);
   await expect(stranger.getByRole("heading", { name: "Registar treino", exact: true })).toBeVisible();
-  await expect(stranger.getByLabel("Exercício 1", { exact: true })).toHaveValue("0");
+  await expect(exerciseBlocks(stranger)).toHaveCount(0);
   await expect(stranger.getByLabel(/^Peso/)).toHaveCount(0);
   await context.close();
 });

@@ -63,6 +63,8 @@ const createWorkoutSchema = newWorkoutSchema.extend({
   submissionId: z.string().refine(isSubmissionId).optional(),
   /** The template the form started from. Only names the workout. */
   templateId: z.number().int().positive().optional(),
+  /** The workout being repeated, which lends its name. */
+  repeatOf: z.number().int().positive().optional(),
 });
 
 const FUTURE_DATE_ERROR =
@@ -179,8 +181,15 @@ export async function createWorkout(
   if (!parsed.success) {
     return { error: "Adiciona pelo menos uma série completa." };
   }
-  const { date, notes, entries, plannedWorkoutId, submissionId, templateId } =
-    parsed.data;
+  const {
+    date,
+    notes,
+    entries,
+    plannedWorkoutId,
+    submissionId,
+    templateId,
+    repeatOf,
+  } = parsed.data;
   if (!isCurrentOrPastDateKey(date)) return { error: FUTURE_DATE_ERROR };
 
   const workoutDate = dateFromKey(date);
@@ -245,13 +254,21 @@ export async function createWorkout(
                 ),
               )
               .get();
+      const repeated =
+        titleTemplateId != null || repeatOf == null
+          ? undefined
+          : await tx
+              .select({ title: workouts.title })
+              .from(workouts)
+              .where(and(eq(workouts.id, repeatOf), eq(workouts.userId, user.id)))
+              .get();
 
       const workout = await tx
         .insert(workouts)
         .values({
           userId: user.id,
           date: workoutDate,
-          title: template?.name ?? null,
+          title: template?.name ?? repeated?.title ?? null,
           notes: notes || null,
           submissionId,
         })

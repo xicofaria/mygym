@@ -22,8 +22,9 @@ test("registar um treino com decimais", async ({ page }) => {
   await chooseExercise(page);
   await page.locator("#reps-0").fill("8");
   await page.locator("#weight-0").fill("42,5");
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
+  await page.getByRole("button", { name: "Treinei!" }).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  await page.goto("/workouts");
   const sets = await queryE2e(
     "SELECT reps, weight FROM sets WHERE workout_id IN (SELECT w.id FROM workouts w JOIN users u ON u.id = w.user_id WHERE u.email = ?)",
     [email],
