@@ -16,9 +16,10 @@ import { useUnsavedGuard } from "./calories/use-unsaved-guard";
 import { FormError, FormField, useFieldErrors } from "./form-field";
 import { TemplateExerciseSheet } from "./template-exercise-sheet";
 
-type RowAction = "up" | "down" | "remove";
+type MoveAction = "up" | "down" | "remove";
+type RowAction = MoveAction | "replace";
 
-const ROW_ACTIONS: { action: RowAction; verb: string; path: string }[] = [
+const ROW_ACTIONS: { action: MoveAction; verb: string; path: string }[] = [
   { action: "up", verb: "Subir", path: "m6 15 6-6 6 6" },
   { action: "down", verb: "Descer", path: "m6 9 6 6 6-6" },
   { action: "remove", verb: "Remover", path: "M6 6l12 12M18 6 6 18" },
@@ -44,6 +45,8 @@ export function TemplateForm({
   const [name, setName] = useState(template?.name ?? "");
   const [chosen, setChosen] = useState<number[]>(initialIds);
   const [picking, setPicking] = useState(false);
+  /** The exercise about to give its place to another. */
+  const [replacing, setReplacing] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const { pending, error, run } = useAction("O que escreveste continua aqui.");
   const fields = useFieldErrors({
@@ -76,14 +79,16 @@ export function TemplateForm({
     const button =
       row?.querySelector<HTMLButtonElement>(
         `[data-action="${next.action}"]:not(:disabled)`,
-      ) ?? row?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+      ) ?? row?.querySelector<HTMLButtonElement>(
+        'button:not(:disabled, [data-action="replace"])',
+      );
     (button ?? addRef.current)?.focus();
   }, [chosen]);
 
   const nameOf = (id: number) =>
     exercises.find((ex) => ex.id === id)?.name ?? "Exercício";
 
-  function act(index: number, action: RowAction) {
+  function act(index: number, action: MoveAction) {
     const id = chosen[index];
     const next = chosen.filter((other) => other !== id);
     if (action === "remove") {
@@ -105,6 +110,14 @@ export function TemplateForm({
     setChosen((ids) =>
       ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id],
     );
+  }
+
+  function replace(id: number) {
+    if (replacing == null) return;
+    setChosen(chosen.map((other) => (other === replacing ? id : other)));
+    setAnnouncement(`${nameOf(replacing)} trocado por ${nameOf(id)}.`);
+    focusNext.current = { id, action: "replace" };
+    setReplacing(null);
   }
 
   function submit(e: React.FormEvent) {
@@ -147,7 +160,7 @@ export function TemplateForm({
             </h2>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Pela ordem em que treinas. Começar pelos mais pesados costuma
-              resultar melhor.
+              resultar melhor.{chosen.length > 0 && " Toca num nome para o trocar."}
             </p>
           </div>
           {chosen.length > 0 && (
@@ -164,9 +177,15 @@ export function TemplateForm({
                   <span className="w-5 shrink-0 text-sm text-zinc-500 tabular-nums dark:text-zinc-400">
                     {index + 1}
                   </span>
-                  <span className="min-w-0 flex-1 text-sm font-medium break-words">
+                  <button
+                    type="button"
+                    data-action="replace"
+                    aria-label={`Trocar ${nameOf(id)}`}
+                    onClick={() => setReplacing(id)}
+                    className="min-h-11 min-w-0 flex-1 cursor-pointer rounded-lg text-left text-sm font-medium break-words text-indigo-600 hover:bg-black/5 dark:text-indigo-400 dark:hover:bg-white/10"
+                  >
                     {nameOf(id)}
-                  </span>
+                  </button>
                   <span className="flex shrink-0">
                     {ROW_ACTIONS.map(({ action, verb, path }) => (
                       <button
@@ -249,6 +268,19 @@ export function TemplateForm({
         recentIds={recentIds}
         onToggle={toggle}
         onClose={() => setPicking(false)}
+      />
+      {/* Its own sheet: here one tap answers, and what is already in the
+          template cannot be chosen twice. The key clears the search after a swap;
+          dismissing keeps the dialog, which gives focus back to the name. */}
+      <TemplateExerciseSheet
+        key={chosen.join()}
+        open={replacing != null}
+        exercises={exercises.filter((ex) => !chosen.includes(ex.id))}
+        chosen={[]}
+        favoriteIds={favoriteIds}
+        recentIds={recentIds}
+        onToggle={replace}
+        onClose={() => setReplacing(null)}
       />
     </>
   );

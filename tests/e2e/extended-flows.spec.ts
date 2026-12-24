@@ -1,3 +1,4 @@
+import { lisbonDateKey } from "../../src/lib/format";
 import { chooseExercise } from "./exercise-selection";
 import { expect, test, type Page } from "@playwright/test";
 import { openWorkout, workoutRow } from "./workouts-page";
@@ -100,9 +101,7 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
   const runId = Date.now().toString(36);
   const name = `Modelo E2E peito e pernas ${runId}`;
   const planNotes = `Plano que mantém dados ${runId}`;
-  const futureDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  const today = lisbonDateKey();
   await login(page, OWNER);
   await page.goto("/workouts/templates");
   await page.getByRole("link", { name: "+ Novo modelo" }).click();
@@ -132,10 +131,13 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
 
   // A plan can keep using the model while switching prefills without losing
   // either its date or its identity in the URL.
-  await page.goto(`/workouts?date=${futureDate}`);
+  await page.goto(`/workouts?date=${today}`);
   const planForm = page
     .locator("form")
     .filter({ hasText: "O que vais treinar" });
+  // Folded when another test already logged something today.
+  if (!(await planForm.isVisible()))
+    await page.getByText(/^Planear (um|outro) treino/).click();
   await planForm.getByRole("button", { name: "Peito", exact: true }).click();
   await planForm.getByLabel("Começar de um modelo (opcional)").selectOption({
     label: name,
@@ -145,18 +147,18 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
   const plan = page.locator("[data-plan-id]").filter({ hasText: planNotes });
   await expect(plan).toContainText(name);
 
-  await plan.getByRole("link", { name: "Registar", exact: true }).click();
+  await plan.getByRole("link", { name: "Começar treino", exact: true }).click();
   await expect(page).toHaveURL(
-    new RegExp(`/workouts/new\\?date=${futureDate}&plan=\\d+&template=\\d+$`),
+    new RegExp(`/workouts/new\\?date=${today}&plan=\\d+&template=\\d+$`),
   );
   await page.getByRole("link", { name: "Do zero", exact: true }).click();
   await expect(page).toHaveURL(
-    new RegExp(`/workouts/new\\?date=${futureDate}&plan=\\d+$`),
+    new RegExp(`/workouts/new\\?date=${today}&plan=\\d+$`),
   );
-  await expect(page.getByLabel("Data")).toHaveValue(futureDate);
+  await expect(page.getByLabel("Data")).toHaveValue(today);
   await page.getByRole("link", { name, exact: true }).click();
   await expect(page).toHaveURL(
-    new RegExp(`/workouts/new\\?date=${futureDate}&plan=\\d+&template=\\d+$`),
+    new RegExp(`/workouts/new\\?date=${today}&plan=\\d+&template=\\d+$`),
   );
 
   await page.goto("/workouts/templates");
@@ -170,7 +172,7 @@ test("um modelo de treino pode ser criado, usado e eliminado", async ({
 
   // Removing the template clears only the optional FK: the plan, its notes
   // and its muscle groups survive.
-  await page.goto(`/workouts?date=${futureDate}`);
+  await page.goto(`/workouts?date=${today}`);
   const preservedPlan = page
     .locator("[data-plan-id]")
     .filter({ hasText: planNotes });
@@ -200,7 +202,6 @@ test("treinos ficam isolados e só o proprietário os pode editar ou eliminar", 
   // Sem seletor de utilizador: o parâmetro ?user é ignorado e os dados do
   // proprietário nunca aparecem noutra conta.
   await page.goto(`/workouts?user=${Number(editPath!.match(/\d+/)![0])}`);
-  await expect(page.getByText("O teu registo de treinos")).toBeVisible();
   await expect(workoutRow(page, notes)).toBeVisible();
   await expect(
     page.getByText("Registo de treinos de E2E Partner"),

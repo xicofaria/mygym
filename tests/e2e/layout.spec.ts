@@ -73,7 +73,7 @@ test("selecionar um dia não empurra o calendário e os botões cabem com o text
       await page.addStyleTag({ content: "html { font-size: 200% }" });
       for (const name of path === day
         ? ["Todos", "+ Registar"]
-        : ["Rotina", "+ Registar"]) {
+        : ["Rotina e modelos", "+ Registar"]) {
         const box = (await page.getByRole("link", { name, exact: true }).boundingBox())!;
         expect(box.x, name).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width, name).toBeLessThanOrEqual(width);
