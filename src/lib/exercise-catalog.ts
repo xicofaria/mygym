@@ -17,6 +17,10 @@ export const exerciseInputSchema = z.object({
   equipment: z.enum(["", ...EQUIPMENT]).optional(),
   measure: z.enum(MEASURES).optional(),
 });
+/** On the field, instead of the browser's own message. */
+export const exerciseNameRule = (value: string): string | null =>
+  value.trim() ? null : "Escreve o nome do exercício.";
+
 type Searchable = {
   id: number;
   /** Null in the common catalogue. */
@@ -73,12 +77,12 @@ const MUSCLE_SYNONYMS: readonly {
   { group: "Tríceps", words: "braços" },
   { group: "Antebraço", words: "braços" },
   { group: "Pernas", words: "coxas" },
-  { group: "Glúteos", words: "nádegas" },
-  { group: "Gémeos", words: "panturrilhas barriga da perna" },
+  { group: "Glúteos", words: "nádegas rabo" },
+  { group: "Gémeos", words: "panturrilhas" },
   { group: "Abdominais", words: "barriga abs core" },
   {
     movement:
-      /agachamento|squat|prensa de pernas|leg press|extensao de (pernas|quadri)|leg extension|afundos|lunge/,
+      /agachamento|squat|prensa de pernas|leg press|extensao de (pernas|quadri)|leg extension|afundos|lunge|subidas? ao banco|step up/,
     words: "quadríceps quadricípites",
   },
   {
@@ -86,7 +90,19 @@ const MUSCLE_SYNONYMS: readonly {
       /peso morto|deadlift|\brdl\b|femoral|flexao de pernas|leg curl|hamstring/,
     words: "isquiotibiais posterior da coxa",
   },
+  // The hips lift it, so its group is "Pernas"; the back still gets tired.
+  { movement: /peso morto|deadlift/, words: "lombar costas" },
   { movement: /\badut|adductor/, words: "interior da coxa" },
+  { movement: /hip thrust|elevacao da anca/, words: "ponte" },
+  { movement: /puxada|pulldown|pull up|elevacoes na barra|remada/, words: "puxar" },
+  { movement: /remada|\bremo\b|\brow/, words: "remar" },
+  { movement: /caminhada|passadeira|treadmill/, words: "andar caminhar" },
+  { movement: /corrida|passadeira|treadmill/, words: "correr" },
+  { movement: /bicicleta|\bbike\b/, words: "pedalar" },
+  {
+    movement: /aula de grupo/,
+    words: "zumba yoga ioga pilates aeróbica localizada hiit bodypump",
+  },
 ].map(({ group, movement, words }) => ({
   group: group && normalizeSearch(group),
   movement,
@@ -126,7 +142,10 @@ export function matchesExercise(exercise: Searchable, search: string) {
   // ("elevaco…") must not lose its results half way.
   const haystack = `${text} ${text.split(/[\s,]+/).map(singular).join(" ")}`;
 
-  const terms = normalizeSearch(search).split(/\s+/);
+  const terms = normalizeSearch(search)
+    // The calf, not the belly, which is what "barriga" alone asks for.
+    .replace(/barrigas? das? pernas?/, "panturrilha")
+    .split(/\s+/);
   const meaningful = terms.filter((term) => !CONNECTIVES.has(term));
   return (meaningful.length > 0 ? meaningful : terms).every(
     (term) => haystack.includes(term) || haystack.includes(singular(term)),

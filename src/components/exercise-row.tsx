@@ -20,6 +20,9 @@ function detail({
     .join(" · ");
 }
 
+/** How it is done; the muscles it trains are already on the line above. */
+const firstSentence = (text: string) => `${text.split(". ")[0].replace(/\.$/, "")}.`;
+
 /** Two lines: the name, then the last result or where the exercise belongs. */
 export function ExerciseRow({
   exercise,
@@ -27,12 +30,14 @@ export function ExerciseRow({
   favorite,
   pending,
   onFavorite,
+  showDescription = false,
 }: {
   exercise: ExerciseStat;
   href: string;
   favorite: boolean;
   pending: boolean;
   onFavorite: () => void;
+  showDescription?: boolean;
 }) {
   const { id, name, userId } = exercise;
   return (
@@ -56,6 +61,11 @@ export function ExerciseRow({
         <span className="block truncate text-sm text-zinc-500 dark:text-zinc-400">
           {detail(exercise)}
         </span>
+        {showDescription && exercise.description && (
+          <span className="mt-0.5 block text-sm text-zinc-600 dark:text-zinc-300">
+            {firstSentence(exercise.description)}
+          </span>
+        )}
       </Link>
       <button
         type="button"

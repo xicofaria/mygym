@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createExercise } from "@/app/(app)/exercises/actions";
-import { EQUIPMENT } from "@/lib/exercise-catalog";
+import { EQUIPMENT, exerciseNameRule } from "@/lib/exercise-catalog";
 import { suggestMeasure, type Measure } from "@/lib/exercise-measure";
 import { knownMuscleGroup } from "@/lib/muscle-groups";
 import type { ExerciseSuggestion } from "@/lib/recognition-contract";
 import { useAction } from "@/lib/use-action";
 import { MeasureField, MuscleGroupField } from "./exercise-fields";
+import { FormField } from "./form-field";
 
 /** Reviews an AI-suggested exercise before it joins the private catalogue. */
 export function SuggestedExerciseForm({
@@ -33,10 +34,16 @@ export function SuggestedExerciseForm({
   const [chosen, setChosen] = useState<Measure | null>(null);
   const measure = chosen ?? suggestMeasure(form);
   const { pending, error, run } = useAction();
+  const nameId = useId();
+  const nameField = useRef<HTMLDivElement>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   function create() {
     if (pending || disabled) return;
     const name = form.name;
+    const invalid = exerciseNameRule(name);
+    setNameError(invalid);
+    if (invalid) return nameField.current?.querySelector("input")?.focus();
     let id: number | undefined;
     run(
       async () => {
@@ -66,18 +73,22 @@ export function SuggestedExerciseForm({
         escolhe-o lá para não dividires o histórico. Fica disponível apenas na
         tua conta.
       </p>
-      <label className="label mt-2">
-        Nome do exercício
-        <input
-          className="input"
-          required
+      <div ref={nameField} className="mt-2">
+        <FormField
+          name="name"
+          id={nameId}
+          label="Nome do exercício"
+          error={nameError ?? undefined}
           // The button that opened this form is gone: focus must land somewhere.
           autoFocus
           maxLength={80}
           value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          onChange={(e) => {
+            setNameError(null);
+            setForm({ ...form, name: e.target.value });
+          }}
         />
-      </label>
+      </div>
       <MeasureField value={measure} onChange={setChosen} />
       <MuscleGroupField
         value={form.muscleGroup}

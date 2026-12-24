@@ -11,11 +11,16 @@ estão em [AGENTS.md](../AGENTS.md).
 - Legacy exercises have no recorded creator and remain common/read-only; preserve
   their IDs, metadata, decimal sets and plan/template links. Seed missing defaults
   once in the migration without overwriting existing metadata.
-- The base catalogue is defined only by migrations (0011: 66 movements), never by
+- The base catalogue is defined only by migrations (0011 and 0016: 80 movements), never by
   the seed script or runtime metadata. Names are the ones used in Portuguese gyms;
   English names and variants are aliases, and no name or alias repeats across
   entries. `muscle_group` and the optional `secondary_muscle_group` use
   `MUSCLE_GROUP_SUGGESTIONS`. Rename base entries in place: IDs carry the history.
+  A legacy common entry already named like a movement stands in for it: fill only
+  what it is missing, never add a second one.
+- `exercises.description` is one or two short sentences in pt-PT for every base
+  entry: how it is done, then what it trains. Private exercises have none. The
+  exercise page shows it all; the list shows the first sentence, only in "Bons para começar".
 - Assisted machines (pull-ups, dips) stay out of the base catalogue: their kg are help, so records and 1RM would read backwards.
 - A base exercise can gain a name an account already uses privately. Never merge
   or rename the private one: `selectableExercises` leaves the base entry out of
@@ -157,6 +162,8 @@ estão em [AGENTS.md](../AGENTS.md).
   It ignores accents, hyphens, plurals and connectives ("de", "da"). Everyday muscle
   words ("costas", "quadríceps", "posterior da coxa") live in `MUSCLE_SYNONYMS`, by group
   or movement: as aliases they would repeat across entries and feed AI matching.
+  So do the verbs ("andar", "remar") and the class names ("zumba", "yoga"). Deadlifts
+  belong to "Pernas" and are still found by "lombar" and "costas".
 
 ## Exercise measures
 
@@ -184,7 +191,7 @@ estão em [AGENTS.md](../AGENTS.md).
   exercise later becomes `time`, and vice versa.
 - Migration 0014 classified the base catalogue (5 `cardio`, 1 `time`, 6 `reps`) and made
   private exercises whose group is "Cardio" (any case, trimmed) `cardio`. Every other
-  private exercise stayed `load`. New ones start from `suggestMeasure`; the person has
+  private exercise stayed `load`. Migration 0016 added 3 `cardio`, 1 `time` and 1 `reps`. New ones start from `suggestMeasure`; the person has
   the last word, also for AI suggestions, whose contract with the model has no measure.
 - Every screen writes sets with `src/lib/set-text.ts`: ", " between sets, " · " inside one.
 - The muscle group of a private exercise is chosen from a list. Free text saved before
@@ -226,7 +233,7 @@ the client, one per intention to save, unique per account.
 - `src/lib/records.ts` is the only definition of a record, for the workouts list, the
   exercise page, the dashboard, the weekly report and its email. `findRecord` needs at
   least 3 earlier workouts of the exercise with comparable sets and returns at most one:
-  - `load`: more weight than any earlier set, with 3 or more repetitions;
+  - `load`: more weight than any earlier set, even for a single repetition;
   - `reps`: more repetitions with the heaviest load already used, never with a lighter
     one. Bodyweight work also has it without extra load;
   - `time`: the longest hold, by 5 s or more.
@@ -243,13 +250,22 @@ the client, one per intention to save, unique per account.
   the body is part of the load and its weight is not in the set. In `time` the longest
   set is the record. `cardio` has no records, sets or volume: it counts as a workout and
   has its own totals line (sessions, duration, distance). No screen shows "0 kg".
+- The report opens with one line: workouts, cardio time and the change in average weight,
+  leaving out what does not exist. Instead of volume, which adds a leg press to a lateral
+  raise, it shows working sets by main muscle group beside the whole week before; cardio
+  also names the week before. Volume stays on the exercise page.
+- The chart of `reps` exercises splits into "Sem peso extra" and "Com peso extra" once any
+  session has extra load (`repsByLoad`); the tooltip gives the kg.
 - Calorie and protein averages use only completed days with intake and always state how
   many. A day with any food of unknown protein leaves the protein average, except foods
   with 0 kcal (water, coffee), whose missing protein counts as 0. A day with an unreadable
   food snapshot is logged but never complete; it must not break the report. The goal shown
   is the one in force on the last day of the week, even with no completed day; each
   day is judged against the goal of that day.
-- Logged days are shown as "n de 7", without judging. Weight compares weekly averages
+- Averages are rounded once, to whole kcal and grams, from unrounded days like the diary.
+- Logged days are shown as "n de 7", or "n de 2 dias até hoje" while the week is running,
+  without judging. The waist compares the last measurement of the week with the last one
+  before it, whose date is named. Weight compares weekly averages
   through `weeklyWeightChange`, never two isolated weigh-ins, and has no good/bad colour.
   The report compares calendar weeks; dashboard and Corpo compare the last 7 days with the
   7 before, so both can differ and each text names its window.

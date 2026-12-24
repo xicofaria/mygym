@@ -19,8 +19,6 @@ export type SetRecord = SetValues & { strength: number } & (
 
 /** Before this many workouts a person is still finding the load, not beating it. */
 const MIN_PAST_WORKOUTS = 3;
-/** Fewer repetitions than this test a load without training with it. */
-const MIN_REPS_FOR_LOAD = 3;
 /** Less than this is how fast somebody stops the clock. */
 const MIN_HOLD_GAIN_S = 5;
 
@@ -65,9 +63,8 @@ export function findRecord(
   }
 
   const pastKg = most(past.map((set) => set.weight));
-  const heavier = current.filter(
-    (set) => set.weight > pastKg && set.reps >= MIN_REPS_FOR_LOAD,
-  );
+  // A single repetition counts: it is the heaviest this person has lifted.
+  const heavier = current.filter((set) => set.weight > pastKg);
   if (heavier.length > 0) {
     const { weight, reps } = heavier.reduce(chooseTopSet);
     return {

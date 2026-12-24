@@ -36,6 +36,11 @@
   unique per account. Test the upgrade from 0012 with several rows per account. The
   E2E of lost answers (`tests/e2e/lost-response.ts`) let the server commit and only
   then abort: aborting before `route.fetch()` would not prove anything.
+- Migration 0016 adds `exercises.description` and `workouts.title`, extends the common
+  catalogue and moves "Peso morto" and "Encolhimento de ombros" to another group. Test the
+  upgrade from 0015 on a populated database: IDs, names, sets, favourites and private
+  exercises stay equal, legacy common entries are not duplicated and running its data
+  statements again changes nothing.
 - Next/eslint-config-next 16.5.3, postcss 8.5.35, esbuild >=0.28.2 and sharp
   0.35.6 resolve the audited dependency findings; the sharp override tracks the
   libheif/librsvg advisories reached through Next's optional image optimizer and
