@@ -20,6 +20,7 @@ export function NutritionTable({
   details,
   source,
   confirmed,
+  nutritionChanged,
   onApplyReference,
   onValue,
   onConfirm,
@@ -31,13 +32,18 @@ export function NutritionTable({
   details: ProductDetails;
   source: string;
   confirmed: boolean;
+  nutritionChanged: boolean;
   onApplyReference: (next: NutritionReference, convert: boolean) => void;
   onValue: (key: string, value: string) => void;
   onConfirm: (checked: boolean) => void;
 }) {
   const nutrients = nutrientsFromFields(values);
   // NaN while a field is empty or half typed: every comparison is then false.
-  const expected = energyFromMacros(nutrients, reference.quantity);
+  // A built-in food as it came was not copied from a label: nothing to warn about.
+  const expected =
+    details.baseFood && !nutritionChanged
+      ? null
+      : energyFromMacros(nutrients, reference.quantity);
   return (
     <>
       <h3 className="font-semibold">Tabela nutricional</h3>

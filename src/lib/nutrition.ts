@@ -119,6 +119,11 @@ export const productDetailsSchema = z.object({
   packageEstimated: z.boolean(),
   pieceEstimated: z.boolean(),
   nutrientEstimates: z.array(z.enum(nutrientKeys)).max(8),
+  /**
+   * Slug of the built-in food this product copies, written only by the server. A
+   * detail and not a `source`: version 1.0.0 cannot read rows with a new source.
+   */
+  baseFood: z.string().max(60).optional(),
 });
 export const emptyProductDetails: z.infer<typeof productDetailsSchema> = {
   packageQuantity: null,
@@ -188,6 +193,17 @@ export function analysisSource(
     ? "label-ai"
     : "estimate-ai";
 }
+/** Whether to show the energy as an estimate. Editing a built-in food makes it one's own. */
+export function energyEstimated({
+  source,
+  details,
+}: Pick<z.infer<typeof productSchema>, "source" | "details">): boolean {
+  return (
+    source === "estimate-ai" ||
+    (details.baseFood !== undefined &&
+      details.nutrientEstimates.includes("kcal"))
+  );
+}
 export type PortionMode = "pieces" | "package" | "serving";
 type ProductDetails = z.infer<typeof productDetailsSchema>;
 /** g/ml of one label serving; null when the label was not read per serving. */
@@ -256,7 +272,9 @@ export const entrySnapshotSchema = productSchema.extend({
 });
 export type EntrySnapshot = z.infer<typeof entrySnapshotSchema>;
 export const entryInputSchema = z.object({
-  productId: z.number().int().positive(),
+  /** Exactly one of `productId` and `baseFood` says what was eaten. */
+  productId: z.number().int().positive().optional(),
+  baseFood: z.string().max(60).optional(),
   date: z.string().refine(isDateKey),
   meal: z.enum(meals),
   quantity: z.number().finite().positive().max(10000),

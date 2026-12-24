@@ -1,5 +1,6 @@
 "use client";
 import {
+  energyEstimated,
   entryKcal,
   meals,
   nutritionTotal,
@@ -54,8 +55,7 @@ export function MealList({
                     </span>
                     <span className="block text-xs text-zinc-500">
                       {consumedLabel(entry.snapshot, entry.quantity)}
-                      {entry.snapshot.source === "estimate-ai" &&
-                        " · estimativa"}
+                      {energyEstimated(entry.snapshot) && " · estimativa"}
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2 text-sm font-medium tabular-nums">

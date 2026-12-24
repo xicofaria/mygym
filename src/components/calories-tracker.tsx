@@ -324,7 +324,9 @@ export function CaloriesTracker({
     save(
       async () => {
         const entry = {
-          productId: Number(draft.productId),
+          ...(draft.baseFood
+            ? { baseFood: draft.baseFood }
+            : { productId: Number(draft.productId) }),
           quantity: amount,
           portion: draftPortion(draft, details),
           meal: draft.meal,
@@ -333,8 +335,9 @@ export function CaloriesTracker({
         };
         const result = editing
           ? await saveFoodEntry({ ...entry, id: editing.id })
-          : await submitOnce(`product:${entry.productId}`, (submissionId) =>
-              saveFoodEntry({ ...entry, submissionId }),
+          : await submitOnce(
+              `product:${draft.baseFood || draft.productId}`,
+              (submissionId) => saveFoodEntry({ ...entry, submissionId }),
             );
         if ("id" in result) saved = result;
         return result;

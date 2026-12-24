@@ -266,7 +266,18 @@ precisão visual da IA.
 ## Alimentos base
 
 `src/lib/base-foods.ts` tem 100 alimentos comuns, só de leitura e iguais para todas as
-contas, com valores por 100 g de parte edível. Ainda não estão ligados à interface.
+contas, com valores por 100 g de parte edível. Aparecem em **Alimentos comuns** ao
+pesquisar em «Adicionar comida», mesmo sem produtos próprios.
+
+- Escolher um prepara 1 porção habitual («1 pão, 50 g»); pode mudar-se o número de
+  porções ou registar em gramas. Fechar sem registar não guarda nada.
+- Ao registar, a app envia só o identificador do alimento. O servidor cria o produto
+  privado da conta, ou usa o que já existe, na mesma transação do consumo. Daí em
+  diante está em «Os teus produtos» e deixa de aparecer nos comuns.
+- O produto guarda o identificador em `details.baseFood`. Editá-lo retira essa marca:
+  passa a ser só da pessoa, e o alimento original volta aos comuns. O mesmo acontece
+  ao arquivá-lo.
+- Os alimentos com energia calculada aparecem com «estimativa».
 
 - **Fonte:** tabela [CIQUAL 2020](https://doi.org/10.5281/zenodo.4770202) da Anses
   (França), ficheiro `Table Ciqual 2020_ENG_2020 07 07.xls`, consultado em 2026-12-24.
@@ -371,7 +382,7 @@ pessoa mantém-se enquanto a sugestão não mudar.
   «Anular» durante 10 s. Usa os valores atuais do produto; se estiver arquivado, os
   do último consumo. Anular apaga só esse registo e volta a concluir o dia, se o
   registo o tinha reaberto.
-- **Os teus produtos:** escolher abre a quantidade. Escape, o gesto de voltar e o X
+- **Os teus produtos** e **Alimentos comuns** (ao pesquisar): escolher abre a quantidade. Escape, o gesto de voltar e o X
   fecham a folha e, se já se escreveu algo, pedem confirmação.
 
 Uma app deixada aberta de um dia para o outro passa para o dia novo ao voltar a ela ou
