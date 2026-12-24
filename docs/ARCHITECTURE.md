@@ -123,11 +123,13 @@ query-param validation) and `src/lib/month-calendar.ts` (month grid for
 (schema) schedules a workout on a date, optionally tied to one of the user's
 templates; completion uses an **explicit `workoutId` link**, written atomically
 when its planned session is logged. Other sessions on the date do not complete
-it. Deleting that workout clears the link via the foreign key; moving it to
-another date clears the link in the update action. `/workouts` accepts
+it. The workout may be on another day than the plan: the link is what counts, and the
+planned day then says when it was done. Deleting that workout clears the link via the
+foreign key. `/workouts` accepts
 `?month=YYYY-MM` and `?date=YYYY-MM-DD`
-(both strictly validated); a selected future day offers `PlanWorkoutForm`, and
-"Registar" links to `/workouts/new?date=…&template=…`, which prefills both.
+(both strictly validated). A selected future day only plans (`PlanWorkoutForm`) or does
+a plan today (`doTodayHref`: `/workouts/new?plan=…&today=1`); `planHref` registers a
+plan on its own day.
 
 **Workout history.** `/workouts` lists `WorkoutRow`s, two lines each with the sets and
 actions inside a `<details>`, ten at first. The whole view lives in the URL
@@ -137,8 +139,11 @@ rows added on the client would survive a deletion and vanish on going back. A pa
 `month` is an upper bound, which reaches old workouts without listing the newer ones.
 Month totals are counted in SQL. Row texts and records are pure functions in
 `src/lib/workout-summary.ts`. Below 1024 px the calendar folds to one week; above, a page
-marked `data-wide` gets two columns from the app layout. `registerHref` sends
-"+ Registar" to today's pending plan, or to the day when there are several.
+marked `data-wide` gets two columns from the app layout. `headerAction` decides the
+button at the top of Treinos, so that a day with a pending plan has no way around it;
+`registerHref` sends the one on Início to today's pending plan, or to the day when there
+are several. `workouts.title` is the template's name when the workout was saved, shown
+with the muscles below as in the plans (`PlanName`); without one, the muscles are the title.
 
 **Finished workout.** `/workouts/[id]/treinei` reads only what it shows
 (`getWorkoutForShare` in `src/lib/share-queries.ts`, no notes), turns it into plain texts on

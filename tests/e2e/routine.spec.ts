@@ -85,7 +85,7 @@ test("um dia da rotina com modelo abre os exercícios, fecha o plano e sobrevive
 
   await page.goto(`/workouts?date=${today}`);
   await expect(plans(page)).toContainText("Superior A");
-  await plans(page).getByRole("link", { name: "Registar", exact: true }).click();
+  await plans(page).getByRole("link", { name: "Começar treino", exact: true }).click();
   await expect(
     page.getByLabel("Exercício 1").locator("option:checked"),
   ).toHaveText("Supino com barra");
@@ -138,7 +138,7 @@ test("um treino a meio continua a abrir e a guardar-se depois de o plano ou o mo
     );
   async function start(notes: string) {
     await page.goto(`/workouts?date=${today}`);
-    await plans(page).getByRole("link", { name: "Registar", exact: true }).click();
+    await plans(page).getByRole("link", { name: "Começar treino", exact: true }).click();
     await chooseExercise(page);
     await reps.fill("8");
     await weight.fill("62,5");

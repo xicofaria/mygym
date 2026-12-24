@@ -42,6 +42,14 @@ export function planHref(plan: PendingPlan): string {
   return `/workouts/new?${search}`;
 }
 
+/** Does the plan today, whatever day it was made for. The form reads `today`. */
+export function doTodayHref(plan: Pick<PendingPlan, "id" | "template">): string {
+  const search = new URLSearchParams({ plan: String(plan.id) });
+  if (plan.template) search.set("template", String(plan.template.id));
+  search.set("today", "1");
+  return `/workouts/new?${search}`;
+}
+
 /**
  * Where "+ Registar" goes: today's pending plan, so that registering it by the
  * main button also completes it. With two, only the person knows which one.
@@ -52,4 +60,39 @@ export function registerHref(pendingToday: readonly PendingPlan[]): string {
   return workoutsHref({
     date: pendingToday[0].date.toISOString().slice(0, 10),
   });
+}
+
+type HeaderAction = { label: "+ Registar" | "Outro treino"; href: string };
+
+/**
+ * The register button at the top of Treinos, so that a day with a pending plan
+ * never offers a way around it. Null when the page has nothing to register
+ * there: a day still to come, or several plans, each with its own button.
+ */
+export function headerAction({
+  selectedDate,
+  todayKey,
+  pending,
+  plansListed,
+}: {
+  selectedDate: string | null;
+  todayKey: string;
+  /** Pending plans of the selected day, or of today without one. */
+  pending: readonly PendingPlan[];
+  /** Whether the page shows those plans, each with its "Começar treino". */
+  plansListed: boolean;
+}): HeaderAction | null {
+  if (selectedDate && selectedDate > todayKey) return null;
+  const blank = selectedDate
+    ? `/workouts/new?date=${selectedDate}`
+    : "/workouts/new";
+  const isToday = !selectedDate || selectedDate === todayKey;
+  if (isToday && plansListed && pending.length > 0)
+    return { label: "Outro treino", href: blank };
+  if (!selectedDate) return { label: "+ Registar", href: registerHref(pending) };
+  if (pending.length > 1) return null;
+  return {
+    label: "+ Registar",
+    href: pending.length === 1 ? planHref(pending[0]) : blank,
+  };
 }

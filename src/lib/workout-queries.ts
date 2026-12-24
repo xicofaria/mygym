@@ -3,14 +3,16 @@ import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, lte, sql } from
 import { db } from "@/db";
 import {
   exercises,
+  plannedWorkoutGroups,
   plannedWorkouts,
   routineGroups,
   routineTemplates,
   sets,
+  workoutTemplateExercises,
   workoutTemplates,
   workouts,
 } from "@/db/schema";
-import type { RoutineDay } from "./routine";
+import { musclesByCount, type RoutineDay } from "./routine";
 import type { Measure, SetValues } from "./exercise-measure";
 import { lisbonDateKey } from "./format";
 import { recordsByWorkout } from "./records";
@@ -20,6 +22,8 @@ import { addUtcDays, dateFromKey, dateKey } from "./workout-calendar";
 export type WorkoutWithSets = {
   id: number;
   date: Date;
+  /** Name of the template it came from, as it was then. */
+  title: string | null;
   notes: string | null;
   /** Sets grouped by exercise, in the order first performed. */
   groups: {
@@ -102,7 +106,7 @@ export async function getWorkouts(
         distanceM: s.distanceM,
       });
     }
-    return { id: w.id, date: w.date, notes: w.notes, groups };
+    return { id: w.id, date: w.date, title: w.title, notes: w.notes, groups };
   });
 }
 
@@ -137,7 +141,7 @@ export async function getLoggedExercises(
 
 /**
  * What sets a listed workout apart: the exercises with a new load, and the model
- * of the plan it completed. Other records are too common to mark a row with.
+ * of the plan it completed, for workouts saved before they had a title. Other records are too common to mark a row with.
  */
 export async function getWorkoutMarks(
   userId: number,
@@ -340,25 +344,54 @@ type PlannedWorkoutWithTemplate = {
   date: Date;
   notes: string | null;
   workoutId: number | null;
-  /** Muscle groups this session trains, in display order. */
+  /** Day of the workout that completed it, which may not be the planned one. */
+  completedOn: Date | null;
+  /** Muscle groups this session trains, in display order: its own, or those of
+   * its template. */
   groups: string[];
   template: { id: number; name: string } | null;
 };
+
+const PLAN_RELATIONS = {
+  workout: { columns: { date: true } },
+  template: {
+    columns: { id: true, name: true },
+    with: {
+      items: {
+        columns: { id: true },
+        orderBy: asc(workoutTemplateExercises.position),
+        with: { exercise: { columns: { muscleGroup: true } } },
+      },
+    },
+  },
+  groups: { orderBy: asc(plannedWorkoutGroups.position) },
+} as const;
 
 function toPlannedWorkoutWithTemplate(plan: {
   id: number;
   date: Date;
   notes: string | null;
   workoutId: number | null;
+  workout: { date: Date } | null;
   groups: { name: string }[];
-  template: { id: number; name: string } | null;
+  template: {
+    id: number;
+    name: string;
+    items: { exercise: { muscleGroup: string | null } }[];
+  } | null;
 }): PlannedWorkoutWithTemplate {
   return {
     id: plan.id,
     date: plan.date,
     notes: plan.notes,
     workoutId: plan.workoutId,
-    groups: plan.groups.map((group) => group.name),
+    completedOn: plan.workout?.date ?? null,
+    groups:
+      plan.groups.length > 0
+        ? plan.groups.map((group) => group.name)
+        : musclesByCount(
+            (plan.template?.items ?? []).map((item) => item.exercise.muscleGroup),
+          ),
     template: plan.template
       ? { id: plan.template.id, name: plan.template.name }
       : null,
@@ -378,10 +411,7 @@ export async function getPlannedWorkouts(
       lt(plannedWorkouts.date, to),
     ),
     orderBy: [asc(plannedWorkouts.date), asc(plannedWorkouts.id)],
-    with: {
-      template: true,
-      groups: { orderBy: (g, { asc: ascending }) => [ascending(g.position)] },
-    },
+    with: PLAN_RELATIONS,
   });
   return rows.map(toPlannedWorkoutWithTemplate);
 }
@@ -400,10 +430,7 @@ export async function getPlannedWorkout(
 ): Promise<PlannedWorkoutWithTemplate | null> {
   const plan = await db.query.plannedWorkouts.findFirst({
     where: and(eq(plannedWorkouts.id, id), eq(plannedWorkouts.userId, userId)),
-    with: {
-      template: true,
-      groups: { orderBy: (g, { asc: ascending }) => [ascending(g.position)] },
-    },
+    with: PLAN_RELATIONS,
   });
   return plan ? toPlannedWorkoutWithTemplate(plan) : null;
 }

@@ -16,8 +16,8 @@ type Group = {
 
 const MAX_TITLE_GROUPS = 2;
 
-/** Muscle groups by number of sets: "Peito, Tríceps +1". */
-export function workoutTitle(groups: readonly Group[]): string {
+/** Muscle groups as people read them, most sets first. */
+export function workoutMuscles(groups: readonly Group[]): string[] {
   const setsPerMuscle = (counts: (set: LoggedSet) => boolean) => {
     const totals = new Map<string, number>();
     for (const { muscleGroup, sets } of groups) {
@@ -30,9 +30,14 @@ export function workoutTitle(groups: readonly Group[]): string {
   };
   let muscles = setsPerMuscle(countsForProgress);
   if (muscles.size === 0) muscles = setsPerMuscle(() => true);
-  if (muscles.size === 0) return "Treino";
   // The sort is stable: ties keep the order in which they were trained.
-  const names = [...muscles].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+  return [...muscles].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+}
+
+/** For a workout without a name of its own: "Peito, Tríceps +1". */
+export function workoutTitle(groups: readonly Group[]): string {
+  const names = workoutMuscles(groups);
+  if (names.length === 0) return "Treino";
   const rest = names.length - MAX_TITLE_GROUPS;
   return `${names.slice(0, MAX_TITLE_GROUPS).join(", ")}${rest > 0 ? ` +${rest}` : ""}`;
 }

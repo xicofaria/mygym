@@ -132,10 +132,18 @@ estão em [AGENTS.md](../AGENTS.md).
 - A draft outlives its plan and its template: once either is deleted, resuming opens
   it with its content and without a plan. Saving with a plan that no longer exists
   (deleted while the form was open) saves the workout unlinked.
+- No workout can be saved on a day still to come (Lisbon), new or edited. One already
+  stored there can be edited once its date is corrected.
+- A workout completes the plan it was opened from whatever its date, and keeps it when
+  its date is edited. Only deleting the workout makes the plan pending again.
+- `workouts.title` is written once, on creation, by the server: the name of the
+  `templateId` sent, if it belongs to the session user, or else of the plan's template.
+  Client text is never accepted. A template that is gone leaves the workout unnamed
+  instead of refusing it; renaming or deleting one later changes no workout.
 - A plan already completed by another workout: the draft is saved unlinked when both
   carry a `submission_id`, because two different ids prove it is not a retry. When
-  either has none (saved or sent by an older version) a duplicate is likely, so it is
-  refused, and the message says that changing the date keeps the workout.
+  either has none (saved or sent by an older version) and both are on the same day, a
+  duplicate is likely, so it is refused, and the message says that changing the date keeps the workout.
 - `sets.kind` is `working` (default) or `warmup`; `sets.rir` is null or an integer
   0–5. Saving a workout deletes and reinserts its sets, so every read that feeds
   the form and every submitted entry must carry both, or editing would erase them.

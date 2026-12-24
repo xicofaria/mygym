@@ -25,7 +25,7 @@ function dayLabel(day: MonthCalendarDay, planLabel?: string): string {
 
 function dayClasses(day: MonthCalendarDay, isSelected: boolean): string {
   const classes = [
-    "relative flex aspect-square items-center justify-center rounded-lg text-sm",
+    "relative flex h-11 items-center justify-center rounded-lg text-sm",
   ];
   if (!day.inMonth && !isSelected) {
     classes.push("text-zinc-600 hover:bg-black/5 dark:text-zinc-400 dark:hover:bg-white/10");
@@ -126,7 +126,7 @@ export function MonthCalendar({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      <div className="-mx-1.5 grid grid-cols-7 gap-x-0.5 gap-y-1">
         {WEEKDAY_LABELS.map((label) => (
           <span
             key={label}

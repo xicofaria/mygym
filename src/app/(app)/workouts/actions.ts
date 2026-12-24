@@ -2,10 +2,16 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { exercises, plannedWorkouts, sets, workouts } from "@/db/schema";
+import {
+  exercises,
+  plannedWorkouts,
+  sets,
+  workouts,
+  workoutTemplates,
+} from "@/db/schema";
 import { visibleExercises } from "@/lib/exercise-access";
 import { requireUser } from "@/lib/auth";
 import {
@@ -19,7 +25,11 @@ import { deleteOwnedRecord } from "@/lib/owned-resource";
 import { isSubmissionId } from "@/lib/submission-id";
 import { TransactionRollback } from "@/lib/transaction";
 import { buildWorkoutSetRows, MAX_SETS_PER_WORKOUT } from "@/lib/workout";
-import { dateFromKey, isDateKey } from "@/lib/workout-calendar";
+import {
+  dateFromKey,
+  isCurrentOrPastDateKey,
+  isDateKey,
+} from "@/lib/workout-calendar";
 
 const entrySchema = z.object({
   exerciseId: z.number().int().positive(),
@@ -51,7 +61,12 @@ type NewWorkoutInput = z.input<typeof newWorkoutSchema>;
 // Optional: tabs and drafts from before submission ids must keep saving.
 const createWorkoutSchema = newWorkoutSchema.extend({
   submissionId: z.string().refine(isSubmissionId).optional(),
+  /** The template the form started from. Only names the workout. */
+  templateId: z.number().int().positive().optional(),
 });
+
+const FUTURE_DATE_ERROR =
+  "Não podes registar um treino num dia que ainda não chegou.";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -104,7 +119,11 @@ function revalidateWorkoutPages() {
   revalidatePath("/exercises");
 }
 
-/** The workout this submission already wrote, and whether it still says the same. */
+/**
+ * The workout this submission already wrote, and whether it still says the same.
+ * The title is left out: it comes from the server, and a template renamed in the
+ * meantime must not look like an edit of the person.
+ */
 async function findSubmitted(
   tx: Transaction,
   userId: number,
@@ -160,7 +179,9 @@ export async function createWorkout(
   if (!parsed.success) {
     return { error: "Adiciona pelo menos uma série completa." };
   }
-  const { date, notes, entries, plannedWorkoutId, submissionId } = parsed.data;
+  const { date, notes, entries, plannedWorkoutId, submissionId, templateId } =
+    parsed.data;
+  if (!isCurrentOrPastDateKey(date)) return { error: FUTURE_DATE_ERROR };
 
   const workoutDate = dateFromKey(date);
   let saved: { id: number; unchanged: boolean };
@@ -173,13 +194,15 @@ export async function createWorkout(
       const invalid = await entriesError(tx, user.id, entries);
       if (invalid) throw new TransactionRollback(invalid);
       let completesPlan = false;
+      let titleTemplateId = templateId;
       if (plannedWorkoutId != null) {
         const plan = await tx
           .select({
             id: plannedWorkouts.id,
-            date: plannedWorkouts.date,
+            templateId: plannedWorkouts.templateId,
             workoutId: plannedWorkouts.workoutId,
             completedBy: workouts.submissionId,
+            completedOn: workouts.date,
           })
           .from(plannedWorkouts)
           .leftJoin(workouts, eq(workouts.id, plannedWorkouts.workoutId))
@@ -194,12 +217,13 @@ export async function createWorkout(
         // Deleted with the form open: the workout was done all the same, and
         // refusing it would leave no way to save it.
         completesPlan = plan != null && plan.workoutId == null;
-        if (plan && plan.date.getTime() !== workoutDate.getTime()) {
-          throw new TransactionRollback("A data do treino não corresponde ao plano.");
-        }
+        titleTemplateId ??= plan?.templateId ?? undefined;
         // Ours is not stored (checked first), so two ids are two workouts. When
-        // one is missing, this may be the very workout that completed the plan.
-        const isRetry = !submissionId || !plan?.completedBy;
+        // one is missing, this may be the very workout that completed the plan,
+        // unless it was done on another day.
+        const isRetry =
+          (!submissionId || !plan?.completedBy) &&
+          plan?.completedOn?.getTime() === workoutDate.getTime();
         if (plan?.workoutId != null && isRetry) {
           throw new TransactionRollback(
             "Este plano já foi concluído com outro treino. Se este é um treino diferente, muda a data para o guardares.",
@@ -207,11 +231,27 @@ export async function createWorkout(
         }
       }
 
+      // Deleted with the form open: the workout is saved all the same, unnamed.
+      const template =
+        titleTemplateId == null
+          ? undefined
+          : await tx
+              .select({ name: workoutTemplates.name })
+              .from(workoutTemplates)
+              .where(
+                and(
+                  eq(workoutTemplates.id, titleTemplateId),
+                  eq(workoutTemplates.userId, user.id),
+                ),
+              )
+              .get();
+
       const workout = await tx
         .insert(workouts)
         .values({
           userId: user.id,
           date: workoutDate,
+          title: template?.name ?? null,
           notes: notes || null,
           submissionId,
         })
@@ -230,7 +270,6 @@ export async function createWorkout(
             and(
               eq(plannedWorkouts.id, plannedWorkoutId),
               eq(plannedWorkouts.userId, user.id),
-              eq(plannedWorkouts.date, workoutDate),
               isNull(plannedWorkouts.workoutId),
             ),
           )
@@ -270,6 +309,7 @@ export async function updateWorkout(id: number, input: NewWorkoutInput) {
   }
 
   const { date, notes, entries } = parsed.data;
+  if (!isCurrentOrPastDateKey(date)) return { error: FUTURE_DATE_ERROR };
   const kept = await db
     .select({ exerciseId: sets.exerciseId, durationS: sets.durationS })
     .from(sets)
@@ -288,18 +328,6 @@ export async function updateWorkout(id: number, input: NewWorkoutInput) {
     await tx
       .insert(sets)
       .values(buildWorkoutSetRows(ownedWorkout.id, entries));
-    // A completed plan describes a specific date. Moving its session turns
-    // the edited workout into an independent one and makes the plan pending.
-    await tx
-      .update(plannedWorkouts)
-      .set({ workoutId: null })
-      .where(
-        and(
-          eq(plannedWorkouts.workoutId, ownedWorkout.id),
-          eq(plannedWorkouts.userId, user.id),
-          ne(plannedWorkouts.date, workoutDate),
-        ),
-      );
   });
 
   revalidateWorkoutPages();

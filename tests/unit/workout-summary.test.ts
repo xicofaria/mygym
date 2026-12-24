@@ -4,9 +4,10 @@ import type { Measure } from "../../src/lib/exercise-measure";
 import {
   groupByMonth,
   workoutLine,
+  workoutMuscles,
   workoutTitle,
 } from "../../src/lib/workout-summary";
-import { registerHref } from "../../src/lib/workouts-href";
+import { doTodayHref, headerAction, registerHref } from "../../src/lib/workouts-href";
 
 type Values = Partial<{
   reps: number;
@@ -106,4 +107,48 @@ test("registering opens today's plan, or the day when there are several", () => 
     "/workouts/new?date=2026-12-22&plan=3&template=7",
   );
   assert.equal(registerHref([plan(3), plan(4)]), "/workouts?date=2026-12-22");
+});
+
+test("a named workout lists every muscle below its name", () => {
+  assert.deepEqual(workoutMuscles([curl, bench, triceps]), ["Tríceps", "Peito", "Bíceps"]);
+  assert.deepEqual(workoutMuscles([]), []);
+});
+
+test("the header never offers a way around a pending plan, nor a workout in the future", () => {
+  const todayKey = "2026-12-22";
+  const plan = (id: number, date: string) => ({ id, template: null, date: new Date(date) });
+  const on = (selectedDate: string | null, ids: number[] = [], plansListed = true) =>
+    headerAction({
+      selectedDate,
+      todayKey,
+      plansListed,
+      pending: ids.map((id) => plan(id, selectedDate ?? todayKey)),
+    });
+  assert.deepEqual(on(null), { label: "+ Registar", href: "/workouts/new" });
+  assert.deepEqual(on(null, [3]), { label: "Outro treino", href: "/workouts/new" });
+  // An older month or the filter of one exercise does not list today's plans.
+  assert.deepEqual(on(null, [3], false), {
+    label: "+ Registar",
+    href: "/workouts/new?date=2026-12-22&plan=3",
+  });
+  assert.deepEqual(on(todayKey, [3]), {
+    label: "Outro treino",
+    href: "/workouts/new?date=2026-12-22",
+  });
+  assert.deepEqual(on("2026-12-10"), {
+    label: "+ Registar",
+    href: "/workouts/new?date=2026-12-10",
+  });
+  assert.deepEqual(on("2026-12-10", [3]), {
+    label: "+ Registar",
+    href: "/workouts/new?date=2026-12-10&plan=3",
+  });
+  assert.equal(on("2026-12-10", [3, 4]), null);
+  assert.equal(on("2026-12-23"), null);
+  assert.equal(on("2026-12-23", [3]), null);
+});
+
+test("doing a plan today keeps its template and leaves its date out", () => {
+  assert.equal(doTodayHref({ id: 3, template: null }), "/workouts/new?plan=3&today=1");
+  assert.equal(doTodayHref({ id: 3, template: { id: 7 } }), "/workouts/new?plan=3&template=7&today=1");
 });

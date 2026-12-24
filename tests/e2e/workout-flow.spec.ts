@@ -1,6 +1,9 @@
 import { chooseExercise } from "./exercise-selection";
 import { createClient } from "@libsql/client";
 import { expect, test, type Page } from "@playwright/test";
+import { fmtShortDate, lisbonDateKey } from "../../src/lib/format";
+import { addUtcDays, dateFromKey, dateKey } from "../../src/lib/workout-calendar";
+import { registerFreshAccount } from "./fresh-account";
 import { openWorkout } from "./workouts-page";
 
 const reps = (page: Page) => page.locator("#reps-0");
@@ -114,129 +117,68 @@ test("login, create, edit and repeat a workout", async ({ page }, testInfo) => {
   await expect(page.getByText(fixtureNotes)).toHaveCount(0);
 });
 
-test("planear um treino e registá-lo a partir do calendário mensal", async ({
+test("planear dois treinos para hoje, registar um e mudá-lo de dia", async ({
   page,
 }) => {
-  // Unique per run: a failed attempt leaves fixtures behind on a reused
-  // local database, and duplicated text would trip strict-mode locators.
-  const runId = Date.now().toString(36);
-  const planNotes = `Plano E2E ${runId}`;
-  const secondPlanNotes = `Segundo plano E2E ${runId}`;
-  const workoutNotes = `Sessão E2E ${runId}`;
-  const movedWorkoutNotes = `Sessão noutra data E2E ${runId}`;
-  const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
-  const editedDate = new Date(
-    new Date(`${futureDate}T00:00:00Z`).getTime() + 24 * 60 * 60 * 1000,
-  )
-    .toISOString()
-    .slice(0, 10);
-  const movedDate = new Date(
-    new Date(`${futureDate}T00:00:00Z`).getTime() + 2 * 24 * 60 * 60 * 1000,
-  )
-    .toISOString()
-    .slice(0, 10);
+  await registerFreshAccount(page);
+  const today = lisbonDateKey();
+  const yesterday = dateKey(addUtcDays(dateFromKey(today), -1));
+  const planRow = page.locator("[data-plan-id]").filter({ hasText: "Plano um" });
+  const secondPlanRow = page.locator("[data-plan-id]").filter({ hasText: "Plano dois" });
+  const start = { name: "Começar treino", exact: true };
+  const dayCell = page.locator(`[data-month-date="${today}"]`);
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill("e2e@example.com");
-  await page.getByLabel("Palavra-passe").fill("e2e-password-123");
-  await page.getByRole("button", { name: "Iniciar sessão" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-
-  // Selecting a future day shows the plan form; the month view follows the date.
-  await page.goto(`/workouts?date=${futureDate}`);
-  const dayCell = page.locator(`[data-month-date="${futureDate}"]`);
-  await expect(dayCell).toBeVisible();
-
-  // A controlled input only keeps its value after hydration; asserting it
-  // stuck keeps a pre-hydration click from submitting the form natively.
+  await page.goto(`/workouts?date=${today}`);
   await page.waitForLoadState("networkidle");
-  await page.getByPlaceholder("Notas (opcional)").fill(planNotes);
-  await expect(page.getByPlaceholder("Notas (opcional)")).toHaveValue(planNotes);
+  await page.getByPlaceholder("Notas (opcional)").fill("Plano um");
   await page.getByRole("button", { name: "Planear treino" }).click();
-
-  const planRow = page.locator("[data-plan-id]").filter({
-    has: page.getByText(planNotes, { exact: true }),
-  });
-  await expect(planRow).toBeVisible();
   await expect(planRow.getByText("Planeado", { exact: true })).toBeVisible();
 
   // Multiple plans on one day remain independent.
   await page.getByText("Planear outro treino", { exact: true }).click();
-  await page.getByPlaceholder("Notas (opcional)").fill(secondPlanNotes);
+  await page.getByPlaceholder("Notas (opcional)").fill("Plano dois");
   await page.getByRole("button", { name: "Planear treino" }).click();
-  const secondPlanRow = page
-    .locator("[data-plan-id]")
-    .filter({ has: page.getByText(secondPlanNotes, { exact: true }) });
   await expect(secondPlanRow).toBeVisible();
-  await expect
-    .poll(async () => Number(await dayCell.getAttribute("data-planned")))
-    .toBeGreaterThanOrEqual(2);
+  await expect(dayCell).toHaveAttribute("data-planned", "2");
 
-  // Register the planned workout; the form comes prefilled with the date.
-  await planRow.getByRole("link", { name: "Registar", exact: true }).click();
+  await planRow.getByRole("link", start).click();
   await expect(page).toHaveURL(
-    new RegExp(`/workouts/new\\?date=${futureDate}&plan=\\d+$`),
+    new RegExp(`/workouts/new\\?date=${today}&plan=\\d+$`),
   );
-  await expect(page.getByLabel("Data")).toHaveValue(futureDate);
+  await expect(page.getByLabel("Data")).toHaveValue(today);
   await fillSet(page, "10", "30");
-  await page.getByPlaceholder("Como correu?").fill(workoutNotes);
+  await page.getByPlaceholder("Como correu?").fill("Sessão");
   await page.getByRole("button", { name: "Guardar treino" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
 
-  // The day now counts as done and the plan shows as concluded.
-  await page.goto(`/workouts?date=${futureDate}`);
-  await expect(dayCell).toHaveAttribute("data-workouts", /^[1-9]\d*$/);
+  await page.goto(`/workouts?date=${today}`);
+  await expect(dayCell).toHaveAttribute("data-workouts", "1");
   await expect(planRow.getByText("Concluído")).toBeVisible();
-  await expect(
-    planRow.getByRole("link", { name: "Registar", exact: true }),
-  ).toHaveCount(0);
+  await expect(planRow.getByRole("link", start)).toHaveCount(0);
   await expect(secondPlanRow.getByText("Planeado", { exact: true })).toBeVisible();
-  await expect(
-    secondPlanRow.getByRole("link", { name: "Registar", exact: true }),
-  ).toBeVisible();
+  await expect(secondPlanRow.getByRole("link", start)).toBeVisible();
 
-  // Moving the completed session later must unlink it from the dated plan.
-  const completedWorkout = await openWorkout(page, workoutNotes);
-  await completedWorkout.getByRole("link", { name: "Editar" }).click();
-  await page.getByLabel("Data").fill(editedDate);
+  // Moved to another day, the workout keeps the plan it completed.
+  await (await openWorkout(page, "Sessão")).getByRole("link", { name: "Editar" }).click();
+  await page.getByLabel("Data").fill(yesterday);
   await page.getByRole("button", { name: "Guardar alterações" }).click();
   await expect(page).toHaveURL(/\/workouts$/);
-  await page.goto(`/workouts?date=${futureDate}`);
+  await page.goto(`/workouts?date=${today}`);
+  await expect(planRow.getByText(`Feito a ${fmtShortDate(yesterday)}`)).toBeVisible();
+  await expect(dayCell).toHaveAttribute("data-planned", "1");
+
+  // Deleting the workout leaves its plan to be done again.
+  await page.goto(`/workouts?date=${yesterday}`);
+  const workout = await openWorkout(page, "Sessão");
+  page.once("dialog", (dialog) => dialog.accept());
+  await workout.getByRole("button", { name: "Eliminar" }).click();
+  await expect(workout).toHaveCount(0);
+  await page.goto(`/workouts?date=${today}`);
   await expect(planRow.getByText("Planeado", { exact: true })).toBeVisible();
-
-  // Changing the date creates an independent workout and leaves this plan
-  // pending instead of concluding it on the wrong day.
-  await secondPlanRow.getByRole("link", { name: "Registar", exact: true }).click();
-  await page.getByLabel("Data").fill(movedDate);
-  await fillSet(page, "8", "25");
-  await page.getByPlaceholder("Como correu?").fill(movedWorkoutNotes);
-  await page.getByRole("button", { name: "Guardar treino" }).click();
-  await expect(page).toHaveURL(/\/workouts$/);
-  await page.goto(`/workouts?date=${futureDate}`);
-  await expect(secondPlanRow.getByText("Planeado", { exact: true })).toBeVisible();
-
-  // Clean up the fixtures: both plans, then both workouts.
   page.once("dialog", (dialog) => dialog.accept());
   await planRow.getByRole("button", { name: "Eliminar" }).click();
-  await expect(page.getByText(planNotes, { exact: true })).toHaveCount(0);
-
-  page.once("dialog", (dialog) => dialog.accept());
-  await secondPlanRow.getByRole("button", { name: "Eliminar" }).click();
-  await expect(page.getByText(secondPlanNotes, { exact: true })).toHaveCount(0);
-
-  await page.goto(`/workouts?date=${editedDate}`);
-  const doneWorkout = await openWorkout(page, workoutNotes);
-  page.once("dialog", (dialog) => dialog.accept());
-  await doneWorkout.getByRole("button", { name: "Eliminar" }).click();
-  await expect(page.getByText(workoutNotes)).toHaveCount(0);
-
-  await page.goto(`/workouts?date=${movedDate}`);
-  const movedWorkout = await openWorkout(page, movedWorkoutNotes);
-  page.once("dialog", (dialog) => dialog.accept());
-  await movedWorkout.getByRole("button", { name: "Eliminar" }).click();
-  await expect(page.getByText(movedWorkoutNotes)).toHaveCount(0);
+  await expect(planRow).toHaveCount(0);
+  await expect(secondPlanRow).toBeVisible();
 });
 
 test("escolher os grupos musculares de um treino planeado", async ({ page }) => {
