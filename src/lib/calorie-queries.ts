@@ -65,15 +65,10 @@ function getGoals(userId: number) {
     .orderBy(asc(calorieGoals.effectiveFrom));
 }
 
-export async function getCalorieData(
-  userId: number,
-  start: string,
-  end: string,
-) {
-  const [products, { entries, unreadableDates }, goals, days] = await Promise.all([
-    getProducts(userId),
+/** What was eaten between two days, both included, and which are finished. */
+export async function getDiary(userId: number, start: string, end: string) {
+  const [{ entries, unreadableDates }, days] = await Promise.all([
     getEntries(userId, start, end),
-    getGoals(userId),
     db
       .select({ date: foodDays.date, completed: foodDays.completed })
       .from(foodDays)
@@ -85,7 +80,20 @@ export async function getCalorieData(
         ),
       ),
   ]);
-  return { products, entries, unreadableDates, goals, days };
+  return { entries, unreadableDates, days };
+}
+
+export async function getCalorieData(
+  userId: number,
+  start: string,
+  end: string,
+) {
+  const [products, diary, goals] = await Promise.all([
+    getProducts(userId),
+    getDiary(userId, start, end),
+    getGoals(userId),
+  ]);
+  return { products, goals, ...diary };
 }
 
 /** Enough history for the ranking; older uses would weigh next to nothing. */

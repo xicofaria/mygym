@@ -3,7 +3,7 @@
 import { useState, type RefObject } from "react";
 import type { FoodProduct } from "@/lib/nutrition";
 import { fmtKcal } from "@/lib/format";
-import { OpenFoodFactsLookup } from "./open-food-facts";
+import { BarcodeLookup, StoreLookup } from "./open-food-facts";
 import { matchesProduct } from "./product-search";
 import type { CalorieData } from "./entry-draft";
 
@@ -11,6 +11,7 @@ export function ProductCatalogue({
   products,
   pending,
   catalogueButtonRef,
+  barcodeOpen,
   barcodeFieldRef,
   onBarcode,
   onOpenProduct,
@@ -21,6 +22,7 @@ export function ProductCatalogue({
   products: CalorieData["products"];
   pending: boolean;
   catalogueButtonRef: RefObject<HTMLButtonElement | null>;
+  barcodeOpen: boolean;
   barcodeFieldRef: RefObject<HTMLInputElement | null>;
   onBarcode: () => void;
   onOpenProduct: (
@@ -46,10 +48,22 @@ export function ProductCatalogue({
         >
           + Novo produto
         </button>
-        <button type="button" className="btn-ghost flex-1" onClick={onBarcode}>
+        <button
+          type="button"
+          aria-expanded={barcodeOpen}
+          className="btn-ghost flex-1"
+          onClick={onBarcode}
+        >
           Código de barras
         </button>
       </div>
+      {barcodeOpen && (
+        <BarcodeLookup
+          fieldRef={barcodeFieldRef}
+          onError={onError}
+          onReview={onOpenProduct}
+        />
+      )}
       {products.length > 0 && (
         <label className="label">
           Pesquisar no meu catálogo
@@ -156,11 +170,7 @@ export function ProductCatalogue({
           adicionar.
         </p>
       )}
-      <OpenFoodFactsLookup
-        barcodeFieldRef={barcodeFieldRef}
-        onError={onError}
-        onReview={onOpenProduct}
-      />
+      <StoreLookup onError={onError} onReview={onOpenProduct} />
     </>
   );
 }

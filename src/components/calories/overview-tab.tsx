@@ -12,16 +12,18 @@ import {
   fmtDate,
   fmtKcal,
   fmtNumber,
-  fmtShortDate,
+  fmtWeekday,
   fmtUnit,
   plural,
 } from "@/lib/format";
+import { SegmentedPicker } from "@/components/ui";
 import type { CalorieData } from "./entry-draft";
 import { UnreadableEntries } from "./unreadable-entries";
 
 export function OverviewTab({
   nav,
   data,
+  goals,
   date,
   today,
   period,
@@ -29,7 +31,8 @@ export function OverviewTab({
   onSelectDay,
 }: {
   nav: ReactNode;
-  data: CalorieData;
+  data: Pick<CalorieData, "entries" | "unreadableDates" | "days">;
+  goals: CalorieData["goals"];
   date: string;
   today: string;
   period: Period;
@@ -41,7 +44,7 @@ export function OverviewTab({
     const rows = data.entries.filter((e) => e.date === day);
     const { totals, incomplete } = nutritionTotal(rows);
     const { kcal } = totals;
-    const target = goalForDate(data.goals, day);
+    const target = goalForDate(goals, day);
     const closed = data.days.some((d) => d.date === day && d.completed);
     return {
       day,
@@ -68,25 +71,20 @@ export function OverviewTab({
   const totalKcal = summary.reduce((sum, d) => sum + d.kcal, 0);
   return (
     <>
-      <div className="flex gap-2">
-        {(
+      <SegmentedPicker
+        label="Período"
+        options={(
           [
             ["week", "Semana"],
             ["month", "Mês"],
           ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            className={
-              period === value ? "btn-primary flex-1" : "btn-ghost flex-1"
-            }
-            aria-pressed={period === value}
-            onClick={() => onPeriod(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        ).map(([key, label]) => ({
+          key,
+          label,
+          selected: period === key,
+          onSelect: () => onPeriod(key),
+        }))}
+      />
       {nav}
       <section aria-label="Resumo do período">
         {hasGoal && (
@@ -144,11 +142,11 @@ export function OverviewTab({
             className="flex w-full flex-col gap-2 py-3 text-left"
             onClick={() => onSelectDay(day.day)}
           >
-            <span className="flex justify-between gap-3 text-sm">
+            <span className="flex flex-wrap justify-between gap-x-3 text-sm">
               <span>
-                {fmtShortDate(day.day)} · {day.result}
+                {fmtWeekday(day.day)} · {day.result}
               </span>
-              <span className="shrink-0 tabular-nums">
+              <span className="tabular-nums">
                 {day.target
                   ? `${fmtNumber(day.kcal, 0)} / ${fmtKcal(day.target.kcal)}`
                   : fmtKcal(day.kcal)}

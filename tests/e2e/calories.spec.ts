@@ -845,6 +845,7 @@ test("external product lookup is explicitly reviewed and missing AI key is handl
     }),
   );
   await page.getByRole("button", { name: "Produtos", exact: true }).click();
+  await page.getByText("Procurar por loja", { exact: true }).click();
   await page.getByRole("button", { name: "Continente", exact: true }).click();
   await page.getByRole("button", { name: "Rever", exact: true }).click();
   await expect(

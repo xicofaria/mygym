@@ -237,6 +237,9 @@ gravado é diferente, e o formulário pergunta antes de o substituir com `update
 esse rascunho a concluí-lo. Se o plano tiver sido apagado, abre como treino sem plano: a
 chave do rascunho usa os ids pedidos no URL, existam ou não. Regras em [Saving once](DOMAIN_RULES.md#saving-once).
 
+**Escolher a vista.** Períodos e semanas usam `SegmentedPicker` (`src/components/ui.tsx`),
+com ligações (`aria-current`) ou botões (`aria-pressed`).
+
 **Folhas.** `BottomSheet` (`src/components/bottom-sheet.tsx`) é um `<dialog>` nativo:
 prende o foco, trata Escape e bloqueia o scroll do fundo. `useSheetHistory` dá-lhe uma
 entrada no histórico para o gesto de voltar a fechar; esperar por `leave()` antes de
