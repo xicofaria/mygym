@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBodyMetric } from "@/app/(app)/body/actions";
 import { completeOnboarding } from "@/app/(app)/onboarding-actions";
+import { WeightQuestion } from "@/components/body-metric-fields";
+import { weightDoubt } from "@/lib/body-measurements";
 import { bodyMetricInputSchema } from "@/lib/body-metric-input";
 import { toDateInputValue } from "@/lib/format";
 import { showToast } from "@/lib/toast";
@@ -18,12 +20,12 @@ export function GettingStarted({ hasWeight }: { hasWeight: boolean }) {
   const router = useRouter();
   const [weight, setWeight] = useState("");
   const [weightError, setWeightError] = useState("");
+  const [question, setQuestion] = useState<ReturnType<typeof weightDoubt>>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const weightRef = useRef<HTMLInputElement>(null);
   const { pending, error, run } = useAction();
 
-  function saveWeight(event: React.FormEvent) {
-    event.preventDefault();
+  function saveWeight(confirmed: boolean) {
     const parsed = bodyMetricInputSchema.safeParse({
       date: toDateInputValue(),
       weightKg: weight,
@@ -34,6 +36,13 @@ export function GettingStarted({ hasWeight }: { hasWeight: boolean }) {
       return;
     }
     setWeightError("");
+    // The field is only here before the first weigh-in: nothing to compare with.
+    const { weightKg, date } = parsed.data;
+    const doubt = confirmed ? null : weightDoubt(weightKg, date, []);
+    if (doubt) {
+      setQuestion(doubt);
+      return;
+    }
     run(
       () => createBodyMetric(parsed.data),
       () => {
@@ -87,7 +96,13 @@ export function GettingStarted({ hasWeight }: { hasWeight: boolean }) {
             </div>
           </>
         ) : (
-          <form noValidate onSubmit={saveWeight}>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              saveWeight(false);
+            }}
+          >
             <p className="my-2 text-sm">
               Regista o teu peso para acompanhares a evolução. É opcional.
             </p>
@@ -104,6 +119,7 @@ export function GettingStarted({ hasWeight }: { hasWeight: boolean }) {
               onChange={(e) => {
                 setWeight(e.target.value);
                 setWeightError("");
+                setQuestion(null);
               }}
               aria-invalid={weightError ? true : undefined}
               aria-describedby={
@@ -119,12 +135,26 @@ export function GettingStarted({ hasWeight }: { hasWeight: boolean }) {
                 {weightError}
               </p>
             )}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="submit" className="btn-primary min-h-11 flex-1">
-                {pending ? "A guardar…" : "Guardar peso"}
-              </button>
-              {skip}
-            </div>
+            {question ? (
+              <div className="mt-3">
+                <WeightQuestion
+                  {...question}
+                  pending={pending}
+                  onConfirm={() => saveWeight(true)}
+                  onFix={() => {
+                    setQuestion(null);
+                    weightRef.current?.focus();
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="submit" className="btn-primary min-h-11 flex-1">
+                  {pending ? "A guardar…" : "Guardar peso"}
+                </button>
+                {skip}
+              </div>
+            )}
           </form>
         )}
       </fieldset>

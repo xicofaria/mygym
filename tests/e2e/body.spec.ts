@@ -135,3 +135,53 @@ test("pergunta antes de repetir o dia e antes de aceitar um peso improvável", a
   await expect(rows(page)).toHaveCount(2);
   expect((await stored(email)).map(({ kg }) => kg)).toEqual([60, 82]);
 });
+
+const firstQuestion = (page: Page) => page.getByText(/^Confirmas 28,4\skg\?$/);
+
+test("a primeira pesagem improvável é confirmada no cartão do Início", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const weight = page.getByLabel("Peso (kg)", { exact: true });
+  const save = page.getByRole("button", { name: "Guardar peso", exact: true });
+  await weight.fill("28,4");
+  await save.click();
+  await expect(firstQuestion(page)).toBeFocused();
+  await page.getByRole("button", { name: "Corrigir" }).click();
+  await expect(weight).toBeFocused();
+  expect(await stored(email)).toHaveLength(0);
+  await save.click();
+  await page.getByRole("button", { name: "Confirmar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Peso guardado." })).toBeVisible();
+  expect((await stored(email)).map(({ kg }) => kg)).toEqual([28.4]);
+});
+
+test("a primeira pesagem improvável é confirmada em Corpo, ao criar e ao editar", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await page.goto("/body");
+  const weight = page.getByLabel("Peso (kg)", { exact: true });
+  const save = page.getByRole("button", { name: "Guardar", exact: true });
+  const confirm = page.getByRole("button", { name: "Confirmar" });
+  const fix = page.getByRole("button", { name: "Corrigir" });
+
+  await page.getByRole("button", { name: "+ Adicionar medição" }).click();
+  await weight.fill("28,4");
+  await save.click();
+  await expect(firstQuestion(page)).toBeFocused();
+  await fix.click();
+  await expect(weight).toBeFocused();
+  expect(await stored(email)).toHaveLength(0);
+  await save.click();
+  await confirm.click();
+  await expect(rows(page)).toContainText(/28,4\skg/);
+
+  // The only measurement has nothing to be compared with.
+  await rows(page).click();
+  await weight.fill("284");
+  await save.click();
+  await expect(page.getByText(/^Confirmas 284\skg\?$/)).toBeFocused();
+  await fix.click();
+  await expect(weight).toBeFocused();
+  await save.click();
+  await confirm.click();
+  await expect(rows(page)).toContainText(/284\skg/);
+  expect((await stored(email)).map(({ kg }) => kg)).toEqual([284]);
+});

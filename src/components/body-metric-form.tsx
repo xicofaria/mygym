@@ -9,13 +9,13 @@ import {
   BodyMetricFields,
   SaveQuestion,
   emptyDraft,
-  weightQuestion,
+  WeightQuestion,
   type BodyMetricDraft,
 } from "@/components/body-metric-fields";
 import {
   measurementOn,
   mergeIntoMeasurement,
-  unusualWeightAgainst,
+  weightDoubt,
   type Measurement,
 } from "@/lib/body-measurements";
 import {
@@ -24,7 +24,7 @@ import {
   bodyMetricRules,
 } from "@/lib/body-metric-input";
 import { bodyMetricDraftKey } from "@/lib/body-metric-draft";
-import { fmtKg, fmtShortDate } from "@/lib/format";
+import { fmtShortDate } from "@/lib/format";
 import { DRAFT_RESTORED, draftFailureMessage } from "@/lib/draft-messages";
 import {
   readLocalDraft,
@@ -35,7 +35,7 @@ import { showToast } from "@/lib/toast";
 
 type Input = z.infer<typeof bodyMetricInputSchema>;
 type Question =
-  | { kind: "weight"; input: Input; kg: number; lastKg: number }
+  | { kind: "weight"; input: Input; kg: number; lastKg: number | null }
   | { kind: "day"; input: Input; saved: Measurement };
 
 const LEGACY_DRAFT_KEY = "gym-tracker:body-metric-draft";
@@ -141,9 +141,8 @@ export function BodyMetricForm({
     }
     setError(null);
     const input = parsed.data;
-    const lastKg = unusualWeightAgainst(input.weightKg, input.date, measurements);
-    if (input.weightKg != null && lastKg != null)
-      setQuestion({ kind: "weight", input, kg: input.weightKg, lastKg });
+    const doubt = weightDoubt(input.weightKg, input.date, measurements);
+    if (doubt) setQuestion({ kind: "weight", input, ...doubt });
     else askAboutDay(input);
   }
 
@@ -207,29 +206,16 @@ export function BodyMetricForm({
       )}
 
       {question?.kind === "weight" && (
-        <SaveQuestion
-          text={weightQuestion(fmtKg(question.kg), fmtKg(question.lastKg))}
-        >
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={pending}
-            onClick={() => askAboutDay(question.input)}
-          >
-            {pending ? "A guardar…" : "Confirmar"}
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={pending}
-            onClick={() => {
-              setQuestion(null);
-              document.getElementById("body-metric-weightKg")?.focus();
-            }}
-          >
-            Corrigir
-          </button>
-        </SaveQuestion>
+        <WeightQuestion
+          kg={question.kg}
+          lastKg={question.lastKg}
+          pending={pending}
+          onConfirm={() => askAboutDay(question.input)}
+          onFix={() => {
+            setQuestion(null);
+            document.getElementById("body-metric-weightKg")?.focus();
+          }}
+        />
       )}
       {question?.kind === "day" && (
         <SaveQuestion
