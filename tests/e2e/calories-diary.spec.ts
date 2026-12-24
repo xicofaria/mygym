@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { queryE2e, registerFreshAccount } from "./fresh-account";
 
 const macros = (kcal: number, protein: number | null = 10) => ({
@@ -132,6 +132,7 @@ test("nos produtos, a linha abre as ações e o código de barras está no topo"
   await page.getByRole("button", { name: "Produtos", exact: true }).click();
   await page.getByRole("button", { name: "Código de barras", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Código de barras", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Continente", exact: true })).toBeHidden();
 });
 
 test("a Evolução abre na semana, a seta anda um período inteiro e a proteína em falta é dita", async ({ page }) => {
@@ -141,7 +142,7 @@ test("a Evolução abre na semana, a seta anda um período inteiro e a proteína
   await eat(email, "Pastel de nata", "2026-01-07", macros(400, null), "Almoço", 250);
   await finish(email, "2026-01-05");
   await finish(email, "2026-01-07");
-  await page.goto("/calories?date=2026-01-14");
+  await page.goto("/calories?overview=2026-01-14");
   await page.getByRole("button", { name: "Evolução", exact: true }).click();
   await expect(page.getByRole("button", { name: "Dia", exact: true })).toHaveCount(0);
   await expect(page.getByText(/^12–18\sjan\./)).toBeVisible();
@@ -156,4 +157,67 @@ test("a Evolução abre na semana, a seta anda um período inteiro e a proteína
   await page.getByRole("button", { name: "Mês anterior", exact: true }).click();
   await expect(page.getByText("Dezembro de 2025", { exact: true })).toBeVisible();
   await expect(period).toContainText("0 dias com registos");
+});
+
+test("a Evolução não muda o dia do Diário, a não ser ao tocar num dia, e «Hoje» volta", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date());
+  await eat(email, "Sopa de hoje", today, macros(100));
+  await eat(email, "Arroz antigo", "2026-01-07", macros(100));
+  await page.goto("/calories?overview=2026-01-14");
+  const day = page.getByLabel("Data do diário", { exact: true });
+  const back = page.getByRole("button", { name: "Hoje", exact: true });
+  await expect(day).toHaveValue(today);
+  await expect(back).toHaveCount(0);
+  await page.getByRole("button", { name: "Evolução", exact: true }).click();
+  await page.getByRole("button", { name: "Semana anterior", exact: true }).click();
+  const wednesday = page.getByRole("button", { name: /^qua 7 jan/ });
+  await expect(wednesday).toBeVisible();
+  await page.getByRole("button", { name: "Diário", exact: true }).click();
+  await expect(day).toHaveValue(today);
+  await expect(article(page, "Sopa de hoje")).toBeVisible();
+
+  await page.getByRole("button", { name: "Evolução", exact: true }).click();
+  await wednesday.click();
+  await expect(day).toHaveValue("2026-01-07");
+  await expect(article(page, "Arroz antigo")).toBeVisible();
+  await back.click();
+  await expect(day).toHaveValue(today);
+  await expect(article(page, "Sopa de hoje")).toBeVisible();
+  await expect(back).toHaveCount(0);
+  // The week being looked at is still there.
+  await page.getByRole("button", { name: "Evolução", exact: true }).click();
+  await expect(wednesday).toBeVisible();
+});
+
+test("com o texto a 200 % a data, as setas e as refeições cabem e nada tapa a data", async ({ page }) => {
+  await registerFreshAccount(page);
+  const large = () => page.addStyleTag({ content: "html { font-size: 200% }" });
+  const box = async (locator: Locator) => (await locator.boundingBox())!;
+  await page.goto("/calories?date=2025-12-24");
+  await large();
+  const date = page.getByLabel("Data do diário", { exact: true });
+  const add = page.getByRole("button", { name: "+ Adicionar comida", exact: true });
+  const field = await box(date);
+  // One line of text: 48 px of line, 40 px of padding and the border.
+  expect(field.height).toBeLessThanOrEqual(96);
+  for (const name of ["Dia anterior", "Dia seguinte"])
+    expect((await box(page.getByRole("button", { name, exact: true }))).y).toBeGreaterThanOrEqual(field.y + field.height);
+  expect((await box(add)).y).toBeGreaterThan(field.y + field.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await add.click();
+  const meals = page.getByRole("dialog").getByRole("group", { name: "Refeição" }).locator("label");
+  await expect(meals).toHaveCount(4);
+  const boxes = await Promise.all([0, 1, 2, 3].map((index) => box(meals.nth(index))));
+  expect(boxes[1].y).toBe(boxes[0].y);
+  expect(boxes[2].y).toBeGreaterThan(boxes[0].y);
+  expect(boxes[3].y).toBe(boxes[2].y);
+  for (const { x, width } of boxes) expect(x + width).toBeLessThanOrEqual(390);
+
+  // At the normal size they stay on one line.
+  await page.reload();
+  await add.click();
+  const [first, last] = await Promise.all([box(meals.first()), box(meals.last())]);
+  expect(last.y).toBe(first.y);
 });

@@ -5,29 +5,24 @@ import { readApiResponse, requestErrorMessage } from "@/lib/action-failure";
 import { foodStores, productSchema, type FoodProduct } from "@/lib/nutrition";
 import { fmtKcal } from "@/lib/format";
 
-export function OpenFoodFactsLookup({
-  barcodeFieldRef,
-  onError,
-  onReview,
-}: {
-  barcodeFieldRef: RefObject<HTMLInputElement | null>;
+type LookupProps = {
   onError: (message: string) => void;
   onReview: (product: Partial<FoodProduct>, trigger: HTMLElement) => void;
-}) {
-  const [barcode, setBarcode] = useState("");
+};
+
+/** One search at a time in Open Food Facts, and what it found. */
+function useLookup({ onError, onReview }: LookupProps) {
   const [external, setExternal] = useState<Partial<FoodProduct>[]>([]);
   const [searching, setSearching] = useState(false);
   const [externalNotice, setExternalNotice] = useState("");
-  async function lookup(store?: string) {
+  async function lookup(query: { store: string } | { barcode: string }) {
     setSearching(true);
     onError("");
     setExternalNotice("");
     setExternal([]);
     try {
-      const params = store
-        ? "store=" + store
-        : "barcode=" + encodeURIComponent(barcode.trim());
-      const response = await fetch("/api/calories/products?" + params);
+      const params = new URLSearchParams(query);
+      const response = await fetch(`/api/calories/products?${params}`);
       const body = await readApiResponse(response);
       const rows = (Array.isArray(body.products) ? body.products : []).flatMap(
         (p: unknown) => {
@@ -46,53 +41,8 @@ export function OpenFoodFactsLookup({
       setSearching(false);
     }
   }
-  return (
-    <section className="border-t border-black/10 pt-4 dark:border-white/10">
-      <h2 className="font-semibold">Encontrar no Open Food Facts</h2>
-      <p className="my-2 text-xs text-zinc-500">
-        Open Food Facts: catálogo colaborativo, não oficial das lojas. Dados
-        ODbL; fotos CC BY-SA. Confirma marca, porção, unidade e rótulo atual.
-      </p>
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void lookup();
-        }}
-      >
-        <label className="label">
-          Código de barras
-          <input
-            ref={barcodeFieldRef}
-            className="input"
-            inputMode="numeric"
-            pattern="[0-9]{8,14}"
-            required
-            value={barcode}
-            onChange={(e) => setBarcode(e.target.value)}
-          />
-        </label>
-        <button className="btn-ghost" disabled={searching}>
-          Consultar código
-        </button>
-      </form>
-      <p className="mt-3 text-sm font-medium">Explorar exemplos por loja</p>
-      <p className="my-1 text-xs text-zinc-600 dark:text-zinc-400">
-        Mostra alguns produtos associados à loja no Open Food Facts. Não é o
-        catálogo completo nem os preços da loja.
-      </p>
-      <div className="my-2 flex flex-wrap gap-2">
-        {foodStores.map(([id, store]) => (
-          <button
-            className="btn-ghost"
-            disabled={searching}
-            key={store}
-            onClick={() => void lookup(id)}
-          >
-            {store}
-          </button>
-        ))}
-      </div>
+  const results = (
+    <>
       {searching && <p role="status">A consultar…</p>}
       {externalNotice && (
         <p role="status" className="text-sm">
@@ -136,6 +86,73 @@ export function OpenFoodFactsLookup({
           </button>
         </article>
       ))}
-    </section>
+    </>
+  );
+  return { lookup, searching, results };
+}
+
+export function BarcodeLookup({
+  fieldRef,
+  ...props
+}: LookupProps & { fieldRef: RefObject<HTMLInputElement | null> }) {
+  const [barcode, setBarcode] = useState("");
+  const { lookup, searching, results } = useLookup(props);
+  return (
+    <div>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void lookup({ barcode: barcode.trim() });
+        }}
+      >
+        <label className="label">
+          Código de barras
+          <input
+            ref={fieldRef}
+            className="input"
+            inputMode="numeric"
+            pattern="[0-9]{8,14}"
+            required
+            value={barcode}
+            onChange={(e) => setBarcode(e.target.value)}
+          />
+        </label>
+        <button className="btn-ghost" disabled={searching}>
+          Consultar código
+        </button>
+      </form>
+      {results}
+    </div>
+  );
+}
+
+export function StoreLookup(props: LookupProps) {
+  const { lookup, searching, results } = useLookup(props);
+  return (
+    <details className="border-t border-black/10 pt-2 dark:border-white/10">
+      <summary className="cursor-pointer py-2.5 font-semibold">
+        Procurar por loja
+      </summary>
+      <div className="my-2 flex flex-wrap gap-2">
+        {foodStores.map(([id, store]) => (
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={searching}
+            key={store}
+            onClick={() => void lookup({ store: id })}
+          >
+            {store}
+          </button>
+        ))}
+      </div>
+      {results}
+      <p className="mt-2 text-xs text-zinc-500">
+        Mostra alguns exemplos do Open Food Facts, um catálogo colaborativo: não
+        é o catálogo da loja nem tem preços. Confirma sempre no rótulo. Dados
+        ODbL; fotos CC BY-SA.
+      </p>
+    </details>
   );
 }

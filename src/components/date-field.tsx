@@ -41,12 +41,12 @@ export function DateField({
           error ? "border-red-600 dark:border-red-400" : ""
         }`}
       >
-        <span aria-hidden="true">
+        <span aria-hidden="true" className="whitespace-nowrap">
           {value === toDateInputValue() ? `Hoje, ${day}` : day}
         </span>
         <svg
           viewBox="0 0 24 24"
-          className="h-5 w-5 shrink-0 text-zinc-500"
+          className="h-5 w-5 min-w-0 text-zinc-500"
           fill="none"
           stroke="currentColor"
           strokeWidth={1.9}

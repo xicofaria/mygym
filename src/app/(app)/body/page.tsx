@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getBodyMetrics } from "@/lib/body-queries";
-import { EmptyState, PageHeader } from "@/components/ui";
+import { EmptyState, PageHeader, SegmentedPicker } from "@/components/ui";
 import { WeeklyWeight, WeightTrendCard } from "@/components/weight-trend";
 import { BodyHistory } from "@/components/body-history";
 import { BodyMetricForm } from "@/components/body-metric-form";
@@ -72,27 +71,15 @@ export default async function BodyPage({
                 </section>
               )}
 
-              <div
-                className="flex flex-wrap gap-1.5"
-                role="group"
-                aria-label="Período"
-              >
-                {BODY_RANGES.map((option) => (
-                  <Link
-                    key={option}
-                    href={bodyHref(option)}
-                    scroll={false}
-                    aria-current={option === range ? "true" : undefined}
-                    className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-lg px-2 text-xs font-semibold whitespace-nowrap transition-colors ${
-                      option === range
-                        ? "bg-indigo-600 text-white dark:bg-indigo-500"
-                        : "bg-black/5 text-zinc-600 hover:bg-black/10 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/20"
-                    }`}
-                  >
-                    {BODY_RANGE_LABELS[option]}
-                  </Link>
-                ))}
-              </div>
+              <SegmentedPicker
+                label="Período"
+                options={BODY_RANGES.map((option) => ({
+                  key: option,
+                  label: BODY_RANGE_LABELS[option],
+                  href: bodyHref(option),
+                  selected: option === range,
+                }))}
+              />
 
               {progress.measurementCount === 0 && (
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">

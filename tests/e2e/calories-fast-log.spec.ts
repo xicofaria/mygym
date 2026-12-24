@@ -429,7 +429,7 @@ test("a média da Evolução usa só dias concluídos e diz quantos", async ({ p
     );
   await eat("2026-01-05", 2000);
   await eat("2026-01-06", 500);
-  await page.goto("/calories?date=2026-01-06&period=week");
+  await page.goto("/calories?overview=2026-01-06&period=week");
   await page.getByRole("button", { name: "Evolução", exact: true }).click();
   const summary = page.getByLabel("Resumo do período");
   await expect(summary).toContainText("Termina um dia no Diário para veres a média.");

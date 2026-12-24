@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { getWeeklyReport, previousLisbonWeekRange } from "@/lib/report-queries";
 import { currentLisbonWeekRange } from "@/lib/dashboard-metrics";
@@ -24,7 +23,7 @@ import {
   startOfUtcWeek,
   addUtcDays,
 } from "@/lib/workout-calendar";
-import { EmptyState, PageHeader, StatCard } from "@/components/ui";
+import { EmptyState, PageHeader, SegmentedPicker, StatCard } from "@/components/ui";
 
 export const metadata = { title: "Relatório semanal" };
 
@@ -74,25 +73,15 @@ export default async function ReportsPage({
         subtitle={`${week.label} (${weekLabel(report.fromKey)})`}
       />
 
-      <nav
-        aria-label="Semana do relatório"
-        className="-mt-2 grid grid-cols-2 gap-1 rounded-xl bg-black/5 p-1 dark:bg-white/10"
-      >
-        {WEEKS.map(({ key, label }) => (
-          <Link
-            key={key}
-            href={`/relatorios?semana=${key}`}
-            aria-current={key === week.key ? "page" : undefined}
-            className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
-              key === week.key
-                ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white"
-                : "text-zinc-600 dark:text-zinc-300"
-            }`}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <SegmentedPicker
+        label="Semana do relatório"
+        options={WEEKS.map(({ key, label }) => ({
+          key,
+          label,
+          href: `/relatorios?semana=${key}`,
+          selected: key === week.key,
+        }))}
+      />
 
       {isEmptyWeek(report) ? (
         <EmptyState

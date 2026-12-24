@@ -17,7 +17,8 @@ A nova tab **Calorias** tem três áreas:
   criação/edição/arquivo, pesquisa local e consulta externa por código de barras
   ou amostras de produtos associados ao Continente, Lidl, Pingo Doce, Mercadona e Aldi em Portugal.
 - **Evolução:** semana (segunda–domingo, a que abre) e mês civil; as setas andam um
-  período inteiro. Kcal registadas, médias de kcal e de proteína dos dias terminados
+  período inteiro sem mudar o dia do Diário (parâmetro `overview`); tocar num dia da
+  lista abre-o no Diário. Kcal registadas, médias de kcal e de proteína dos dias terminados
   (com o número de dias), dias dentro da meta e dias em falta.
 
 Nutrientes: kcal, proteína, hidratos de carbono, lípidos, saturados, açúcares,
@@ -356,17 +357,15 @@ devolve o foco ao consumo de origem. Falhar a gravação mantém o formulário a
 ## Continuidade e repetição
 
 «Novo produto» abre o formulário diretamente, com o foco no nome. O próprio
-formulário começa pelo cartão de fotografia, e o código de barras vive na secção
-do Open Food Facts logo abaixo, pelo que não existe um passo intermédio a
+formulário começa pelo cartão de fotografia, pelo que não existe um passo intermédio a
 escolher o método: seria um clique a mais para uma decisão que não ramifica.
-Guardar mantém o catálogo. «Código de barras», ao lado, leva ao campo da consulta.
+Guardar mantém o catálogo. «Código de barras», ao lado, abre ali mesmo o campo da consulta.
 Tocar num produto mostra «Adicionar ao diário», «Editar» e «Arquivar».
 Criar a partir do diário mantém o dia/refeição e regressa à quantidade, sem criar
 um consumo automaticamente. A pesquisa local só aparece com produtos no catálogo;
 catálogo vazio explica como criar o primeiro e pesquisa sem correspondências
-mantém o termo e propõe criar. A secção externa identifica-se como «Encontrar no
-Open Food Facts» e os botões das lojas indicam que mostram exemplos, não o
-catálogo completo dessa loja.
+mantém o termo e propõe criar. «Procurar por loja» fica recolhido no fim:
+mostra exemplos do Open Food Facts, não o catálogo completo da loja, com a licença.
 
 «Terminei o dia» fica junto do resumo; depois lê-se «Dia terminado · Reabrir».
 Se a energia ficar abaixo de metade da meta, a confirmação pergunta se faltam
@@ -390,7 +389,8 @@ ao abrir a folha. Se havia um consumo a meio, fica no dia em que começou; a fol
 aviso indicam a data sempre que não é a de hoje. Editar nunca muda o dia do consumo.
 Um registo que não se consegue ler fica fora dos totais e o ecrã diz quantos são.
 
-As setas junto da data mudam de dia; não se avança para além de hoje. Se a ligação
+As setas junto da data mudam de dia; não se avança para além de hoje, e fora de hoje
+aparece «Hoje» para voltar. Se a ligação
 cair depois de o servidor gravar, repetir o toque pode duplicar o registo: não há
 chave de idempotência. Os testes de IA usam respostas simuladas,
 não demonstram precisão de leitura de rótulos reais.

@@ -183,3 +183,14 @@ test("com o texto a 200 % não há deslocamento horizontal e a barra mantém os 
       .toBe(true);
   }
 });
+
+test("o título fica à mesma altura com ou sem botão ao lado", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tops: number[] = [];
+  for (const path of ["/body", "/dashboard", "/exercises", "/workouts", "/relatorios", "/workouts/templates", "/calories"]) {
+    await page.goto(path);
+    tops.push((await page.getByRole("heading", { level: 1 }).boundingBox())!.y);
+  }
+  expect(new Set(tops).size, tops.join(", ")).toBe(1);
+});
