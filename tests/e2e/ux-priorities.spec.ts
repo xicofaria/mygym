@@ -54,6 +54,9 @@ test("adiar onboarding é privado e não exige peso; meta vazia tem acesso diret
   await page.reload();
   await expect(page.getByRole("link", { name: "Registar peso inicial", exact: true })).toBeVisible();
   await page.goto("/calories");
+  // One way in, until there is a goal to change.
+  await expect(page.getByText("Meta diária", { exact: true })).toBeHidden();
+  await expect(page.getByText("Alterar meta", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Definir a minha meta", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toBeFocused();
   await page.goto("/conta");
@@ -281,7 +284,7 @@ test("validação alimentar identifica campos e editar consumo conserva o percur
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/calories");
   await page.getByRole("button", { name: "+ Adicionar comida", exact: true }).click();
-  await page.getByRole("button", { name: "Criar o primeiro produto", exact: true }).click();
+  await page.getByRole("button", { name: "Criar produto", exact: true }).click();
   await page.getByLabel("Nome do alimento", { exact: true }).fill("Produto UX validação");
   const protein = page.getByRole("textbox", { name: "Proteína por 100", exact: true });
   const kcal = page.getByRole("textbox", { name: "Energia (kcal) por 100", exact: true });

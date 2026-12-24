@@ -117,7 +117,7 @@ test("num dia passado a folha diz a data, sugere a primeira refeição vazia e a
   }
   await expect(page).toHaveURL(new RegExp(`date=${daysAgo(3)}`));
   await expect(page.getByRole("region", { name: "Resumo do dia" })).toContainText(/1\s800/);
-  await page.getByText("Definir meta diária", { exact: true }).click();
+  await page.getByText("Alterar meta", { exact: true }).click();
   await expect(page.getByText("Guardar só muda a meta de hoje em diante.", { exact: false })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Meta (kcal)", exact: true })).toHaveValue("2400");
   await add(page).click();
@@ -203,7 +203,7 @@ const choosePhoto = (page: Page) =>
   page.getByLabel("Escolher fotografia do alimento").setInputFiles({ name: "rotulo.png", mimeType: "image/png", buffer: photo });
 async function firstProduct(page: Page) {
   await add(page).click();
-  await sheet(page).getByRole("button", { name: "Criar o primeiro produto", exact: true }).click();
+  await sheet(page).getByRole("button", { name: "Criar produto", exact: true }).click();
 }
 
 test("a primeira fotografia espera pelo aviso; as seguintes são analisadas logo e dá para voltar atrás", async ({ page }) => {

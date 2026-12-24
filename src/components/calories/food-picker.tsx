@@ -112,17 +112,16 @@ export function FoodPicker({
         </div>
       ) : (
         <section className="flex flex-col gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900 dark:bg-indigo-950/30">
-          <h3 className="font-semibold">Ainda não tens produtos</h3>
+          <h3 className="font-semibold">O que comeste?</h3>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Pesquisa alimentos comuns, como arroz, pão ou frango. Para os outros,
-            cria um à mão ou com uma fotografia do rótulo.
+            Pesquisa alimentos comuns, como arroz, pão ou frango.
           </p>
           <button
             type="button"
-            className="btn-primary min-h-12"
+            className="btn-ghost min-h-11"
             onClick={() => onCreate("")}
           >
-            Criar o primeiro produto
+            Criar produto
           </button>
           <button
             type="button"

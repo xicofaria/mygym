@@ -407,11 +407,13 @@ their owner (anyone else gets "not found").
   and inside the user-configured range; missing days are not successes. Edits and
   deletions reopen the affected day. No calorie recommendations or deficit rewards.
 - New goals accept 800–10000 kcal, enforced on the server. Under 1200 the form asks
-  for confirmation first (client only). Lower goals saved earlier stay readable: never
+  for confirmation first, and over 5000 whether it is in kJ (client only). Lower goals saved earlier stay readable: never
   parse stored goals with `goalInputSchema`.
 - Energy is added in whole kcal per entry (`entryKcal`, `nutritionTotal`), so entries,
   meals, days and periods add up and one day reads the same on every page. Round an
   average only once, when showing it. `goalRange` is the band shown and compared.
+  Its lower end never goes under 1200 for goals of 1200 or more, nor under 800 for lower
+  ones; a stored goal under 800 starts at itself. Never compute the band elsewhere.
   Whether an entry has no energy is decided on the unrounded value.
 - Energy far from 4P + 4C + 9F (over 30% and 40 kcal per 100 g/ml, fibre at 0–2 kcal/g)
   shows a possible-kJ notice. It never blocks saving nor changes a value.

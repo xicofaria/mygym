@@ -28,7 +28,7 @@ test("uma meta muito baixa pede confirmação, abaixo de 800 não se guarda e um
   const email = await registerFreshAccount(page);
   await goal(email, 500);
   await page.goto("/calories?setup=goal");
-  await expect(summary(page)).toContainText(/500\skcal até à meta · Meta: 460 a 540\skcal/);
+  await expect(summary(page)).toContainText(/500\skcal até à meta · Meta: 500 a 540\skcal/);
   const kcal = page.getByRole("textbox", { name: "Meta (kcal)", exact: true });
   const save = page.getByRole("button", { name: "Guardar meta", exact: true });
   await kcal.fill("799");
@@ -42,6 +42,18 @@ test("uma meta muito baixa pede confirmação, abaixo de 800 não se guarda e um
   await expect(review).toBeFocused();
   await review.click();
   await expect(kcal).toBeFocused();
+  await kcal.fill("8368");
+  await save.click();
+  await expect(page.getByText(/^Confirmas 8\s368\skcal\? Se o valor está em kJ, são cerca de 2\s000\skcal\.$/)).toBeVisible();
+  await review.click();
+  const margin = page.getByRole("textbox", { name: "Margem da meta (%)", exact: true });
+  await margin.fill("10");
+  await kcal.fill("2000");
+  await expect(page.getByText(/^Com 10 %, uma meta de 2\s000 aceita 1\s800 a 2\s200\skcal\.$/)).toBeVisible();
+  await margin.fill("30");
+  await kcal.fill("1200");
+  await expect(page.getByText(/^Com 30 %, uma meta de 1\s200 aceita 1\s200 a 1\s560\skcal\.$/)).toBeVisible();
+  await kcal.fill("1100");
   await expect(save).toBeVisible();
   await save.click();
   const request = page.waitForRequest((r) => Boolean(r.headers()["next-action"]));

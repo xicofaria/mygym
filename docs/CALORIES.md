@@ -32,10 +32,16 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
   do campo sugere registar uma semana sem meta e partir da média.
 - O mínimo é 800 kcal, também no servidor. Abaixo de 1200, o formulário pergunta antes
   de guardar («Rever meta» / «Guardar mesmo assim»). Metas antigas mais baixas
-  continuam a ler-se, mas não se podem voltar a guardar.
+  continuam a ler-se, mas não se podem voltar a guardar. Acima de 5000, pergunta se o
+  valor está em kJ e mostra a conversão, com os mesmos botões.
 - As kcal somam-se em inteiros, alimento a alimento (`entryKcal`): o que está no ecrã
   dá o total da refeição, do dia e do período, e o que falta para a meta parte do
-  número mostrado. A margem aparece como intervalo («Meta: 1 978 a 2 322 kcal»).
+  número mostrado. A margem aparece como intervalo («Meta: 1 978 a 2 322 kcal»)
+  e o formulário explica-a com a meta escrita («Com 10 %, uma meta de 2 000 aceita
+  1 800 a 2 200 kcal.»).
+- A margem não contorna o aviso de meta baixa: o intervalo nunca começa abaixo de 1200
+  numa meta de 1200 ou mais, nem abaixo de 800 numa menor. Uma meta antiga abaixo de
+  800 começa nela própria (500 com 30 % aceita 500 a 650).
 - Uma meta alterada entra em vigor no dia atual em Lisboa. Não reescreve dias
   anteriores. Antes da primeira meta, os dias apresentam “Sem meta”.
 - A meta pode guardar também um alvo opcional de proteína, versionado na mesma
@@ -43,7 +49,7 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
   comparar com o dia; se o alvo foi escolhido em g/kg, `protein_per_kg` guarda o
   rácio e `protein_g` o resultado com o peso conhecido ao gravar. Uma variação
   de peso posterior não altera dias passados: só uma nova gravação cria outra
-  versão. Em «Definir meta diária» escolhe-se gramas por dia ou g por kg. O peso
+  versão. Na meta diária escolhe-se gramas por dia ou g por kg. O peso
   usado é o último ponto da tendência de 7 dias de Corpo (a última pesagem, se só
   houver uma nesses dias) e aparece junto do resultado, com a data. A referência de
   1,6–2,2 g/kg é informação geral: não é aplicada nem recomendada.
@@ -265,7 +271,7 @@ precisão visual da IA.
 
 ## Alimentos base
 
-`src/lib/base-foods.ts` tem 100 alimentos comuns, só de leitura e iguais para todas as
+`src/lib/base-foods.ts` tem 114 alimentos comuns, só de leitura e iguais para todas as
 contas, com valores por 100 g de parte edível. Aparecem em **Alimentos comuns** ao
 pesquisar em «Adicionar comida», mesmo sem produtos próprios.
 
@@ -343,7 +349,8 @@ tocar novamente em Produtos não o fecha. Cancelar alterações e navegar por um
 link para outra página pedem confirmação de descarte; recarregar usa o aviso
 nativo do browser quando há alterações. Estes avisos não garantem recuperação
 se o sistema terminar o browser. Uma gravação bem-sucedida limpa a marca de edição.
-O resumo sem meta tem «Definir a minha meta», que abre e foca a configuração.
+Sem meta, o resumo tem «Definir a minha meta», que abre e foca a configuração; com
+meta, a configuração está em «Alterar meta», ao fundo do diário.
 Esta versão não promete fila de gravação offline nem rascunhos nutricionais
 persistentes depois de fechar/navegar: não confundir com os rascunhos de treino.
 

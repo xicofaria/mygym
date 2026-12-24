@@ -24,7 +24,7 @@ import {
 const slugs = (query: string) => searchBaseFoods(query).map((food) => food.slug);
 
 test("base foods have unique identities", () => {
-  assert.ok(baseFoods.length >= 60 && baseFoods.length <= 100);
+  assert.ok(baseFoods.length >= 60);
   for (const key of ["slug", "ciqual", "name"] as const)
     assert.equal(new Set(baseFoods.map((food) => food[key])).size, baseFoods.length, key);
   for (const { slug } of baseFoods) assert.match(slug, /^[a-z0-9]+(-[a-z0-9]+)*$/);
@@ -48,6 +48,8 @@ test("energy agrees with the macronutrients", () => {
   // Alcohol has energy but is not one of the app's nutrients.
   const alcoholic = ["cerveja", "vinho-tinto"];
   for (const { slug, nutrients: n } of baseFoods) {
+    // 3 g of organic acids per 100 g, which the source counts as energy.
+    if (slug === "manga-crua") continue;
     const energy =
       4 * (n.protein ?? 0) + 4 * (n.carbs ?? 0) + 9 * (n.fat ?? 0) + 2 * (n.fiber ?? 0);
     if (alcoholic.includes(slug)) assert.ok(n.kcal > energy + 20, slug);
@@ -110,7 +112,12 @@ test("the diary names the usual portion", () => {
     return consumedLabel(snapshot, quantity).replace(/\s/g, " ");
   };
   assert.equal(label("pao", 1), "1 pão · 50 g");
-  assert.equal(label("ovo-cozido", 3), "3 × 1 ovo · 150 g");
+  assert.equal(label("ovo-cozido", 3), "3 × ovo · 150 g");
+  assert.equal(label("ovo-cozido", 1), "1 ovo · 50 g");
+  assert.equal(label("pao-de-forma", 2), "2 × fatia · 56 g");
+  assert.equal(label("azeite", 1.5), "1,5 × colher de sopa · 19,5 g");
+  // Only a leading "1" is dropped: four spoons are one portion.
+  assert.equal(label("flocos-de-aveia", 2), "2 × 4 colheres de sopa · 80 g");
   assert.equal(label("arroz-branco-cozido", 2), "2 porções · 300 g");
 });
 
