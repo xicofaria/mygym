@@ -1,13 +1,15 @@
-import { BARBELL, loadSpots } from "./barbell";
+import { BARBELL, drawingTop, loadSpots } from "./barbell";
 import styles from "./loaded-barbell.module.css";
 
 const { width, height, y, left, right, sag, stroke, plates } = BARBELL;
 
 export function LoadedBarbell({ emoji, count }: { emoji: string; count: number }) {
+  const top = drawingTop(count);
   return (
     <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="w-full"
+      viewBox={`0 ${top} ${width} ${height - top}`}
+      // The load falls in from above the drawing.
+      className="w-full overflow-visible"
       aria-hidden="true"
       focusable="false"
     >

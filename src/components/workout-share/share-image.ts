@@ -1,5 +1,5 @@
-import type { ShareScene, ShareSummary } from "@/lib/share-summary";
-import { BARBELL, loadSpots } from "./barbell";
+import { unbroken, type ShareScene, type ShareSummary } from "@/lib/share-summary";
+import { BARBELL, drawingTop, loadSpots } from "./barbell";
 
 /** An Instagram story. Its own controls cover the top and bottom of it. */
 const WIDTH = 1080;
@@ -19,24 +19,28 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
   return lines;
 }
 
-/** Draws a paragraph centred, and returns where the next one can start. */
+/** A piece of the picture: how tall it is, and how to draw it from a given top. */
+type Block = { height: number; draw: (top: number) => void };
+
+/** A centred paragraph, shrunk until it fits. */
 function paragraph(
   ctx: CanvasRenderingContext2D,
   text: string,
   {
-    top,
     size,
     weight,
     color = "#ffffff",
     maxLines = 2,
-  }: { top: number; size: number; weight: number; color?: string; maxLines?: number },
-): number {
+  }: { size: number; weight: number; color?: string; maxLines?: number },
+): Block {
   // The page's own font, whatever name the build gave it.
   const family = getComputedStyle(document.body).fontFamily;
   const maxWidth = WIDTH - 2 * MARGIN;
+  let font: string;
   let lines: string[];
   do {
-    ctx.font = `${weight} ${size}px ${family}`;
+    font = `${weight} ${size}px ${family}`;
+    ctx.font = font;
     lines = wrap(ctx, text, maxWidth);
     size -= 6;
   } while (
@@ -45,11 +49,16 @@ function paragraph(
       lines.some((line) => ctx.measureText(line).width > maxWidth))
   );
   size += 6;
-  ctx.fillStyle = color;
-  lines.forEach((line, i) => {
-    ctx.fillText(line, WIDTH / 2, top + size * (0.85 + i * 1.08));
-  });
-  return top + size * 1.08 * lines.length;
+  return {
+    height: size * 1.08 * lines.length,
+    draw(top) {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      lines.forEach((line, i) => {
+        ctx.fillText(line, WIDTH / 2, top + size * (0.85 + i * 1.08));
+      });
+    },
+  };
 }
 
 function stroke(ctx: CanvasRenderingContext2D, draw: () => void) {
@@ -61,12 +70,16 @@ function stroke(ctx: CanvasRenderingContext2D, draw: () => void) {
 function loadedBarbell(
   ctx: CanvasRenderingContext2D,
   { emoji, count }: ShareScene,
-  top: number,
-) {
-  const { width, y, left, right, sag, plates } = BARBELL;
+): Block {
+  const { width, height, y, left, right, sag, plates } = BARBELL;
+  const start = drawingTop(count);
+  return {
+    height: (height - start) * SCALE,
+    draw(top) {
   ctx.save();
   ctx.translate(MARGIN, top);
   ctx.scale(SCALE, SCALE);
+  ctx.translate(0, -start);
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = BARBELL.stroke;
   ctx.lineCap = "round";
@@ -89,6 +102,8 @@ function loadedBarbell(
     ctx.fillText(emoji, spot.x, spot.y);
   }
   ctx.restore();
+    },
+  };
 }
 
 /** The picture to share, drawn on this phone; nothing is sent to the server. */
@@ -107,32 +122,29 @@ export async function shareImage(
   ctx.textAlign = "center";
 
   const quiet = "#e0e7ff";
-  const lead = paragraph(ctx, scene.sharedLead, {
-    top: 300,
-    size: 62,
-    weight: 500,
-    color: quiet,
-  });
   // No line ends in "de", an article or a number.
   const headline = scene.headline.replace(/\b(de|uma?|\d+) /g, "$1\u00a0");
-  paragraph(ctx, headline, {
-    top: lead + 26,
-    size: 148,
-    weight: 800,
-    maxLines: 3,
-  });
-  loadedBarbell(ctx, scene, 850);
-  let next = 1300;
+  /** Each block with the space above it. */
+  const blocks: [number, Block][] = [
+    [0, paragraph(ctx, scene.sharedLead, { size: 62, weight: 500, color: quiet })],
+    [26, paragraph(ctx, headline, { size: 148, weight: 800, maxLines: 3 })],
+    [40, loadedBarbell(ctx, scene)],
+  ];
   if (summary.total)
-    next = paragraph(ctx, summary.total, { top: next, size: 78, weight: 700 }) + 12;
+    blocks.push([30, paragraph(ctx, summary.total, { size: 78, weight: 700 })]);
   if (summary.tally)
-    paragraph(ctx, summary.tally, { top: next, size: 48, weight: 500, color: quiet });
-  paragraph(ctx, `Gym Tracker · ${summary.date}`, {
-    top: 1480,
-    size: 42,
-    weight: 500,
-    color: quiet,
-  });
+    blocks.push([12, paragraph(ctx, unbroken(summary.tally), { size: 48, weight: 500, color: quiet })]);
+  blocks.push([
+    80,
+    paragraph(ctx, `Gym Tracker · ${summary.date}`, { size: 42, weight: 500, color: quiet }),
+  ]);
+  // Centred as one, so that a short title leaves no hole in the middle.
+  let top = (HEIGHT - blocks.reduce((sum, [gap, block]) => sum + gap + block.height, 0)) / 2;
+  for (const [gap, block] of blocks) {
+    top += gap;
+    block.draw(top);
+    top += block.height;
+  }
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/png"),

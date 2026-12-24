@@ -326,6 +326,8 @@ their owner (anyone else gets "not found").
   within 7% above it; beyond the table, as "mais de". Never as more than was lifted.
   Halves exist only for objects. The workout ID picks the first comparison, so a
   reload repeats it and the next workout tells another.
+- With load and cardio in the same workout, the cardio time leads the counts line
+  ("45 min de cardio · 2 exercícios · 1 série").
 - Without load it tells minutes of cardio, else repetitions, else time held, else "mais um
   treino". Old records (`isOldRecord`) are never read as any of these. Never "0 kg".
 - No comment on the body. The page speaks to the person ("levantaste"); the picture and
@@ -333,6 +335,8 @@ their owner (anyone else gets "not found").
 - The picture and the text hold only the total, the comparison, counts, the date and the app
   name: no name, email, body weight, notes, exercise names or link. The picture is drawn on
   the phone and nothing is sent to the server.
+- The page, never the picture, also says "Treino guardado": it is the confirmation after
+  saving, and stays true when opened from the history.
 - The web cannot post to Instagram: "Partilhar" opens the phone's own share sheet, and no
   text may promise more. The picture is ready before the tap, because iOS refuses to share
   after waiting. Closing the sheet is not an error. Where files cannot be shared, or sharing

@@ -28,10 +28,20 @@ test("the total is repetitions times load as recorded, without warm-ups", () => 
     set({ exerciseId: 4, measure: "cardio", durationS: 600 }),
   ]);
   assert.equal(result.total, `825${NBSP}kg no total`);
-  assert.equal(result.tally, "4 exercícios · 3 séries");
+  assert.equal(result.tally, `10${NBSP}min de cardio · 4 exercícios · 3 séries`);
   assert.equal(result.date, "24 de dezembro de 2026");
   assert.equal(result.scenes[0].lead, "Hoje levantaste o equivalente a");
   assert.equal(result.scenes[0].sharedLead, "Hoje levantei o equivalente a");
+});
+
+test("with weight lifted, the cardio time goes on the line below", () => {
+  const curl = set({ exerciseId: 1, reps: 10, weight: 10 });
+  const run = set({ exerciseId: 2, measure: "cardio", durationS: 2700 });
+  const mixed = summary([curl, run]);
+  assert.equal(mixed.total, `100${NBSP}kg no total`);
+  assert.equal(mixed.tally, `45${NBSP}min de cardio · 2 exercícios · 1 série`);
+  assert.ok(shareText(mixed, mixed.scenes[0]).includes(mixed.tally));
+  assert.equal(summary([curl]).tally, "1 exercício · 1 série");
 });
 
 test("another day is named instead of today", () => {
