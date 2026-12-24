@@ -10,9 +10,9 @@ alimento e ela preenche os valores nutricionais. No fim do treino, carrega em
 
 **[Abrir a app](https://mygym-tan.vercel.app)** · [O que há de novo](CHANGELOG.md) · [Próximos passos](docs/PROXIMOS_PASSOS.md)
 
-| Início | Registar treino | Treinos | Corpo |
-| --- | --- | --- | --- |
-| <img src="docs/images/inicio.png" width="200" alt="Início com as calorias de hoje, a semana de treinos e o peso"> | <img src="docs/images/treino.png" width="200" alt="Registo de um treino com séries de aquecimento e os valores da última vez"> | <img src="docs/images/treinos.png" width="200" alt="Lista de treinos com calendário e aviso de carga nova"> | <img src="docs/images/corpo.png" width="200" alt="Peso, gordura corporal, IMC e tendência do peso"> |
+| Início | Registar treino | Treinei! | Treinos | Corpo |
+| --- | --- | --- | --- | --- |
+| <img src="docs/images/inicio.png" width="200" alt="Início com o treino e as calorias de hoje, a semana e o peso"> | <img src="docs/images/treino.png" width="200" alt="Registo de um treino com séries de aquecimento e os valores da última vez"> | <img src="docs/images/treinei.png" width="200" alt="Cartão do fim do treino: o equivalente a 2 elefantes asiáticos, com o botão Partilhar"> | <img src="docs/images/treinos.png" width="200" alt="Lista de treinos com calendário e aviso de carga nova"> | <img src="docs/images/corpo.png" width="200" alt="Peso, média de 7 dias, IMC e tendência do peso"> |
 
 Os dados das imagens são inventados.
 
