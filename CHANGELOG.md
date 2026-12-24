@@ -12,7 +12,7 @@ O que muda para quem usa a app. Como publicar uma versão:
 - **«Treinei!»:** ao acabar o treino, vê quanto levantaste comparado com um elefante, um carro e muito mais.
 - **Partilhar:** manda essa imagem para o Instagram, o WhatsApp ou outra app, mesmo de treinos antigos.
 - **Alimentos comuns:** 100 alimentos com a porção habitual, prontos a registar.
-- **Exercícios:** uma explicação curta em cada um e 14 novos, como caminhada, corrida e aula de grupo.
+- **Exercícios:** uma explicação curta em cada um e 16 novos, como caminhada, corrida e aula de grupo.
 - **Corpo:** já podes corrigir uma medição.
 
 ### Melhorado

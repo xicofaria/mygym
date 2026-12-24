@@ -11,7 +11,7 @@ estão em [AGENTS.md](../AGENTS.md).
 - Legacy exercises have no recorded creator and remain common/read-only; preserve
   their IDs, metadata, decimal sets and plan/template links. Seed missing defaults
   once in the migration without overwriting existing metadata.
-- The base catalogue is defined only by migrations (0011 and 0016: 80 movements), never by
+- The base catalogue is defined only by migrations (0011 and 0016: 82 movements), never by
   the seed script or runtime metadata. Names are the ones used in Portuguese gyms;
   English names and variants are aliases, and no name or alias repeats across
   entries. `muscle_group` and the optional `secondary_muscle_group` use

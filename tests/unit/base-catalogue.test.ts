@@ -211,6 +211,7 @@ test("only cardio, holds and bodyweight work leave the default measure", async (
       "Extensão lombar",
       "Flexões de braços",
       "Fundos nas paralelas",
+      "Remada invertida",
       "Roda abdominal",
     ]);
   });
@@ -399,7 +400,7 @@ test("every base exercise says how it is done in one or two short sentences", as
   await withDatabase(async (client) => {
     await apply(client, 0);
     const catalogue = await baseCatalogue(client);
-    assert.equal(catalogue.length, 80);
+    assert.equal(catalogue.length, 82);
     for (const { name, description } of catalogue) {
       assert.match(description, /^[A-ZÀ-Ú].*\.$/, name);
       assert.ok(description.length <= 130, name);
