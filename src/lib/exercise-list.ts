@@ -103,6 +103,10 @@ const STARTERS = [
   "Passadeira",
 ];
 export const STARTERS_TITLE = "Bons para começar";
+/** About a month of training: until then, names of machines still need explaining. */
+const STARTER_WORKOUTS = 12;
+export const isStarting = (savedWorkouts: number) =>
+  savedWorkouts < STARTER_WORKOUTS;
 /** By alias too: older common entries keep the name on the machine ("Leg Extension"). */
 export function startersFrom<
   T extends { userId?: number | null; name: string; aliases?: string },
@@ -128,6 +132,8 @@ export function listExercises<T extends Listed>(
   exercises: readonly T[],
   favoriteIds: readonly number[],
   { search, filter, all }: ExercisesView,
+  /** From `isStarting`. */
+  starting: boolean,
 ): { sections: Section<T>[]; total: number; hidden: number } {
   const favorites = new Set(favoriteIds);
   const byName = [...exercises].sort((a, b) => a.name.localeCompare(b.name, "pt"));
@@ -161,9 +167,9 @@ export function listExercises<T extends Listed>(
     .filter((exercise) => exercise.lastPerformed)
     .sort((a, b) => trainedAt(b) - trainedAt(a))
     .slice(0, SECTION_ROWS);
-  const starters = exercises.some((exercise) => exercise.lastPerformed)
-    ? []
-    : startersFrom(unmarked);
+  const starters = starting
+    ? startersFrom(unmarked).filter((exercise) => !recent.includes(exercise))
+    : [];
   const above = new Set([...favorite, ...recent, ...starters].map(({ id }) => id));
   const others = byName.filter(({ id }) => !above.has(id));
   return {

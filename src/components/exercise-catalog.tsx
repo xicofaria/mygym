@@ -21,10 +21,13 @@ import { PageHeader } from "./ui";
 export function ExerciseCatalog({
   exercises,
   favoriteIds,
+  starting,
   initialView,
 }: {
   exercises: ExerciseStat[];
   favoriteIds: number[];
+  /** Few workouts so far: suggests where to start. */
+  starting: boolean;
   initialView: ExercisesView;
 }) {
   const [view, setView] = useState(initialView);
@@ -43,7 +46,12 @@ export function ExerciseCatalog({
   const filterLabel = filters.find(({ id }) => id === filter)?.label;
   const wanted = view.search.trim();
   const narrowed = Boolean(wanted || filter);
-  const { sections, total, hidden } = listExercises(exercises, favoriteIds, view);
+  const { sections, total, hidden } = listExercises(
+    exercises,
+    favoriteIds,
+    view,
+    starting,
+  );
   const created = narrowed
     ? undefined
     : exercises.find((exercise) => exercise.id === createdId);
@@ -76,7 +84,7 @@ export function ExerciseCatalog({
   function showAll() {
     // The button goes away: reading continues at the first row it revealed.
     const [first] =
-      listExercises(exercises, favoriteIds, { ...view, all: true }).sections.at(-1)
+      listExercises(exercises, favoriteIds, { ...view, all: true }, starting).sections.at(-1)
         ?.exercises.filter(({ id }) => id !== createdId) ?? [];
     if (first) focusNext.current = `[data-exercise-link="${first.id}"]`;
     show({ all: true });

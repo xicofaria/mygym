@@ -6,7 +6,9 @@ import {
   getFavoriteExerciseIds,
   getLastPerformanceByExercise,
 } from "@/lib/exercise-queries";
+import { isStarting } from "@/lib/exercise-list";
 import {
+  countWorkouts,
   getPlannedWorkout,
   getWorkoutForRepeat,
   getWorkoutTemplate,
@@ -88,20 +90,27 @@ export default async function NewWorkoutPage({
   const doneToday = today === "1" || (linkedDate ?? todayKey) > todayKey;
   const workoutDate = doneToday ? todayKey : (linkedDate ?? todayKey);
 
-  const [catalog, templates, activeTemplate, repeatedWorkout, lastPerformance] =
-    await Promise.all([
-      getExerciseCatalog(),
-      getWorkoutTemplates(user.id),
-      !shouldRepeat && templateId != null
-        ? getWorkoutTemplate(templateId, user.id)
-        : Promise.resolve(null),
-      shouldRepeat
-        ? getWorkoutForRepeat(user.id, repeatId ?? undefined)
-        : Promise.resolve(null),
-      getLastPerformanceByExercise(user.id, {
-        before: dateFromKey(workoutDate),
-      }),
-    ]);
+  const [
+    catalog,
+    templates,
+    activeTemplate,
+    repeatedWorkout,
+    lastPerformance,
+    savedWorkouts,
+  ] = await Promise.all([
+    getExerciseCatalog(),
+    getWorkoutTemplates(user.id),
+    !shouldRepeat && templateId != null
+      ? getWorkoutTemplate(templateId, user.id)
+      : Promise.resolve(null),
+    shouldRepeat
+      ? getWorkoutForRepeat(user.id, repeatId ?? undefined)
+      : Promise.resolve(null),
+    getLastPerformanceByExercise(user.id, {
+      before: dateFromKey(workoutDate),
+    }),
+    countWorkouts(user.id),
+  ]);
 
   // A draft being resumed may be what completed the plan, if the answer was
   // lost. The form is the only place to settle it; the server still refuses a
@@ -252,6 +261,7 @@ export default async function NewWorkoutPage({
         key={`${draftScope}-${repeatedWorkout?.id ?? "new"}-${workoutDate}`}
         userId={user.id}
         favoriteIds={favoriteIds}
+        starting={isStarting(savedWorkouts)}
         aiProvider={aiProvider}
         exercises={exercises}
         start={start}

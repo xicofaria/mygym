@@ -133,7 +133,11 @@ export function SetGroup({
 
   function unfold() {
     // The button goes away: focus stays with its exercise.
-    flushSync(onUse);
+    flushSync(() => {
+      // Left open, the options would scroll what was just tapped.
+      setExpandedId(null);
+      onUse();
+    });
     sectionRef.current?.focus({ preventScroll: true });
   }
 

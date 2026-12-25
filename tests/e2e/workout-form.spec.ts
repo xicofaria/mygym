@@ -468,11 +468,11 @@ test("ao terminar, o descanso acaba e «voltar» não mostra o treino em branco"
   await expect(rest(page)).toHaveAccessibleName(/^Descanso 1:[12]\d$/);
   await save(page).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
-  const saved = page.url().match(/\d+(?=\/treinei)/)![0];
   await page.goBack();
   await expect(page).toHaveURL(/\/workouts$/);
 
-  await page.goto(`/workouts/${saved}/edit`);
+  await page.goto("/workouts/new");
+  await chooseExercise(page);
   await expect(rest(page)).toHaveAccessibleName("Descanso 1:30");
   await page.waitForTimeout(1200);
   await expect(rest(page)).toHaveAccessibleName("Descanso 1:30");
