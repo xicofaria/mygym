@@ -75,7 +75,7 @@ bloqueava; os de gravidade média foram corrigidos antes de publicar. Falta:
 - [ ] Num exercício sem histórico, um peso impossível (375 kg) entra sem pergunta.
 - [ ] Elevações assistidas na máquina: só com recordes em que menos peso é melhor.
 - [ ] Pesquisas sem resultado: press Arnold, good morning, burpees, kettlebell, natação, elástico.
-- [ ] «Sem ligação ao servidor.» continua a aparecer nos erros de rede.
+- [x] «Sem ligação ao servidor.» continua a aparecer nos erros de rede. (1.2.0)
 - [ ] Experimentar «Terminar treino» e a partilha num iPhone e num Android reais.
 
 ## 7. Revisão de 25/12/2026
