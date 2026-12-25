@@ -6,7 +6,8 @@
 
 - Run `npm run check` for code changes and before committing. Run
   `npm run test:e2e` for authentication, workout or calorie flow changes.
-  E2E uses disposable `e2e.db` and clears both provider keys; tests must never
+  E2E uses disposable `e2e.db`, a made-up key and `tests/e2e/fake-ai-provider.mjs`, which
+  answers instead of the AI providers inside the server; tests must never
   call a billable provider or inherit production database credentials.
 - `tests/e2e/phone.spec.ts` also runs in Safari's engine on an emulated iPhone, in CI
   or with `E2E_IPHONE=1`. It goes through a local HTTPS proxy, because WebKit drops
@@ -15,7 +16,7 @@
   Keep unit test files directly in `tests/unit/`; the npm glob also works with
   Node 20's shell expansion (which does not understand a recursive `**` glob).
   E2E covers persistence/edit/repeat, photo confirmation/fallback, authentication
-  and the absence of a key. Mocked tests do not establish real photo accuracy.
+  and the shared AI quota; the absence of a key is only unit tested. Mocked tests do not establish real photo accuracy.
 - Migration 0002 adds catalogue metadata, private favorites and persistent AI
   quotas. Test upgrades from release 0001 with/without a ledger; preserve IDs,
   decimal sets and explicit plan links. Never edit published 0000/0001 hashes.

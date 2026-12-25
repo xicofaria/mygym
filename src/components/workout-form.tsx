@@ -28,6 +28,7 @@ import type { Measure } from "@/lib/exercise-measure";
 import { suggestedSets, type LastPerformance } from "@/lib/last-performance";
 import { isSubmissionId, newSubmissionId } from "@/lib/submission-id";
 import { showToast } from "@/lib/toast";
+import { useAIStatus } from "@/components/ai-status";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
 import { NewExerciseSheet } from "@/components/new-exercise-sheet";
 import { SuggestedExerciseForm } from "@/components/suggested-exercise-form";
@@ -208,6 +209,7 @@ export function WorkoutForm({
   }, [date, lastPerformance, suggestionsDate]);
   const [pending, start] = useTransition();
   /** Open below the sets, for whoever does not find the exercise. */
+  const { available: photoAvailable } = useAIStatus();
   const [helper, setHelper] = useState<"photo" | "create" | null>(null);
   const [change, setChange] = useState<ExerciseChange | null>(null);
   /** The rows to get another exercise, or `new` for one more. */
@@ -806,14 +808,16 @@ export function WorkoutForm({
           Não encontras o exercício?
         </p>
         <div className="flex flex-wrap gap-x-6">
-          <button
-            type="button"
-            aria-expanded={helper === "photo"}
-            className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
-            onClick={togglePhoto}
-          >
-            Fotografar máquina
-          </button>
+          {photoAvailable && (
+            <button
+              type="button"
+              aria-expanded={helper === "photo"}
+              className="min-h-11 text-sm font-semibold text-indigo-600 dark:text-indigo-400"
+              onClick={togglePhoto}
+            >
+              Fotografar máquina
+            </button>
+          )}
           {/* The photo card has its own, filled in with what the photo shows. */}
           {helper !== "photo" && (
             <button

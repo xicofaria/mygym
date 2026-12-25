@@ -4,11 +4,12 @@ import type { AIProvider } from "@/lib/ai-config";
 import { useEffect, useRef, useState } from "react";
 import {
   ReadableError,
-  readApiResponse,
   requestErrorMessage,
 } from "@/lib/action-failure";
 import type { Measure } from "@/lib/exercise-measure";
+import { requestAnalysis } from "@/lib/ai-request";
 import { preparePhoto } from "@/lib/prepare-photo";
+import { useAIStatus } from "./ai-status";
 import { AIThinking } from "./ai-thinking";
 import { AIPhotoPrompt, photoRecipient } from "./ai-photo-prompt";
 import {
@@ -34,6 +35,7 @@ export function MachinePhotoPicker({
   disabled?: boolean;
   provider?: AIProvider;
 }) {
+  const { onSpent } = useAIStatus();
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,7 +101,7 @@ export function MachinePhotoPicker({
     } catch (e) {
       if (generation.current === current)
         setError(
-          e instanceof Error
+          e instanceof ReadableError
             ? e.message
             : "Não foi possível abrir a fotografia.",
         );
@@ -124,15 +126,15 @@ export function MachinePhotoPicker({
     const current = ++generation.current;
     const controller = new AbortController();
     request.current = controller;
-    const timeout = setTimeout(() => controller.abort(), 130_000);
     try {
-      const response = await fetch("/api/exercises/recognize", {
-        method: "POST",
-        headers: { "Content-Type": "image/jpeg" },
-        body: photo,
-        signal: controller.signal,
-      });
-      const parsed = recognitionSchema.parse(await readApiResponse(response));
+      const parsed = recognitionSchema.parse(
+        await requestAnalysis(
+          "/api/exercises/recognize",
+          { headers: { "Content-Type": "image/jpeg" }, body: photo },
+          controller,
+          onSpent,
+        ),
+      );
       if (
         parsed.candidates.some(
           (c) => !exercises.some((ex) => ex.id === c.exerciseId),
@@ -145,13 +147,8 @@ export function MachinePhotoPicker({
       if (generation.current === current) setResult(parsed);
     } catch (e) {
       if (generation.current === current)
-        setError(
-          controller.signal.aborted
-            ? "A análise demorou demasiado. Tenta novamente ou escolhe na lista."
-            : requestErrorMessage(e),
-        );
+        setError(requestErrorMessage(e));
     } finally {
-      clearTimeout(timeout);
       if (generation.current === current) setBusy(false);
     }
   }

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { AIProvider } from "@/lib/ai-config";
 import { AIThinking } from "../ai-thinking";
+import { useAIStatus } from "../ai-status";
 import { AIPhotoPrompt, photoRecipient } from "../ai-photo-prompt";
 
 export function ProductPhotoSection({
@@ -44,6 +45,7 @@ export function ProductPhotoSection({
   onRemove: () => void;
   onCancel: () => void;
 }) {
+  const { available } = useAIStatus();
   // Each step is lower than the phone's screen: bring it into view, clear of the
   // fixed navigation, or choosing a photo and failing both look like nothing.
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -69,20 +71,32 @@ export function ProductPhotoSection({
     <>
       <AIPhotoPrompt
         headingLevel={3}
-        regionLabel="Preenchimento por fotografia"
-        title="Não sabes os valores nutricionais?"
-        description="Fotografa o rótulo do produto. A IA preenche a tabela nutricional e tu confirmas antes de guardar."
+        {...(available
+          ? {
+              regionLabel: "Preenchimento por fotografia",
+              title: "Não sabes os valores nutricionais?",
+              description:
+                "Fotografa o rótulo do produto. A IA preenche a tabela nutricional e tu confirmas antes de guardar.",
+            }
+          : {
+              regionLabel: "Fotografia do produto",
+              title: "Fotografia do produto (opcional)",
+              description:
+                "Fica guardada com o produto. A leitura por IA não está disponível: preenche os valores à mão.",
+            })}
         cameraLabel="Fotografar alimento"
         libraryLabel="Escolher fotografia do alimento"
         hasPhoto={Boolean(preview)}
         disabled={busy || pending}
         onFile={onFile}
       >
-        <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
-          O rótulo dá os valores mais fiáveis. Podes ignorar a IA e preencher a
-          tabela à mão nos campos abaixo.
-        </p>
-        {consented && (
+        {available && (
+          <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+            O rótulo dá os valores mais fiáveis. Podes ignorar a IA e preencher a
+            tabela à mão nos campos abaixo.
+          </p>
+        )}
+        {available && consented && (
           <details className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
             <summary className="cursor-pointer py-2">
               A fotografia é enviada {photoRecipient(provider)} logo que a
@@ -137,7 +151,7 @@ export function ProductPhotoSection({
             Remover fotografia
           </button>
         )}
-        {blob && photoExpanded && (
+        {available && blob && photoExpanded && (
           <div
             ref={actionsRef}
             className="mt-3 scroll-mb-28 border-t border-indigo-200 pt-3 dark:border-indigo-900"

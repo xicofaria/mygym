@@ -6,25 +6,30 @@ import { LoginRateLimiter } from "@/lib/login-rate-limit-core";
 import { recognizeMachine } from "@/lib/machine-recognition";
 import { readPhoto, RecognitionError } from "@/lib/vision-request";
 import { hasSameOrigin } from "@/lib/request-origin";
-import { getAIConfig } from "@/lib/ai-config";
-import { reserveAIQuota } from "@/lib/ai-quota";
+import { availableAIConfig } from "@/lib/ai-config";
+import { remainingHeader, reserveAIQuota } from "@/lib/ai-quota";
 import { lisbonDateKey } from "@/lib/format";
 
 export const runtime = "nodejs";
 export const maxDuration = 150;
 // Best effort per instance, like login. Configure a shared edge limit in production.
 const limiter = new LoginRateLimiter({ maxAttempts: 10, windowMs: 60_000 });
-const json = (
-  body: unknown,
-  status = 200,
-  extra: Record<string, string> = {},
-) =>
-  Response.json(body, {
-    status,
-    headers: { "Cache-Control": "no-store", ...extra },
-  });
 
 export async function POST(request: Request) {
+  let remaining: number | null = null;
+  const json = (
+    body: unknown,
+    status = 200,
+    extra: Record<string, string> = {},
+  ) =>
+    Response.json(body, {
+      status,
+      headers: {
+        "Cache-Control": "no-store",
+        ...remainingHeader(remaining),
+        ...extra,
+      },
+    });
   try {
     const user = await getCurrentUser();
     if (!user)
@@ -33,15 +38,16 @@ export async function POST(request: Request) {
     if (!hasSameOrigin(request)) {
       return json({ error: "Pedido inválido. Reabre a aplicação." }, 403);
     }
-    const { apiKey, provider, model, dailyLimit, maxPrice } = getAIConfig();
-    if (!apiKey)
+    const config = availableAIConfig();
+    if (!config)
       return json(
         {
           error:
-            "A identificação por fotografia ainda não está configurada. Podes escolher o exercício na lista.",
+            "A identificação por fotografia não está disponível. Escolhe o exercício na lista.",
         },
         503,
       );
+    const { apiKey, provider, model, dailyLimit, maxPrice } = config;
     const attempt = limiter.consume(String(user.id));
     if (!attempt.allowed)
       return json(
@@ -75,7 +81,14 @@ export async function POST(request: Request) {
       );
     if (!catalog.length)
       return json({ error: "Adiciona primeiro exercícios ao catálogo." }, 400);
-    if (!(await reserveAIQuota(db, user.id, lisbonDateKey(), dailyLimit))) {
+    const left = await reserveAIQuota(
+      db,
+      user.id,
+      lisbonDateKey(),
+      dailyLimit,
+    );
+    remaining = left ?? 0;
+    if (left === null) {
       return json(
         {
           error:

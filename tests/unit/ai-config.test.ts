@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getAIConfig } from "../../src/lib/ai-config";
+import { availableAIConfig, getAIConfig } from "../../src/lib/ai-config";
 
 test("selects only the chosen provider key and a vision default", () => {
   assert.equal(getAIConfig({}).provider, "openai");
@@ -59,4 +59,18 @@ test("price cap env overrides need both sides as positive USD per million tokens
       }),
     );
   }
+});
+
+test("without a key, or with settings that would fail, AI is unavailable and nothing throws", () => {
+  assert.equal(availableAIConfig({}), null);
+  assert.equal(availableAIConfig({ OPENAI_API_KEY: "  " }), null);
+  assert.equal(
+    availableAIConfig({ OPENAI_API_KEY: "test", AI_DAILY_LIMIT: "0" }),
+    null,
+  );
+  assert.equal(
+    availableAIConfig({ OPENAI_API_KEY: "test", AI_PROVIDER: "openrouter" }),
+    null,
+  );
+  assert.equal(availableAIConfig({ OPENAI_API_KEY: "test" })?.dailyLimit, 20);
 });

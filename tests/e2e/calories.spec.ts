@@ -383,11 +383,9 @@ test("missing unit weights are resolved inside diary and remembered only on cons
       })
     ).status(),
   ).toBe(403);
-  expect(
-    (
-      await page.request.post(`/api/calories/products/${id}/unit`, { headers })
-    ).status(),
-  ).toBe(503);
+  const unknown = await page.request.post(`/api/calories/products/${id}/unit`, { headers });
+  expect(unknown.status()).toBe(200);
+  expect((await unknown.json()).quantity).toBeNull();
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await login(otherPage, true);
@@ -788,7 +786,7 @@ test("food AI is opt-in, suggestions require review and unreadable labels keep m
     .click();
   await expect(sheet(page)).toContainText("Sugestão alimentar");
 });
-test("external product lookup is explicitly reviewed and missing AI key is handled", async ({
+test("external product lookup is explicitly reviewed and an unusable photo is refused", async ({
   page,
   request,
 }) => {
@@ -811,7 +809,7 @@ test("external product lookup is explicitly reviewed and missing AI key is handl
         headers: { Cookie: cookies, Origin: origin, "x-food-mode": "label", "x-ai-provider": "openai" },
       })
     ).status(),
-  ).toBe(503);
+  ).toBe(415);
   // A page opened before the provider changed must not reach the new one.
   const changed = await page.request.post("/api/calories/recognize", {
     headers: { Cookie: cookies, Origin: origin, "x-food-mode": "label", "x-ai-provider": "openrouter" },

@@ -52,7 +52,7 @@ export default defineConfig({
     // bundle on demand, so hydration lags and a click can land on the
     // still-unhydrated form, which then submits natively instead of running
     // the server action.
-    command: `npm run db:prepare:e2e && npm run db:migrate && npm run db:seed && npm run build && npm run start -- --port ${port}`,
+    command: `npm run db:prepare:e2e && npm run db:migrate && npm run db:seed && npm run build && NODE_OPTIONS="--import ./tests/e2e/fake-ai-provider.mjs" npm run start -- --port ${port}`,
     url: `${baseURL}/login`,
     // Reusing an arbitrary server can test the wrong build and database.
     reuseExistingServer: false,
@@ -60,8 +60,9 @@ export default defineConfig({
     env: {
       DATABASE_URL: databaseUrl,
       DATABASE_AUTH_TOKEN: "",
-      // Browser tests mock the provider and must never inherit a billable key.
-      OPENAI_API_KEY: "",
+      // Never inherit a billable key. The made-up one only makes the screens offer
+      // AI: fake-ai-provider.mjs answers instead of the provider.
+      OPENAI_API_KEY: "e2e-not-a-key",
       OPENROUTER_API_KEY: "",
       AI_PROVIDER: "openai",
       CRON_SECRET: "e2e-cron-secret",

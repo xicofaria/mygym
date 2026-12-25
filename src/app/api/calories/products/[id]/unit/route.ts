@@ -2,8 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { foodProducts } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { getAIConfig } from "@/lib/ai-config";
-import { reserveAIQuota } from "@/lib/ai-quota";
+import { availableAIConfig } from "@/lib/ai-config";
+import { remainingHeader, reserveAIQuota } from "@/lib/ai-quota";
 import { lisbonDateKey } from "@/lib/format";
 import { hasSameOrigin } from "@/lib/request-origin";
 import { recognizeFood } from "@/lib/food-recognition";
@@ -13,15 +13,19 @@ import { LoginRateLimiter } from "@/lib/login-rate-limit-core";
 export const runtime = "nodejs";
 export const maxDuration = 150;
 const limiter = new LoginRateLimiter({ maxAttempts: 10, windowMs: 60000 });
-const json = (body: unknown, status = 200) =>
-  Response.json(body, {
-    status,
-    headers: { "Cache-Control": "private, no-store" },
-  });
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  let remaining: number | null = null;
+  const json = (body: unknown, status = 200) =>
+    Response.json(body, {
+      status,
+      headers: {
+        "Cache-Control": "private, no-store",
+        ...remainingHeader(remaining),
+      },
+    });
   const user = await getCurrentUser();
   if (!user) return json({ error: "Inicia sessão." }, 401);
   if (!hasSameOrigin(request)) return json({ error: "Pedido inválido." }, 403);
@@ -58,18 +62,26 @@ export async function POST(
         estimated: product.details.pieceEstimated,
         explanation: "Peso já disponível no teu catálogo.",
       });
-    const config = getAIConfig();
-    if (!config.apiKey)
+    const config = availableAIConfig();
+    if (!config)
       return json(
-        { error: "IA não configurada. Podes indicar o peso aqui no diário." },
+        { error: "A estimativa por IA não está disponível. Indica o peso aqui." },
         503,
       );
     if (!limiter.consume(String(user.id)).allowed)
       return json({ error: "Aguarda um minuto." }, 429);
-    if (
-      !(await reserveAIQuota(db, user.id, lisbonDateKey(), config.dailyLimit))
-    )
-      return json({ error: "Limite diário de IA atingido." }, 429);
+    const left = await reserveAIQuota(
+      db,
+      user.id,
+      lisbonDateKey(),
+      config.dailyLimit,
+    );
+    remaining = left ?? 0;
+    if (left === null)
+      return json(
+        { error: "Limite diário de IA atingido. Indica o peso aqui." },
+        429,
+      );
     const result = await recognizeFood({
       ...config,
       mode: "estimate",

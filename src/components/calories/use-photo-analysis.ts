@@ -1,9 +1,15 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { AIProvider } from "@/lib/ai-config";
-import { readApiResponse, requestErrorMessage } from "@/lib/action-failure";
+import {
+  ReadableError,
+  failureMessage,
+  requestErrorMessage,
+} from "@/lib/action-failure";
+import { requestAnalysis } from "@/lib/ai-request";
 import { analysisSource, productSchema, type FoodProduct } from "@/lib/nutrition";
-import { preparePhoto } from "@/lib/prepare-photo";
+import { preparePhotoWithThumbnail } from "@/lib/prepare-photo";
+import { useAIStatus } from "../ai-status";
 
 export type AnalyzedProduct = ReturnType<typeof productSchema.parse>;
 export type ProductCandidate = Omit<FoodProduct, "id" | "hasPhoto">;
@@ -39,6 +45,7 @@ export function usePhotoAnalysis({
   onInvalidate: () => void;
   onProduct: (product: AnalyzedProduct) => void;
 }) {
+  const { available, onSpent } = useAIStatus();
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [mode, setMode] = useState("estimate");
@@ -68,37 +75,35 @@ export function usePhotoAnalysis({
     setPhotoExpanded(true);
     let ready: Blob | null = null;
     try {
-      const prepared = await preparePhoto(file);
-      const thumb = await preparePhoto(file, {
-        maxSide: 512,
-        maxBytes: 140000,
-      });
+      const prepared = await preparePhotoWithThumbnail(file);
       const data = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
         reader.onerror = () =>
-          reject(new Error("Não foi possível ler a foto."));
-        reader.readAsDataURL(thumb);
+          reject(new ReadableError("Não foi possível ler a foto."));
+        reader.readAsDataURL(prepared.thumbnail);
       });
       if (current !== generation.current) return;
-      setBlob(prepared);
+      setBlob(prepared.photo);
       setPhoto(data);
-      ready = prepared;
+      ready = prepared.photo;
     } catch (e) {
       if (current === generation.current)
         onError(
-          e instanceof Error
+          e instanceof ReadableError
             ? e.message
             : "Escolhe uma imagem JPEG, PNG, WebP ou HEIC até 20 MB.",
         );
     } finally {
       if (current === generation.current) setBusy(false);
     }
-    if (ready && autoAnalyze()) await analyze(ready);
+    if (ready && available && autoAnalyze()) await analyze(ready);
   }
 
   async function analyze(image = blob) {
     if (!image || busy || pending) return;
+    // Before anything is dropped: the previous review is still good.
+    if (!navigator.onLine) return onError(failureMessage(null));
     const current = ++generation.current;
     const controller = new AbortController();
     request.current = controller;
@@ -108,20 +113,19 @@ export function usePhotoAnalysis({
     onError("");
     onInvalidate();
     try {
-      const response = await fetch("/api/calories/recognize", {
-        method: "POST",
-        body: image,
-        headers: {
-          "Content-Type": "image/jpeg",
-          "x-food-mode": mode,
-          "x-ai-provider": provider,
+      const body = await requestAnalysis(
+        "/api/calories/recognize",
+        {
+          body: image,
+          headers: {
+            "Content-Type": "image/jpeg",
+            "x-food-mode": mode,
+            "x-ai-provider": provider,
+          },
         },
-        signal: AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(130000),
-        ]),
-      });
-      const body = await readApiResponse(response);
+        controller,
+        onSpent,
+      );
       if (current !== generation.current) return;
       onNotice(
         typeof body.explanation === "string"

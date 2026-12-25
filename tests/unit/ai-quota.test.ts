@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
-import { reserveAIQuota } from "../../src/lib/ai-quota";
+import { remainingAIQuota, reserveAIQuota } from "../../src/lib/ai-quota";
 
 test("quota is atomic across database clients, scoped per account and day", async () => {
   const directory = await mkdtemp(join(tmpdir(), "gym-ai-quota-"));
@@ -22,10 +22,18 @@ test("quota is atomic across database clients, scoped per account and day", asyn
         reserveAIQuota(databases[i % 2], 1, "2026-09-05", 3),
       ),
     );
-    assert.equal(results.filter(Boolean).length, 3);
-    assert.equal(await reserveAIQuota(databases[1], 1, "2026-09-05", 3), false);
-    assert.equal(await reserveAIQuota(databases[1], 2, "2026-09-05", 3), true);
-    assert.equal(await reserveAIQuota(databases[1], 1, "2026-09-06", 3), true);
+    // Each reservation says how many are left after it; the last one leaves zero.
+    assert.deepEqual(
+      results.filter((left) => left !== null).sort(),
+      [0, 1, 2],
+    );
+    assert.equal(await reserveAIQuota(databases[1], 1, "2026-09-05", 3), null);
+    assert.equal(await remainingAIQuota(databases[1], 1, "2026-09-05", 3), 0);
+    assert.equal(await remainingAIQuota(databases[1], 2, "2026-09-05", 3), 3);
+    assert.equal(await reserveAIQuota(databases[1], 2, "2026-09-05", 3), 2);
+    assert.equal(await reserveAIQuota(databases[1], 1, "2026-09-06", 3), 2);
+    // The daily limit was lowered below what was already spent.
+    assert.equal(await remainingAIQuota(databases[1], 1, "2026-09-05", 2), 0);
     await assert.rejects(reserveAIQuota(databases[0], 1, "2026-09-05", 0));
   } finally {
     clients.forEach((client) => client.close());

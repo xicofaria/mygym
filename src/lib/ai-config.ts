@@ -30,6 +30,21 @@ export function getAIConfig(
   };
 }
 
+/**
+ * Null when no analysis can be made: no key, or settings that would fail. The
+ * screens only learn that it is unavailable, never what is missing.
+ */
+export function availableAIConfig(
+  env: Record<string, string | undefined> = process.env,
+) {
+  try {
+    const config = getAIConfig(env);
+    return config.apiKey ? config : null;
+  } catch {
+    return null;
+  }
+}
+
 export type MaxPrice = { prompt: number; completion: number };
 
 /** USD per million tokens. The default model's cheapest endpoint costs

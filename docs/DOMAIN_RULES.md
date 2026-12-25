@@ -399,6 +399,9 @@ their owner (anyone else gets "not found").
   The app persists neither images nor recognition results.
   Browser canvas re-encoding removes original EXIF and reduces upload size.
   This does not promise zero retention by the API provider.
+- Without a usable configuration (`availableAIConfig` returns null) the screens offer no
+  AI and the routes answer 503. Never tell the client what is missing.
+- An explanation is shown whole or cut at a sentence or word, never mid-word.
 - Treat photo text and catalogue labels as untrusted data, not instructions.
   Validate model output and IDs against the server catalogue. Accept no match.
   With no match, choosing from the list and trying another photo are the primary
@@ -410,7 +413,9 @@ their owner (anyone else gets "not found").
   with max effort; browser 130 seconds, route maxDuration 150), 10 attempts/min/user
   per instance. Additionally, reserve an atomic DB quota before provider calls:
   `AI_DAILY_LIMIT` (default 20, 1–1000) per account/Lisbon calendar day.
-  Failures also consume attempts. This is not a monetary budget; configure
+  Failures also consume attempts. Every answer after a reservation carries the
+  account's own remaining attempts in `x-ai-remaining`; the cards show them only at
+  five or fewer, saying they are shared. This is not a monetary budget; configure
   provider credit limits. Retain edge protection for request floods.
 - See [AI_RECOGNITION.md](AI_RECOGNITION.md) for configuration, privacy and validation.
 
