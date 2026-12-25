@@ -255,8 +255,12 @@ export default async function WorkoutsPage({
 
           {showsNext && (
             <RoutineEnding
-              state={routinePlansEnding(routineEnd)}
-              lastDate={routineEnd}
+              state={
+                routineEnd && !routineEnd.lastDate
+                  ? "unplanned"
+                  : routinePlansEnding(routineEnd?.lastDate ?? null)
+              }
+              lastDate={routineEnd?.lastDate ?? null}
             />
           )}
 

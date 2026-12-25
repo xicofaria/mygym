@@ -78,6 +78,7 @@ test("um peso improvável pergunta uma vez, ao marcar e ao guardar", async ({ pa
   await expect(page.getByRole("alert").filter({ hasText: "Faltam as repetições" })).toBeVisible();
   await reps(page, 1).fill("8");
   await save(page).click();
+  await page.getByRole("button", { name: "Acabei" }).click();
   await question.getByRole("button", { name: "Corrigir" }).click();
   await page.getByRole("button", { name: `Marcar todas como feitas: ${EXERCISE}` }).click();
   await question.getByRole("button", { name: "Está certo" }).click();
@@ -145,7 +146,8 @@ test("um exercício completo recolhe-se ao passar ao seguinte, sem mexer no que 
   await expect(page.getByRole("group", { name: /^Ajustar/ })).toHaveCount(1);
 
   await page.getByRole("button", { name: `Marcar todas como feitas: ${EXERCISE}` }).click();
-  await expect(templates).toHaveCount(0);
+  // It stays where it was, out of reach.
+  await expect(page.locator("[inert]").filter({ has: templates })).toHaveCount(1);
   const first = page.getByRole("region", { name: EXERCISE, exact: true });
   await expect(first.getByRole("textbox")).toHaveCount(4);
 
@@ -162,6 +164,7 @@ test("um exercício completo recolhe-se ao passar ao seguinte, sem mexer no que 
   await folded.click();
   await expect(weight(page, 1)).toHaveValue("60");
   await save(page).click();
+  await page.getByRole("button", { name: "Acabei" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   const rows = await queryE2e(
@@ -373,4 +376,132 @@ test("depois de marcar todas, o foco vai para «+ Adicionar série»", async ({ 
   await expect(
     page.getByRole("button", { name: `+ Adicionar série de ${EXERCISE}`, exact: true }),
   ).toBeFocused();
+});
+
+test("escrever o primeiro peso não mexe nas linhas", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await insertSession(email, daysAgo(7), [{ weight: 60, reps: 8 }, { weight: 60, reps: 8 }]);
+  const template = await insertTemplate(email, "Superior A", [EXERCISE]);
+  await page.goto(`/workouts/new?template=${template}`);
+  await page.waitForLoadState("networkidle");
+  const templates = page.getByText("Começar a partir de um modelo");
+  await expect(templates).toBeVisible();
+  await expect(page.locator("[inert]")).toHaveCount(0);
+  const before = (await done(page, 1).boundingBox())!.y;
+  await weight(page, 1).fill("62,5");
+  await expect(weight(page, 2)).toHaveAttribute("placeholder", "62,5");
+  expect(Math.abs((await done(page, 1).boundingBox())!.y - before)).toBeLessThan(1);
+  // Still there, but it can no longer take the person away from the workout.
+  await expect(page.locator("[inert]").filter({ has: templates })).toHaveCount(1);
+
+  await page.reload();
+  await expect(page.getByText("Rascunho recuperado.")).toBeVisible();
+  await expect(templates).toHaveCount(0);
+  const resumed = (await done(page, 1).boundingBox())!.y;
+  await reps(page, 1).fill("7");
+  expect(Math.abs((await done(page, 1).boundingBox())!.y - resumed)).toBeLessThan(1);
+});
+
+test("no topo da página, um exercício acabado só se recolhe quando há espaço", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/workouts/new");
+  await page.waitForLoadState("networkidle");
+  await addExercise(page, "Passadeira");
+  await page.locator("#duration-0").fill("10");
+  await done(page, 1).click();
+  await addExercise(page, "Prancha");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const field = page.locator("#duration-1");
+  const before = (await field.boundingBox())!.y;
+  await field.evaluate((input) => input.focus({ preventScroll: true }));
+  await page.keyboard.type("45");
+  await expect(field).toHaveValue("45");
+  expect(Math.abs((await field.boundingBox())!.y - before)).toBeLessThan(2);
+});
+
+test("depois de meses parado o peso fica por escrever", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  await insertSession(email, daysAgo(155), [{ weight: 80, reps: 8 }, { weight: 80, reps: 8 }]);
+  await page.goto("/workouts/new");
+  await chooseExercise(page);
+  await expect(
+    page.getByText("Já não fazes isto há 5 meses. Começa com cerca de metade do peso e sobe se for fácil."),
+  ).toBeVisible();
+  await expect(weight(page, 1)).toHaveAttribute("placeholder", "—");
+  await expect(reps(page, 1)).toHaveAttribute("placeholder", "8");
+  await expect(page.getByRole("button", { name: /^Marcar todas/ })).toHaveCount(0);
+  await done(page, 1).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Falta o peso da série 1" })).toBeVisible();
+  await weight(page, 1).fill("40");
+  await done(page, 1).click();
+  await done(page, 2).click();
+  await expect(weight(page, 2)).toHaveValue("40");
+});
+
+test("ao terminar, o descanso acaba e «voltar» não mostra o treino em branco", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/workouts");
+  await page.getByRole("link", { name: /Registar/ }).first().click();
+  await chooseExercise(page);
+  await weight(page, 1).fill("60");
+  await reps(page, 1).fill("8");
+  await done(page, 1).click();
+  await expect(rest(page)).toHaveAccessibleName(/^Descanso 1:[12]\d$/);
+  await save(page).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+  const saved = page.url().match(/\d+(?=\/treinei)/)![0];
+  await page.goBack();
+  await expect(page).toHaveURL(/\/workouts$/);
+
+  await page.goto(`/workouts/${saved}/edit`);
+  await expect(rest(page)).toHaveAccessibleName("Descanso 1:30");
+  await page.waitForTimeout(1200);
+  await expect(rest(page)).toHaveAccessibleName("Descanso 1:30");
+});
+
+test("a pesquisa de exercícios não salta, recomeça vazia e deixa criar o que falta", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/workouts/new");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Escolher exercício", exact: true }).click();
+  const sheet = exerciseSheet(page);
+  const field = sheet.getByLabel("Pesquisar exercício");
+  await page.waitForTimeout(300);
+  const before = (await field.boundingBox())!.y;
+  await field.fill("supino barra");
+  await expect(sheet.getByRole("button", { name: "Prensa de pernas" })).toHaveCount(0);
+  expect((await field.boundingBox())!.y).toBe(before);
+  await sheet.getByRole("button", { name: "Supino com barra", exact: true }).click();
+
+  // "Trocar": the same muscle first, and an exercise created here takes its place.
+  await page.getByRole("button", { name: "Trocar Supino com barra", exact: true }).click();
+  await expect(field).toHaveValue("");
+  await expect(sheet.getByRole("heading", { level: 3 })).toHaveText(["Mesmo músculo", "Todos"]);
+  await expect(
+    sheet.getByRole("region", { name: "Mesmo músculo" }).getByRole("button", { name: "Supino inclinado com halteres", exact: true }),
+  ).toBeVisible();
+  await field.fill("Peito do canto");
+  await sheet.getByRole("button", { name: "+ Criar «Peito do canto»" }).click();
+  const form = page.getByRole("dialog", { name: "Novo exercício" });
+  await expect(form.getByLabel("Nome do exercício")).toHaveValue("Peito do canto");
+  await form.getByRole("button", { name: "Adicionar exercício" }).click();
+  await expect(exerciseBlocks(page).getByRole("heading")).toHaveText(["Peito do canto"]);
+  await weight(page, 1).fill("20");
+  await reps(page, 1).fill("10");
+  await save(page).click();
+  await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
+});
+
+test("um plano de costas não aparece como dorsal", async ({ page }) => {
+  const email = await registerFreshAccount(page);
+  const [plan] = await queryE2e(
+    "INSERT INTO planned_workouts (user_id, date) SELECT id, ? FROM users WHERE email = ? RETURNING id",
+    [Date.parse(lisbonDateKey()) / 1000, email],
+  );
+  await queryE2e(
+    "INSERT INTO planned_workout_groups (planned_workout_id, name, position) VALUES (?, 'Dorsal', 0)",
+    [Number(plan.id)],
+  );
+  await page.goto(`/workouts/new?plan=${plan.id}`);
+  await expect(page.getByText("Plano: Costas", { exact: true })).toBeVisible();
 });

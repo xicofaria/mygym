@@ -78,3 +78,18 @@ export function searchBaseFoods(query: string): BaseFood[] {
     })
     .sort((a, b) => Number(startsWithTerm(b)) - Number(startsWithTerm(a)));
 }
+
+const CONNECTIVES = new Set("a ao as com da das de do dos e em na no o os sem".split(" "));
+
+/**
+ * The foods in "pão com queijo", to look for one at a time when nothing has
+ * them all. Without the plural, because foods are listed in the singular.
+ */
+export const foodParts = (query: string): string[] => [
+  ...new Set(
+    normalizeTextMatch(query)
+      .split(/\s+/)
+      .filter((word) => word.length > 2 && !CONNECTIVES.has(word))
+      .map((word) => (word.length > 3 ? word.replace(/s$/, "") : word)),
+  ),
+];

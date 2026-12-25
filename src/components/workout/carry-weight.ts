@@ -5,9 +5,23 @@ import {
   isWarmup,
   measureOf,
   planOf,
+  shownValues,
   type WorkoutRow,
 } from "./set-rows";
 import { isTimedMeasure } from "./set-fields";
+
+/** More weight than planned: no more repetitions than the set above. */
+function fewerReps(
+  { suggestion, reps }: WorkoutRow,
+  above: WorkoutRow | undefined,
+  heavier: boolean,
+): string {
+  const planned = suggestion!.originalReps ?? suggestion!.reps;
+  if (!heavier || !above || isWarmup(above) || suggestion!.ownReps || reps.trim())
+    return planned;
+  const done = Number(shownValues(above).reps);
+  return done >= 1 && done < Number(planned) ? String(done) : planned;
+}
 
 /** The weight a set gives to the next ones; null while it changes nothing. */
 function newWeight(row: WorkoutRow): string | null {
@@ -35,7 +49,8 @@ const isFollower = (row: WorkoutRow) =>
  * 90 kg typed where 65 was suggested is the weight of today: the next sets of
  * the block that also suggested 65 suggest 90, or ticking them would save 65.
  * Worked out from the rows every time, so correcting the set corrects them and
- * clearing it brings their own suggestion back.
+ * clearing it brings their own suggestion back. With more weight they also
+ * suggest no more repetitions than the set above got.
  */
 export function carryWeights(rows: readonly WorkoutRow[]): WorkoutRow[] {
   const next = [...rows];
@@ -43,7 +58,7 @@ export function carryWeights(rows: readonly WorkoutRow[]): WorkoutRow[] {
     if (isTimedMeasure(measureOf(rows[indices[0]]))) continue;
     /** By the weight that was planned. */
     const today = new Map<string, string>();
-    for (const index of indices) {
+    for (const [position, index] of indices.entries()) {
       const row = rows[index];
       const plan = planOf(row);
       if (plan == null) continue;
@@ -51,13 +66,21 @@ export function carryWeights(rows: readonly WorkoutRow[]): WorkoutRow[] {
       if (suggestion && isFollower(row)) {
         const first = suggestion.original ?? suggestion.weight;
         const weight = today.get(plan) ?? first;
-        if (weight !== suggestion.weight)
+        const plannedReps = suggestion.originalReps ?? suggestion.reps;
+        const reps = fewerReps(
+          row,
+          next[indices[position - 1]],
+          parseWeight(weight) > parseWeight(first),
+        );
+        if (weight !== suggestion.weight || reps !== suggestion.reps)
           next[index] = {
             ...row,
             suggestion: {
               ...suggestion,
               weight,
               original: weight === first ? undefined : first,
+              reps,
+              originalReps: reps === plannedReps ? undefined : plannedReps,
             },
           };
         continue;

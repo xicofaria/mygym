@@ -5,6 +5,20 @@ O que muda para quem usa a app. Como publicar uma versão:
 
 ## Por publicar
 
+## 1.1.2 — 2026-12-25
+
+### Corrigido
+
+- **Registar treino:** as linhas já não se mexem quando escreves o primeiro peso ou passas ao exercício seguinte.
+- **Depois de uma paragem:** ao fim de quatro semanas sem um exercício, o peso fica por escrever e a app aconselha começar com cerca de metade.
+- **Terminar treino:** pergunta sempre que falta uma série. «Voltar» já não mostra o treino em branco e o descanso acaba com o treino.
+- **Mais peso:** as séries seguintes já não sugerem mais repetições do que a anterior.
+- **Escolher exercício:** a pesquisa não salta, começa vazia e deixa criar o que falta. «Trocar» mostra primeiro o mesmo músculo.
+- **Rotina:** avisa quando ainda não está no calendário.
+- **Peso:** o relatório desta semana mostra a mesma variação que Corpo.
+- **Calorias:** pesquisar «pão com queijo» mostra cada alimento.
+- Um plano de costas já não aparece como «Dorsal».
+
 ## 1.1.1 — 2026-12-24
 
 ### Melhorado

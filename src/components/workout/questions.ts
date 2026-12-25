@@ -10,15 +10,16 @@ import {
 } from "./set-rows";
 import type { UnlikelyWeight } from "./unlikely-weight";
 
-/** How much is left when that is more than what was done; 0 otherwise. */
-export function countLeft(rows: readonly WorkoutRow[]): number {
-  const left = rows.filter(isPending).length;
-  return left > rows.length - left ? left : 0;
-}
+/** A warm-up left out on purpose is nothing to ask about. */
+const setsLeft = (rows: readonly WorkoutRow[]) =>
+  rows.filter((row) => isPending(row) && !isWarmup(row));
 
-/** "Terminar treino" by accident, or half way, would drop most of the workout. */
+export const countLeft = (rows: readonly WorkoutRow[]): number =>
+  setsLeft(rows).length;
+
+/** "Terminar treino" by accident, or half way, would drop part of the workout. */
 export function finishQuestion(rows: readonly WorkoutRow[]): QuestionText {
-  const left = rows.filter(isPending);
+  const left = setsLeft(rows);
   const sets = left.filter((row) => measureOf(row) !== "cardio").length;
   const cardio = sets < left.length;
   const missing = [

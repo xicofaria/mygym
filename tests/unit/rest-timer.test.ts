@@ -2,16 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_REST,
+  endRest,
   extendRest,
   isRestTimer,
   isTrainingDay,
   pauseRest,
   rememberRest,
   resetRest,
+  restKey,
   restOf,
   restView,
   startRest,
 } from "../../src/lib/rest-timer";
+import { readLocalDraft, writeLocalDraft } from "../../src/lib/local-draft";
 
 const T0 = 1_800_000_000_000;
 
@@ -75,4 +78,21 @@ test("each exercise keeps its own rest, and the others the last one chosen", () 
   assert.equal(restOf(started, 2, T0), started);
   // Saved before exercises had one.
   assert.equal(restOf({ ...DEFAULT_REST, duration: 120, remaining: 120 }, 1, T0).duration, 120);
+});
+
+test("finishing the workout ends its rest and keeps the lengths chosen", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+    removeItem: (key: string) => void values.delete(key),
+  } as Storage;
+  endRest(storage, 1);
+  assert.equal(values.size, 0);
+  const chosen = rememberRest({ ...DEFAULT_REST, duration: 180 }, 7);
+  writeLocalDraft(storage, restKey(1), startRest(chosen, T0));
+  endRest(storage, 1);
+  const timer = readLocalDraft(storage, restKey(1), isRestTimer)!;
+  assert.equal(restView(timer, T0).phase, "idle");
+  assert.deepEqual(timer.byExercise, { 7: 180 });
 });

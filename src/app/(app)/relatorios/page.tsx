@@ -65,6 +65,8 @@ export default async function ReportsPage({
   const week = selectWeek([semana].flat()[0]);
   const report = await getWeeklyReport(me.id, week.from, week.to);
   const headline = headlineText(report);
+  // On a Monday the last seven days can have weigh-ins and the week none.
+  const hasWeight = report.weighInDays > 0 || report.weight.status === "ok";
 
   return (
     <div className="flex flex-col gap-4">
@@ -95,14 +97,14 @@ export default async function ReportsPage({
           {headline && <p className="text-lg font-semibold">{headline}</p>}
           <TrainingSection training={report.training} />
           <NutritionSection nutrition={report.nutrition} days={report.days} />
-          {(report.weighInDays > 0 || report.waist) && (
+          {(hasWeight || report.waist) && (
             <section className="mt-2">
               <h2 className={SECTION_TITLE}>Corpo</h2>
               <div className="card flex flex-col gap-2 text-sm">
-                {report.weighInDays > 0 && (
+                {hasWeight && (
                   <p>
                     <span className="font-medium">Peso:</span>{" "}
-                    {weightChangeText(report.weight)}
+                    {weightChangeText(report.weight, report.days)}
                   </p>
                 )}
                 {report.waist && (

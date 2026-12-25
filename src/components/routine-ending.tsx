@@ -3,12 +3,13 @@
 import { fmtLongDay } from "@/lib/format";
 import { usePlanRoutine } from "@/lib/use-plan-routine";
 
-/** Shown while the routine's plans are running out: one tap plans more. */
+/** Shown while the routine has no plans or they are running out: one tap plans. */
 export function RoutineEnding({
   state,
   lastDate,
 }: {
-  state: "ending" | "ended" | null;
+  /** `unplanned`: there is a routine and it never reached the calendar. */
+  state: "unplanned" | "ending" | "ended" | null;
   lastDate: string | null;
 }) {
   const { pending, error, done, plan } = usePlanRoutine();
@@ -19,12 +20,17 @@ export function RoutineEnding({
         {done}
       </p>
     );
-  if (!state || !lastDate) return null;
+  const message =
+    state === "unplanned"
+      ? "A tua rotina ainda não está no calendário."
+      : state &&
+        lastDate &&
+        `O teu plano ${state === "ended" ? "acabou" : "acaba"} a ${fmtLongDay(lastDate)}.`;
+  if (!message) return null;
   return (
     <section className="card flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
       <p className="min-w-0 flex-[1_1_8rem] text-sm font-medium">
-        O teu plano {state === "ended" ? "acabou" : "acaba"} a{" "}
-        {fmtLongDay(lastDate)}.
+        {message}
       </p>
       <button
         type="button"
@@ -32,7 +38,11 @@ export function RoutineEnding({
         disabled={pending}
         onClick={() => plan(4)}
       >
-        {pending ? "A planear…" : "Planear mais 4 semanas"}
+        {pending
+          ? "A planear…"
+          : state === "unplanned"
+            ? "Planear 4 semanas"
+            : "Planear mais 4 semanas"}
       </button>
       {error && (
         <p role="alert" className="w-full text-sm text-red-700 dark:text-red-400">

@@ -225,7 +225,8 @@ Os exercícios escolhem-se em `template-exercise-sheet.tsx`, a mesma folha dos m
 `workout/question-sheet.tsx`. Com letra grande, uma container query em `rem` passa os
 campos de cada série para uma segunda linha.
 `latestPerformance` (`src/lib/last-performance.ts`) escolhe a última sessão e,
-se foi mais leve, a última normal, que `suggestedSets` sugere; ao mudar
+se foi mais leve, a última normal, que `suggestedSets` sugere, sem o peso depois de quatro
+semanas de paragem; ao mudar
 a data, `useLastPerformance` volta a pedi-la a `GET /api/workouts/last-performance`,
 com espera curta entre mudanças, cancelamento e nova tentativa quando a rede ou a pessoa
 volta. As linhas têm `id` estável: o estado local de um bloco nunca usa o índice. O temporizador (`rest-timer.tsx`, regras

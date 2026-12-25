@@ -19,6 +19,7 @@ import {
   pauseRest,
   rememberRest,
   resetRest,
+  restKey,
   restOf,
   REST_PRESETS,
   restView,
@@ -48,7 +49,7 @@ export function RestTimer({
   exerciseId?: number;
   ref: Ref<RestTimerHandle>;
 }) {
-  const key = `gym-tracker:rest:user-${userId}`;
+  const key = restKey(userId);
   const panelId = useId();
   const [stored, setTimer] = useState(DEFAULT_REST);
   const [now, setNow] = useState(0);

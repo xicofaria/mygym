@@ -29,6 +29,7 @@ import { suggestedSets, type LastPerformance } from "@/lib/last-performance";
 import { isSubmissionId, newSubmissionId } from "@/lib/submission-id";
 import { showToast } from "@/lib/toast";
 import { MachinePhotoPicker } from "@/components/machine-photo-picker";
+import { NewExerciseSheet } from "@/components/new-exercise-sheet";
 import { SuggestedExerciseForm } from "@/components/suggested-exercise-form";
 import { RestTimer, type RestTimerHandle } from "@/components/rest-timer";
 import { TemplateExerciseSheet } from "@/components/template-exercise-sheet";
@@ -41,7 +42,7 @@ import {
   removeLegacyWorkoutDrafts,
   workoutDraftKey,
 } from "@/lib/workout-draft";
-import { isTrainingDay } from "@/lib/rest-timer";
+import { endRest, isTrainingDay } from "@/lib/rest-timer";
 import { isPlausibleDate } from "@/lib/workout-calendar";
 import {
   initialWorkoutFormState,
@@ -99,6 +100,9 @@ type Question =
   | { type: "finish" }
   | { type: "load"; indices: number[] }
   | (UnlikelyWeight & { type: "weight"; resume: Resume });
+
+/** Of a block with one line, in pixels. */
+const FOLDED_HEIGHT = 48;
 
 /** Older ones are found by name or in the whole list. */
 const RECENT_EXERCISES = 8;
@@ -182,6 +186,7 @@ export function WorkoutForm({
     dirty,
     draftReady,
     restoredDraft,
+    resumedSets,
     draftSaved,
     needsResumeChoice,
     rowError,
@@ -207,6 +212,8 @@ export function WorkoutForm({
   const [change, setChange] = useState<ExerciseChange | null>(null);
   /** The rows to get another exercise, or `new` for one more. */
   const [choosing, setChoosing] = useState<number[] | "new" | null>(null);
+  /** Name of an exercise the list does not have, being created over it. */
+  const [creating, setCreating] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   /** Left undone when the person said it was over: a retry does not ask again. */
   const finishedWith = useRef(0);
@@ -262,12 +269,27 @@ export function WorkoutForm({
     field?.focus({ preventScroll: true });
   }, [rowError]);
 
-  // Blocks fold and the templates go away above the set just touched. Safari
-  // does not make up for that, and the next tap would land on something else.
+  // Blocks fold above the set just touched. Safari does not make up for that,
+  // and the next tap would land on something else.
   const touched = useRef<{ block: Element; top: number } | null>(null);
-  function keepInPlace(event: { target: EventTarget }) {
+  /** Positions of finished blocks with no room to fold yet. */
+  const [keptOpen, setKeptOpen] = useState<number[]>([]);
+  function keepInPlace(event: {
+    target: EventTarget;
+    currentTarget: HTMLElement;
+  }) {
     const block = (event.target as Element).closest("section");
     if (!block) return;
+    // Near the top the page cannot scroll back what a block above gives up.
+    const blocks = [...event.currentTarget.children];
+    let room = window.scrollY;
+    const kept = blocks.slice(0, blocks.indexOf(block)).flatMap((above, position) => {
+      const given = Math.max(0, above.clientHeight - FOLDED_HEIGHT);
+      if (given > room) return [position];
+      room -= given;
+      return [];
+    });
+    if (kept.join() !== keptOpen.join()) setKeptOpen(kept);
     touched.current = { block, top: block.getBoundingClientRect().top };
     requestAnimationFrame(() => {
       touched.current = null;
@@ -451,11 +473,13 @@ export function WorkoutForm({
         }
         // Clear only after the server confirms the write.
         removeLocalDraft(localStorage, draftKey);
+        endRest(localStorage, userId);
         dispatch({ type: "saved" });
         submittingRef.current = false;
         // The page a new workout opens says it, and a toast would cover it.
         if (workoutId != null) showToast("Alterações guardadas.");
-        router.push(savedId == null ? "/workouts" : `/workouts/${savedId}/treinei`);
+        // Replaced: going back to the form would show the same workout undone.
+        router.replace(savedId == null ? "/workouts" : `/workouts/${savedId}/treinei`);
       } catch (cause) {
         // Not `useAction`: the message depends on whether the draft survived.
         unstable_rethrow(cause);
@@ -525,29 +549,43 @@ export function WorkoutForm({
     // The block, not the field: a phone would open its keyboard over the sets.
     field?.closest("section")?.focus({ preventScroll: true });
   }
-  function chooseExercise(exerciseId: number) {
+  /** `created`: just now, so it is not in the list yet. */
+  function chooseExercise(
+    exerciseId: number,
+    created?: Pick<Ex, "name" | "measure">,
+  ) {
+    const { name = exerciseNames.get(exerciseId) ?? "", measure } =
+      created ?? { measure: measureById(exerciseId) };
     if (!Array.isArray(choosing) || present.includes(exerciseId))
-      return addExercise(exerciseId);
+      return addExercise(exerciseId, measure);
     flushSync(() => setChoosing(null));
-    changeExercise(choosing, exerciseId);
+    changeExercise(choosing, { exerciseId, to: name, measure });
   }
-  function changeExercise(indices: number[], exerciseId: number) {
+  function changeExercise(
+    indices: number[],
+    { exerciseId, to, measure }: Pick<ExerciseChange, "exerciseId" | "to" | "measure">,
+  ) {
     const group = indices.map((index) => rows[index]);
     const from = group[0].exerciseId;
     if (from === exerciseId) return;
     if (!group.some(isStarted))
-      return applyChange("setGroupExercise", { indices, exerciseId });
+      return applyChange("setGroupExercise", { indices, exerciseId, measure });
     setChange({
       indices,
       exerciseId,
       from: exerciseNames.get(from) ?? "outro exercício",
-      to: exerciseNames.get(exerciseId) ?? "",
-      loses: losesSets(group, measureById(exerciseId)),
+      to,
+      measure,
+      loses: losesSets(group, measure),
     });
   }
   function applyChange(
     type: "setGroupExercise" | "splitGroup",
-    { indices, exerciseId }: Pick<ExerciseChange, "indices" | "exerciseId">,
+    {
+      indices,
+      exerciseId,
+      measure,
+    }: Pick<ExerciseChange, "indices" | "exerciseId" | "measure">,
   ) {
     // Closed first: the sheet gives focus back to "Trocar".
     flushSync(() => {
@@ -556,7 +594,7 @@ export function WorkoutForm({
         type,
         indices,
         exerciseId,
-        measure: measureById(exerciseId),
+        measure,
         session: suggestedSets(lastPerformance, exerciseId),
       });
     });
@@ -565,16 +603,25 @@ export function WorkoutForm({
         indices[0] + indices.filter((index) => isStarted(rows[index])).length,
       );
   }
-  function addCreated(exercise: {
-    id: number;
-    name: string;
-    measure: Measure;
-  }) {
+  type Created = Pick<Ex, "id" | "name" | "measure">;
+  function rememberCreated(exercise: Created) {
     setExtraExercises((current) =>
       current.some((ex) => ex.id === exercise.id)
         ? current
         : [...current, { ...exercise, userId }],
     );
+  }
+  function chooseCreated(exercise: Created) {
+    // The sheet closes first and gives the focus back.
+    flushSync(() => {
+      setCreating(null);
+      rememberCreated(exercise);
+    });
+    chooseExercise(exercise.id, exercise);
+    showToast(`«${exercise.name}» criado.`);
+  }
+  function addCreated(exercise: Created) {
+    rememberCreated(exercise);
     addExercise(exercise.id, exercise.measure);
     showToast(`«${exercise.name}» criado e adicionado ao treino.`);
   }
@@ -596,7 +643,7 @@ export function WorkoutForm({
   const groups = groupRows(rows);
   const current = blockInUse(groups, rows, used);
   // Not only the finished ones: typing is work too.
-  const started = rows.some(isStarted) || (resuming && !draftReady);
+  const started = rows.some(isStarted);
   const labels = labelRows(rows, exerciseNames);
   const unsaved = pendingText(rows);
   const questionText =
@@ -645,8 +692,9 @@ export function WorkoutForm({
         : "Descartar as alterações deste treino? O treino guardado não muda.";
     if (!window.confirm(question)) return;
     removeLocalDraft(localStorage, draftKey);
+    endRest(localStorage, userId);
     dispatch({ type: "discarded" });
-    router.push("/workouts");
+    router.replace("/workouts");
   }
 
   function addSet(after: number, trusted = trustedWeights) {
@@ -660,8 +708,9 @@ export function WorkoutForm({
   }
 
   return (
-    // Nothing here submits the form: Enter ("Ir" on a phone keyboard) in the
-    // middle of a session used to save the workout and leave the page.
+    <>
+    {/* Nothing here submits the form: Enter ("Ir" on a phone keyboard) in the
+        middle of a session used to save the workout and leave the page. */}
     <form
       ref={formRef}
       onSubmit={(event) => event.preventDefault()}
@@ -675,7 +724,13 @@ export function WorkoutForm({
         <button type="button" className="btn-primary" onClick={() => dispatch({ type: "resume" })}>Continuar este treino</button>
         <button type="button" className="btn-ghost" onClick={() => router.push(`${todayHref}${todayHref.includes("?") ? "&" : "?"}session=${crypto.randomUUID()}`)}>Começar um treino hoje</button>
       </section>}
-      {!started && templates}
+      {/* Left in place, out of reach, once sets are started: taking it away
+          moved them under the finger, and the next tap landed on another one. */}
+      {templates && !resumedSets && !(resuming && !draftReady) && (
+        <div inert={started} className={started ? "opacity-50" : undefined}>
+          {templates}
+        </div>
+      )}
       <fieldset disabled={pending || needsResumeChoice || !draftReady} className="contents">
       {restoredDraft && (
         <p
@@ -718,6 +773,7 @@ export function WorkoutForm({
             exercises={allExercises}
             lastPerformance={lastPerformance}
             inUse={position === current}
+            keepOpen={keptOpen.includes(position)}
             onUse={() => {
               if (group.indices.some((index) => used.includes(rows[index].id)))
                 return;
@@ -869,12 +925,18 @@ export function WorkoutForm({
       <TemplateExerciseSheet
         single
         present={present}
-        open={choosing != null}
+        insteadOf={
+          Array.isArray(choosing)
+            ? allExercises.find(({ id }) => id === rows[choosing[0]]?.exerciseId)
+            : undefined
+        }
+        open={choosing != null && creating == null}
         exercises={allExercises}
         chosen={[]}
         favoriteIds={favoriteIds}
         recentIds={recentIds}
-        onToggle={chooseExercise}
+        onToggle={(exerciseId) => chooseExercise(exerciseId)}
+        onCreate={setCreating}
         onClose={() => setChoosing(null)}
       />
       <QuestionSheet
@@ -889,5 +951,15 @@ export function WorkoutForm({
         onCancel={() => setChange(null)}
       />
     </form>
+    {/* Outside: it has a form of its own. */}
+    <NewExerciseSheet
+      name={creating}
+      onClose={() => setCreating(null)}
+      onCreated={(id, saved) => {
+        if (id != null && saved) chooseCreated({ id, ...saved });
+        else setCreating(null);
+      }}
+    />
+    </>
   );
 }

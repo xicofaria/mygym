@@ -18,7 +18,7 @@ type WorkoutDraft = {
     weight: string;
     duration?: string;
     distance?: string;
-    suggestion?: { reps: string; weight: string; duration?: string; distance?: string; original?: string; ownWeight?: boolean; source: "last" | "repeat" | "own" };
+    suggestion?: { reps: string; weight: string; duration?: string; distance?: string; original?: string; originalReps?: string; ownWeight?: boolean; ownReps?: boolean; source: "last" | "repeat" | "own" };
     done?: boolean;
     plan?: string;
     /** Absent in drafts from before exercises had one. */
@@ -72,6 +72,7 @@ export function isWorkoutDraft(value: unknown): value is WorkoutDraft {
         typeof row.suggestion.reps === "string" &&
         typeof row.suggestion.weight === "string" &&
         isOptionalText(row.suggestion.original) &&
+        isOptionalText(row.suggestion.originalReps) &&
         isOptionalText(row.suggestion.duration) &&
         isOptionalText(row.suggestion.distance))));
 }

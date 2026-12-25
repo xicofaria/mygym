@@ -22,9 +22,12 @@ const REST: DayContent = { template: null, groups: [] };
 
 export function RoutineEditor({
   initialRoutine,
+  planned,
   templates,
 }: {
   initialRoutine: RoutineDay[];
+  /** The calendar still has days of this routine to come. */
+  planned: boolean;
   templates: Template[];
 }) {
   const [routine, setRoutine] = useState<Record<number, DayContent>>(() =>
@@ -37,6 +40,8 @@ export function RoutineEditor({
   const [saving, startSave] = useTransition();
   const saveInFlight = useRef(false);
   const planning = usePlanRoutine();
+  /** False again with every change: only "Planear" takes it there. */
+  const [inCalendar, setInCalendar] = useState(planned);
 
   function update(weekday: number, content: DayContent) {
     if (saveInFlight.current || planning.pending) return;
@@ -46,6 +51,7 @@ export function RoutineEditor({
     saveInFlight.current = true;
     set(content);
     setError(null);
+    if (planning.done) setInCalendar(true);
     planning.setDone("");
     setSavingDay(weekday);
     startSave(async () => {
@@ -60,6 +66,7 @@ export function RoutineEditor({
           setError(res.error ?? "Não foi possível guardar a rotina.");
         } else {
           set({ template: content.template, groups: res.groups });
+          setInCalendar(false);
         }
       } catch (cause) {
         unstable_rethrow(cause);
@@ -202,6 +209,14 @@ export function RoutineEditor({
             apagaste voltam a ser planeados.
           </p>
         </div>
+        {hasTraining && !inCalendar && !planning.done && (
+          <p
+            role="status"
+            className="text-sm font-medium text-amber-700 dark:text-amber-300"
+          >
+            Ainda não está no calendário. Toca em Planear.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           <select
             className="input flex-1"

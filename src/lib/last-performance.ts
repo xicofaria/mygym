@@ -5,6 +5,9 @@ import type { SetKind } from "./workout";
 
 export type PerformedSet = SetValues & { kind: SetKind };
 
+/** `noWeight`: too long ago for its load to be a starting point. */
+export type SuggestedSet = PerformedSet & { noWeight?: boolean };
+
 type Session = {
   workoutId: number;
   date: string;
@@ -22,6 +25,8 @@ export type LastPerformance = Record<
     usual?: Session;
     /** What made the latest one lighter than `usual`. */
     lighter?: "weight" | "reps";
+    /** Days since then, once they are a long break from an exercise with load. */
+    awayDays?: number;
     /** Heaviest working set ever, also after the date asked for; 0 without load. */
     bestWeight: number;
   }
@@ -31,9 +36,12 @@ export type LastPerformance = Record<
 export const suggestedSets = (
   performance: LastPerformance | null | undefined,
   exerciseId: number,
-): PerformedSet[] | undefined => {
+): SuggestedSet[] | undefined => {
   const last = performance?.[exerciseId];
-  return (last?.usual ?? last)?.sets;
+  const sets = (last?.usual ?? last)?.sets;
+  return last?.awayDays == null
+    ? sets
+    : sets?.map((set) => ({ ...set, noWeight: true }));
 };
 
 type PerformedRow = PerformedSet & {
@@ -43,10 +51,16 @@ type PerformedRow = PerformedSet & {
   date: Date;
 };
 
-const LIGHT_WINDOW_MS = 6 * 7 * 24 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
+/** From four weeks on, the old load is no longer what to start from. */
+const LONG_BREAK_DAYS = 28;
+const LIGHT_WINDOW_MS = 6 * 7 * DAY_MS;
 const LIGHT_RATIO = 0.9;
 /** A light week has one or two sessions; a third one is the new normal. */
 const MAX_LIGHT_SESSIONS = 2;
+
+const daysBetween = (from: Date, to: Date) =>
+  Math.round((to.getTime() - from.getTime()) / DAY_MS);
 
 const topWeight = (session: readonly PerformedRow[]) =>
   Math.max(...session.filter(countsForProgress).map(({ weight }) => weight));
@@ -67,7 +81,14 @@ function usualSession(sessions: readonly PerformedRow[][]) {
   const [last, ...earlier] = sessions;
   if (last[0].measure !== "load") return undefined;
   const since = last[0].date.getTime() - LIGHT_WINDOW_MS;
-  const recent = earlier.filter(([{ date }]) => date.getTime() >= since);
+  // Coming back lighter after a long break is a new start, not a light week.
+  const restart = earlier.findIndex(
+    ([{ date }], index) =>
+      daysBetween(date, sessions[index][0].date) >= LONG_BREAK_DAYS,
+  );
+  const recent = earlier
+    .slice(0, restart < 0 ? undefined : restart)
+    .filter(([{ date }]) => date.getTime() >= since);
   const normal = LIGHT_RATIO * Math.max(...recent.map(effort));
   if (!(effort(last) < normal)) return undefined;
   const back = recent.findIndex((session) => effort(session) >= normal);
@@ -106,12 +127,20 @@ export function latestPerformance(
     const earlier = trained.filter(([{ date }]) => !before || date < before);
     if (earlier.length === 0) continue;
     const usual = usualSession(earlier);
+    const [{ measure, date }] = earlier[0];
+    const awayDays = before && daysBetween(date, before);
+    const away =
+      awayDays != null &&
+      awayDays >= LONG_BREAK_DAYS &&
+      (measure === "load" || measure === "reps") &&
+      topWeight(usual ?? earlier[0]) > 0;
     latest[exerciseId] = {
       ...toSession(earlier[0]),
       ...(usual && {
         usual: toSession(usual),
         lighter: topWeight(earlier[0]) < topWeight(usual) ? "weight" : "reps",
       }),
+      ...(away && { awayDays }),
       bestWeight: topWeight(trained.flat()),
     };
   }

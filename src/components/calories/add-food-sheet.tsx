@@ -68,6 +68,7 @@ export function AddFoodSheet({
 
   return (
     <BottomSheet
+      tall={step === "pick"}
       open={step !== null}
       title={
         editing

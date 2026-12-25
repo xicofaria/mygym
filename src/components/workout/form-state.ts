@@ -9,6 +9,7 @@ import {
   suggestedSets,
   type LastPerformance,
   type PerformedSet,
+  type SuggestedSet,
 } from "@/lib/last-performance";
 import {
   adjustRow,
@@ -89,6 +90,8 @@ export type WorkoutFormState = Omit<WorkoutDraftData, "rows"> & {
   dirty: boolean;
   draftReady: boolean;
   restoredDraft: boolean;
+  /** That draft already had sets started. */
+  resumedSets: boolean;
   draftSaved: boolean;
   needsResumeChoice: boolean;
   /** Cleared by any edit to the sets: an index would point at another row. */
@@ -111,14 +114,14 @@ export type WorkoutFormAction =
       type: "useExercise";
       exerciseId: number;
       measure?: Measure;
-      session?: PerformedSet[];
+      session?: SuggestedSet[];
     }
   | {
       type: "setGroupExercise";
       indices: number[];
       exerciseId: number;
       measure?: Measure;
-      session?: PerformedSet[];
+      session?: SuggestedSet[];
     }
   /** The sets already done stay, and the exercise opens in a block below. */
   | {
@@ -126,7 +129,7 @@ export type WorkoutFormAction =
       indices: number[];
       exerciseId: number;
       measure?: Measure;
-      session?: PerformedSet[];
+      session?: SuggestedSet[];
     }
   /** What came before `date` is known. */
   | { type: "performance"; date: string; performance: LastPerformance }
@@ -169,11 +172,18 @@ function initialRows(
     case "repeat":
       return start.sets.reduce<WorkoutRow[]>((rows, set) => {
         const { exerciseId } = set;
-        if (fitsMeasure(set, measure(exerciseId)))
+        if (fitsMeasure(set, measure(exerciseId))) {
+          const noWeight = performance[exerciseId]?.awayDays != null;
           return [
             ...rows,
-            suggestedRow(exerciseId, measure(exerciseId), set, "repeat"),
+            suggestedRow(
+              exerciseId,
+              measure(exerciseId),
+              { ...set, noWeight },
+              "repeat",
+            ),
           ];
+        }
         const [last] = sessionAfter(
           rows,
           exerciseId,
@@ -221,8 +231,8 @@ function sessionAfter(
   earlier: readonly WorkoutRow[],
   exerciseId: number,
   measure: Measure,
-  session: readonly PerformedSet[] = [],
-): readonly PerformedSet[] {
+  session: readonly SuggestedSet[] = [],
+): readonly SuggestedSet[] {
   const from = earlier.filter((row) => row.exerciseId === exerciseId).length;
   return session
     .filter((set) => fitsMeasure(set, measure))
@@ -263,6 +273,7 @@ export function initialWorkoutFormState({
     dirty: false,
     draftReady: false,
     restoredDraft: false,
+    resumedSets: false,
     draftSaved: false,
     needsResumeChoice: false,
     rowError: null,
@@ -306,8 +317,6 @@ function editRows(
   return {
     ...withRows(state, rows(state.rows)),
     dirty: true,
-    // Said once: from here on it is simply the workout being typed.
-    restoredDraft: false,
   };
 }
 
@@ -353,17 +362,19 @@ export function workoutFormReducer(
   action: WorkoutFormAction,
 ): WorkoutFormState {
   switch (action.type) {
-    case "loaded":
-      return action.draft
-        ? {
-            ...restoreDraft(state, action.draft),
-            restoredDraft: true,
-            dirty: true,
-            draftSaved: true,
-            needsResumeChoice: action.needsResumeChoice,
-            draftReady: true,
-          }
-        : { ...state, draftReady: true };
+    case "loaded": {
+      if (!action.draft) return { ...state, draftReady: true };
+      const restored = restoreDraft(state, action.draft);
+      return {
+        ...restored,
+        restoredDraft: true,
+        resumedSets: restored.rows.some(isStarted),
+        dirty: true,
+        draftSaved: true,
+        needsResumeChoice: action.needsResumeChoice,
+        draftReady: true,
+      };
+    }
     case "date": {
       if (action.value === state.date) return state;
       const next = {
