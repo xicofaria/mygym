@@ -89,3 +89,15 @@ test("quem começa lê como se faz e encontra o peso morto pela zona lombar", as
   await page.goto("/exercises?q=caminhar");
   await expect(page.getByRole("article")).toHaveCount(2);
 });
+
+test("kettlebell, elástico e natação encontram exercícios do catálogo", async ({ page }) => {
+  await registerFreshAccount(page);
+  for (const [search, name] of [
+    ["kettlebell", "Balanço com kettlebell"],
+    ["elástico", "Remada com elástico"],
+    ["nadar", "Natação"],
+  ]) {
+    await page.goto(`/exercises?q=${encodeURIComponent(search)}`);
+    await expect(page.getByRole("article", { name, exact: true })).toBeVisible();
+  }
+});

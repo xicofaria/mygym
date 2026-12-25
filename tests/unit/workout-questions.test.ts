@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fmtKg } from "../../src/lib/format";
 import {
   countLeft,
   findUnsaidLoad,
   finishQuestion,
   loadQuestion,
+  weightQuestion,
 } from "../../src/components/workout/questions";
 import { emptyRow, labelRows } from "../../src/components/workout/set-rows";
 
@@ -46,4 +48,14 @@ test("an extra load left in grey is asked about once per exercise", () => {
   assert.equal(ask([0]).title.replaceAll("\u00a0", " "), "Série 1 de Elevações na barra: fizeste com +5 kg?");
   assert.equal(ask(indices).title.replaceAll("\u00a0", " "), "Séries 1 e 2 de Elevações na barra: fizeste com +5 kg?");
   assert.deepEqual(findUnsaidLoad(rows.slice(2, 5)), []);
+});
+
+test("an unlikely weight is compared with the best one only when there is one", () => {
+  const text = (best: number | null, extra = false) =>
+    weightQuestion({ index: 0, exerciseId: 1, weight: 375, best, extra }, "Elevações na barra").text;
+  assert.equal(text(36.25), `O teu melhor em Elevações na barra é ${fmtKg(36.25)}.`);
+  assert.equal(text(0, true), "O teu melhor em Elevações na barra é sem peso extra.");
+  const first = "É muito peso para Elevações na barra. Vê se falta a vírgula.";
+  assert.equal(text(null), first);
+  assert.equal(text(null, true), first);
 });

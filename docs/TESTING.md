@@ -41,6 +41,10 @@
   upgrade from 0015 on a populated database: IDs, names, sets, favourites and private
   exercises stay equal, legacy common entries are not duplicated and running its data
   statements again changes nothing.
+- Migration 0017 adds nine common movements and, as the DDL that data has to ship with, the
+  index on `workout_template_exercises.exercise_id` that `selectableExercises` reads. Test the
+  upgrade from 0016 with private exercises of the same names: they keep every value, and
+  legacy common entries stand in for the new ones.
 - Next/eslint-config-next 16.5.3, postcss 8.5.35, esbuild >=0.28.2 and sharp
   0.35.6 resolve the audited dependency findings; the sharp override tracks the
   libheif/librsvg advisories reached through Next's optional image optimizer and
