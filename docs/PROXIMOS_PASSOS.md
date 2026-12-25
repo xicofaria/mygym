@@ -72,9 +72,9 @@ Melhorias técnicas pendentes: [IMPROVEMENTS.md](IMPROVEMENTS.md).
 Quatro revisores novos (dois de UX, dois de PT) viram a 1.1.0 no browser. Nenhum achado
 bloqueava; os de gravidade média foram corrigidos antes de publicar. Falta:
 - [ ] Pratos e produtos portugueses que a tabela usada não tem: pastel de nata, broa, caldo verde, chouriço, alheira, bacalhau à Brás, arroz de pato, feijoada, francesinha, queijo fresco e requeijão. Precisam de outra fonte com licença compatível.
-- [ ] Num exercício sem histórico, um peso impossível (375 kg) entra sem pergunta.
+- [x] Num exercício sem histórico, um peso impossível (375 kg) entra sem pergunta. (1.2.0)
 - [ ] Elevações assistidas na máquina: só com recordes em que menos peso é melhor.
-- [ ] Pesquisas sem resultado: press Arnold, good morning, burpees, kettlebell, natação, elástico.
+- [x] Pesquisas sem resultado: press Arnold, good morning, burpees, kettlebell, natação, elástico. (1.2.0)
 - [x] «Sem ligação ao servidor.» continua a aparecer nos erros de rede. (1.2.0)
 - [ ] Experimentar «Terminar treino» e a partilha num iPhone e num Android reais.
 
