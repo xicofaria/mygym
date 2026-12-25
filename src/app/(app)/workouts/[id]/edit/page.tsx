@@ -7,7 +7,8 @@ import {
   getFavoriteExerciseIds,
   getLastPerformanceByExercise,
 } from "@/lib/exercise-queries";
-import { getWorkoutForEdit } from "@/lib/workout-queries";
+import { isStarting } from "@/lib/exercise-list";
+import { countWorkouts, getWorkoutForEdit } from "@/lib/workout-queries";
 import { dateFromKey } from "@/lib/workout-calendar";
 
 export const metadata = { title: "Editar treino" };
@@ -25,9 +26,10 @@ export default async function EditWorkoutPage({
   const workoutId = Number(id);
   if (!Number.isInteger(workoutId) || workoutId <= 0) notFound();
 
-  const [workout, catalog] = await Promise.all([
+  const [workout, catalog, savedWorkouts] = await Promise.all([
     getWorkoutForEdit(workoutId, user.id),
     getExerciseCatalog(),
+    countWorkouts(user.id),
   ]);
   if (!workout) notFound();
   const lastPerformance = await getLastPerformanceByExercise(user.id, {
@@ -45,6 +47,7 @@ export default async function EditWorkoutPage({
       <WorkoutForm
         userId={user.id}
         favoriteIds={favoriteIds}
+        starting={isStarting(savedWorkouts)}
         aiProvider={aiProvider}
         workoutId={workout.id}
         exercises={catalog}

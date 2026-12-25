@@ -1,9 +1,24 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { isTimedMeasure } from "./set-fields";
 import { measureOf, type WorkoutRow } from "./set-rows";
 
 /** By value of `rir`: repetitions left in reserve. */
 const EFFORT = ["Nenhuma", "1", "2", "3", "4", "5 ou mais"];
+
+/** Room left above the row: the height of the app header, and some air. */
+const HEADER = 80;
+
+/** Scrolls only by what the bar with the save button covers of `panel`. */
+function clearOfSaveBar(panel: HTMLElement) {
+  const bar = panel.closest("form")?.querySelector("[data-save-bar]");
+  if (!bar) return;
+  const covered =
+    panel.getBoundingClientRect().bottom + 8 - bar.getBoundingClientRect().top;
+  // With very large text it may not all fit: the set it is about stays in view.
+  const room = panel.parentElement!.getBoundingClientRect().top - HEADER;
+  const distance = Math.min(covered, room);
+  if (distance > 0) window.scrollBy(0, distance);
+}
 
 /** What is rarely needed in the middle of a set, behind "⋯". */
 export function SetDetails({
@@ -21,11 +36,16 @@ export function SetDetails({
   onRemove: () => void;
 }) {
   const labelId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Not a layout effect: `keepInPlace` of the form puts the touched block back
+  // in those, and would undo this. After a tap both still run before painting.
+  useEffect(() => clearOfSaveBar(panelRef.current!), []);
   const measure = measureOf(row);
   const timed = isTimedMeasure(measure);
   const warmup = measure !== "cardio" && row.kind === "warmup";
   return (
     <div
+      ref={panelRef}
       id={id}
       className="mt-2 flex flex-col gap-2 rounded-xl bg-black/5 p-3 dark:bg-white/5"
     >

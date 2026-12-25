@@ -20,7 +20,10 @@ estão em [AGENTS.md](../AGENTS.md).
   what it is missing, never add a second one.
 - `exercises.description` is one or two short sentences in pt-PT for every base
   entry, including the nine that people added by hand before 0008 (0016 matches them by name): how it is done, then what it trains. Private exercises have none. The
-  exercise page shows it all; the list shows the first sentence, only in "Bons para começar".
+  exercise page shows it all; the lists show the first sentence, only in "Bons para começar".
+- "Bons para começar" is suggested while the account has fewer than 12 saved workouts
+  (`isStarting`), about a month of training, on the exercises page and in the sheet to choose
+  one. It comes after the favourites and the recent ones, and leaves out what those list.
 - Assisted machines (pull-ups, dips) stay out of the base catalogue: their kg are help, so records and 1RM would read backwards.
 - A base exercise can gain a name an account already uses privately. Never merge
   or rename the private one: `selectableExercises` leaves the base entry out of
@@ -135,7 +138,8 @@ estão em [AGENTS.md](../AGENTS.md).
   are numbered 1..n per exercise and warm-ups show "Aquec." without a number.
 - The interface never says "RIR": it asks "Quantas repetições ainda conseguias
   fazer?" in the options of a working set and shows "Ainda conseguias mais 2
-  repetições" below the row.
+  repetições" below the row. The options open clear of the bar with the save button: the
+  page scrolls by what the bar would cover, and stays still when they already fit.
   Marking a set as warm-up clears it.
 - Nothing in the form submits it: Enter moves to the next field and only the
   save button saves.
@@ -216,7 +220,8 @@ estão em [AGENTS.md](../AGENTS.md).
   saves or mutates workout sets. Use elapsed wall time, not interval counts.
   Confirming a working set starts it (never a warm-up) unless the person turned that off, and only when
   the workout date is today, or yesterday until 6:00 for a session that crossed
-  midnight; on any other date the timer is not shown. The last length chosen is kept
+  midnight; on any other date the timer is not shown. Correcting a saved workout never shows,
+  starts or ends a rest: another workout may be under way. The last length chosen is kept
   per exercise, on this device and account; an exercise without one gets the last
   chosen for any. Vibration only where the browser supports it.
 - A private exercise with the name of a common one is shown as "Nome (meu)" in

@@ -196,8 +196,8 @@ medidas e sem rascunho local; saltar não exige dados corporais. «Definir meta�
 meta nem aceita um dono fornecido no URL. A verificação de email continua intacta.
 
 **Página Exercícios.** `src/lib/exercise-list.ts` (puro, com testes) decide o que se
-lista: ao abrir, até 5 favoritos e 5 treinados há pouco; sem treinos, sugestões para
-começar; o resto só a pedido. Um filtro junta os grupos que as pessoas veem como um
+lista: ao abrir, até 5 favoritos e 5 treinados há pouco; até aos 12 treinos guardados,
+também sugestões para começar; o resto só a pedido. Um filtro junta os grupos que as pessoas veem como um
 (Costas inclui Lombar) e soma-se à pesquisa; «Outros» só existe se algo ficasse fora.
 A vista vive no URL (`q`, `filtro`, `todos`) e segue para `/exercises/<id>`, para que
 «Voltar» devolva a mesma lista. Cada linha mostra a melhor série da última sessão

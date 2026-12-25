@@ -19,6 +19,7 @@ export function TemplateExerciseSheet({
   chosen,
   favoriteIds,
   recentIds,
+  starting,
   single = false,
   present = [],
   insteadOf,
@@ -31,6 +32,8 @@ export function TemplateExerciseSheet({
   chosen: number[];
   favoriteIds: number[];
   recentIds: number[];
+  /** Few workouts so far: suggests where to start, with how it is done. */
+  starting: boolean;
   /** The caller closes it on `onToggle`. */
   single?: boolean;
   /** Already in the workout: said beside the name, still offered. */
@@ -56,10 +59,11 @@ export function TemplateExerciseSheet({
   }
 
   const matching = exercises.filter((ex) => matchesExercise(ex, search));
-  const starters =
-    recentIds.length > 0
-      ? []
-      : startersFrom(matching);
+  const starters = starting
+    ? startersFrom(matching).filter(
+        ({ id }) => !favoriteIds.includes(id) && !recentIds.includes(id),
+      )
+    : [];
   const muscleOf = (ex?: SearchableExercise) =>
     formatMuscleGroup(ex?.muscleGroup ?? "").toLowerCase();
   const muscle = muscleOf(insteadOf);
@@ -75,15 +79,12 @@ export function TemplateExerciseSheet({
       items: matching.filter((ex) => favoriteIds.includes(ex.id)),
     },
     {
-      title: STARTERS_TITLE,
-      items: starters.filter((ex) => !favoriteIds.includes(ex.id)),
-    },
-    {
       title: "Recentes",
       items: matching
         .filter((ex) => recentIds.includes(ex.id))
         .sort((a, b) => recentIds.indexOf(a.id) - recentIds.indexOf(b.id)),
     },
+    { title: STARTERS_TITLE, items: starters },
     {
       title: "Todos",
       items: matching.filter(

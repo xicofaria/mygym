@@ -32,6 +32,7 @@ export function TemplateForm({
   exercises: catalog,
   favoriteIds,
   recentIds,
+  starting,
 }: {
   /** Absent when creating. */
   template?: { id: number; name: string };
@@ -39,6 +40,7 @@ export function TemplateForm({
   exercises: SearchableExercise[];
   favoriteIds: number[];
   recentIds: number[];
+  starting: boolean;
 }) {
   const router = useRouter();
   /** Created here, until the refreshed catalogue brings them. */
@@ -275,6 +277,7 @@ export function TemplateForm({
         chosen={chosen}
         favoriteIds={favoriteIds}
         recentIds={recentIds}
+        starting={starting}
         onToggle={toggle}
         onCreate={setCreating}
         onClose={() => setPicking(false)}
@@ -290,6 +293,7 @@ export function TemplateForm({
         chosen={[]}
         favoriteIds={favoriteIds}
         recentIds={recentIds}
+        starting={starting}
         onToggle={(id) => replace(id)}
         onCreate={setCreating}
         onClose={() => setReplacing(null)}

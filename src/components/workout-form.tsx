@@ -125,6 +125,7 @@ export function WorkoutForm({
   templates,
   resuming = false,
   favoriteIds = [],
+  starting,
   aiProvider = "openai",
 }: {
   userId: number;
@@ -154,6 +155,8 @@ export function WorkoutForm({
   /** Came from a "Continuar treino" link: the choice is already made. */
   resuming?: boolean;
   favoriteIds?: number[];
+  /** Few workouts so far: the choice of exercises suggests where to start. */
+  starting: boolean;
   aiProvider?: AIProvider;
 }) {
   const router = useRouter();
@@ -473,7 +476,7 @@ export function WorkoutForm({
         }
         // Clear only after the server confirms the write.
         removeLocalDraft(localStorage, draftKey);
-        endRest(localStorage, userId);
+        if (workoutId == null) endRest(localStorage, userId);
         dispatch({ type: "saved" });
         submittingRef.current = false;
         // The page a new workout opens says it, and a toast would cover it.
@@ -692,7 +695,7 @@ export function WorkoutForm({
         : "Descartar as alterações deste treino? O treino guardado não muda.";
     if (!window.confirm(question)) return;
     removeLocalDraft(localStorage, draftKey);
-    endRest(localStorage, userId);
+    if (workoutId == null) endRest(localStorage, userId);
     dispatch({ type: "discarded" });
     router.replace("/workouts");
   }
@@ -748,10 +751,16 @@ export function WorkoutForm({
       <h2 className="sr-only">Exercícios e séries</h2>
       {rows.length > 0 && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {rows.some((row) => row.suggestion) &&
-            "Os valores a cinzento são sugestões. "}
-          Toca no quadrado quando fizeres a série. Só fica guardado o que marcas
-          com ✓ ou escreves.
+          {workoutId != null ? (
+            "Se tirares o ✓ a uma série, ela é removida quando guardares."
+          ) : (
+            <>
+              {rows.some((row) => row.suggestion) &&
+                "Os valores a cinzento são sugestões. "}
+              Toca no quadrado quando fizeres a série. Só fica guardado o que
+              marcas com ✓ ou escreves.
+            </>
+          )}
         </p>
       )}
       <div
@@ -884,7 +893,7 @@ export function WorkoutForm({
         )}
       </div>
 
-      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-10 -mx-4 border-t border-black/10 bg-background px-4 pt-3 pb-4 dark:border-white/10">
+      <div data-save-bar className="sticky bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-10 -mx-4 border-t border-black/10 bg-background px-4 pt-3 pb-4 dark:border-white/10">
         {error && (
           <p
             role="alert"
@@ -899,8 +908,9 @@ export function WorkoutForm({
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-        {/* Typing up a session from another day, nobody is resting. */}
-        {isTrainingDay(date) && (
+        {/* Correcting a workout, or typing up one of another day, nobody is
+            resting. */}
+        {workoutId == null && isTrainingDay(date) && (
           <RestTimer
             ref={restRef}
             userId={userId}
@@ -935,6 +945,7 @@ export function WorkoutForm({
         chosen={[]}
         favoriteIds={favoriteIds}
         recentIds={recentIds}
+        starting={starting}
         onToggle={(exerciseId) => chooseExercise(exerciseId)}
         onCreate={setCreating}
         onClose={() => setChoosing(null)}
