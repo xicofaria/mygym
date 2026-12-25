@@ -27,14 +27,9 @@ Pequenas correções para agregar a um destes PR, todas verificadas no código:
 
 - `src/lib/ai-quota.ts` nunca apaga linhas de `ai_usage` (`src/db/schema.ts:114-128`):
   falta a política de limpeza que esta lista já pedia.
-- `src/app/api/calories/products/route.ts:5-12` é o único route handler
-  autenticado sem `hasSameOrigin()`. Não é vulnerabilidade — GET idempotente,
-  cookie `sameSite: "lax"` — mas é uma inconsistência barata de fechar.
 - Sem qualquer registo no runtime (`grep console.* src` não devolve nada): erros
   são engolidos em `cron/weekly-report/route.ts:53-55`, `email.ts:49-51` e
   `calories/recognize/route.ts:61-70`. É pré-requisito prático do item 3.
-- `src/lib/text-match.ts` e `openrouter-format.ts` não
-  têm testes unitários apesar de decidirem emparelhamento e formato dos pedidos.
 
 ## Validação da experiência e operação
 

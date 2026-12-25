@@ -208,8 +208,8 @@ export function WorkoutForm({
     // A draft restored on the same date may still be missing its suggestions.
   }, [date, lastPerformance, suggestionsDate]);
   const [pending, start] = useTransition();
-  /** Open below the sets, for whoever does not find the exercise. */
   const { available: photoAvailable } = useAIStatus();
+  /** Open below the sets, for whoever does not find the exercise. */
   const [helper, setHelper] = useState<"photo" | "create" | null>(null);
   const [change, setChange] = useState<ExerciseChange | null>(null);
   /** The rows to get another exercise, or `new` for one more. */
