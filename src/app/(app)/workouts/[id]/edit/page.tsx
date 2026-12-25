@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui";
+import { AIStatusProvider } from "@/components/ai-status";
 import { WorkoutForm } from "@/components/workout-form";
+import { getAIStatus } from "@/lib/ai-queries";
 import { requireUser } from "@/lib/auth";
 import {
   getExerciseCatalog,
@@ -19,8 +21,8 @@ export default async function EditWorkoutPage({
 }) {
   const user = await requireUser();
   const favoriteIds = await getFavoriteExerciseIds();
-  const aiProvider =
-    process.env.AI_PROVIDER?.trim() === "openrouter" ? "openrouter" : "openai";
+  const ai = await getAIStatus(user.id);
+  const aiProvider = ai.provider;
   const { id } = await params;
   const workoutId = Number(id);
   if (!Number.isInteger(workoutId) || workoutId <= 0) notFound();
@@ -42,6 +44,7 @@ export default async function EditWorkoutPage({
         subtitle="Corrige as séries sem perder o restante histórico."
       />
 
+      <AIStatusProvider status={ai}>
       <WorkoutForm
         userId={user.id}
         favoriteIds={favoriteIds}
@@ -54,6 +57,7 @@ export default async function EditWorkoutPage({
         lastPerformance={lastPerformance}
         lastPerformanceDate={workout.date}
       />
+      </AIStatusProvider>
     </div>
   );
 }

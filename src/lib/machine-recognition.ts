@@ -8,6 +8,7 @@ import {
   visionSignal,
 } from "./vision-request";
 import {
+  MAX_EXPLANATION_LENGTH,
   SUGGESTION_DUPLICATE_SCORE,
   recognitionSchema,
   type Recognition,
@@ -20,6 +21,26 @@ type CatalogExercise = {
   aliases?: string;
   equipment?: string;
 };
+
+/** Models overrun the length asked for; what is left must still read as finished. */
+export function shortenExplanation(
+  text: string,
+  max = MAX_EXPLANATION_LENGTH,
+): string {
+  const full = text.trim();
+  if (full.length <= max) return full;
+  // A capital after the stop tells a sentence from an abbreviation ("ex. ") and
+  // the digit rule tells it from a numbered list ("1. Leg Press").
+  const ends = [
+    ...full.matchAll(/(?<!\d|\bex)[.!?…][»")]?(?=\s+[«"(]?\p{Lu})/gu),
+  ]
+    .map((end) => end.index + end[0].length)
+    .filter((end) => end <= max);
+  if (ends.length) return full.slice(0, ends.at(-1));
+  const words = full.slice(0, max);
+  const cut = words.search(/\s+\S*$/);
+  return `${words.slice(0, cut > 0 ? cut : max - 1).replace(/[\s,;:–-]+$/, "")}…`;
+}
 
 /** Called only by the authenticated server route; fetch injection keeps tests offline. */
 export async function recognizeMachine({
@@ -63,7 +84,8 @@ export async function recognizeMachine({
     'aliases alternativos separados por vírgulas ou "". ' +
     "Se houver correspondência no catálogo, suggestion=null. Nunca inventes IDs. " +
     "A suggestion é apenas uma proposta: a criação depende de confirmação do utilizador. " +
-    "Explica sucintamente em português de Portugal; a confiança é uma estimativa, não uma probabilidade calibrada.";
+    "Em explanation escreve uma ou duas frases curtas e completas em português de Portugal, no máximo 160 caracteres: " +
+    "começa pela conclusão e não descrevas a fotografia. A confiança é uma estimativa, não uma probabilidade calibrada.";
   const schema = {
     type: "object",
     additionalProperties: false,
@@ -180,9 +202,7 @@ export async function recognizeMachine({
       };
       raw.suggestion = suggestion.name ? suggestion : null;
     }
-    const explanation = String(raw.explanation ?? "")
-      .trim()
-      .slice(0, 400);
+    const explanation = shortenExplanation(String(raw.explanation ?? ""));
     const parsed = recognitionSchema.safeParse({
       candidates,
       suggestion: raw.suggestion,

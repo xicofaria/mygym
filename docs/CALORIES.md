@@ -74,7 +74,9 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
 ## Fotografia e IA
 
 Reutiliza `AI_PROVIDER`, as chaves/modelos OpenAI ou OpenRouter e a quota diária
-partilhada com identificação de máquinas. Não requer outra chave.
+partilhada com identificação de máquinas. Não requer outra chave. Quando restam cinco
+análises ou menos, o cartão e a estimativa do peso por unidade dizem quantas. Sem IA
+disponível, o cartão passa a **Fotografia do produto (opcional)** e só guarda a imagem.
 
 1. Criar produto. O formulário abre com o cartão **Não sabes os valores
    nutricionais?**, o mesmo componente (`AIPhotoPrompt`) usado na identificação

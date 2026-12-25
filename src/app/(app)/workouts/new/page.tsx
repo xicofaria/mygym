@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getAIStatus } from "@/lib/ai-queries";
 import { requireUser } from "@/lib/auth";
 import {
   getExerciseCatalog,
@@ -12,6 +13,7 @@ import {
   getWorkoutTemplates,
 } from "@/lib/workout-queries";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { AIStatusProvider } from "@/components/ai-status";
 import { WorkoutForm } from "@/components/workout-form";
 import type { WorkoutStart } from "@/components/workout/form-state";
 import { fmtWeekday, lisbonDateKey } from "@/lib/format";
@@ -59,8 +61,8 @@ export default async function NewWorkoutPage({
 }) {
   const user = await requireUser();
   const favoriteIds = await getFavoriteExerciseIds();
-  const aiProvider =
-    process.env.AI_PROVIDER?.trim() === "openrouter" ? "openrouter" : "openai";
+  const ai = await getAIStatus(user.id);
+  const aiProvider = ai.provider;
   const {
     template: templateParam,
     repeat,
@@ -245,6 +247,7 @@ export default async function NewWorkoutPage({
         </p>
       )}
 
+      <AIStatusProvider status={ai}>
       <WorkoutForm
         key={`${draftScope}-${repeatedWorkout?.id ?? "new"}-${workoutDate}`}
         userId={user.id}
@@ -272,6 +275,7 @@ export default async function NewWorkoutPage({
         templates={templatePills}
         resuming={resuming}
       />
+      </AIStatusProvider>
 
       {templates.length === 0 && (
         <Link

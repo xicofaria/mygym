@@ -278,7 +278,7 @@ test("photo suggestion creates a private exercise and adds it to the set", async
   ).toBeVisible();
 });
 
-test("recognition endpoint requires session and same origin; no key yields useful error", async ({
+test("recognition endpoint requires session and same origin; an unusable photo spends nothing", async ({
   page,
   request,
   baseURL,
@@ -293,10 +293,10 @@ test("recognition endpoint requires session and same origin; no key yields usefu
     headers: { Origin: "https://foreign.test", Cookie: cookie },
   });
   expect(foreign.status()).toBe(403);
-  const missing = await page.request.post("/api/exercises/recognize", {
+  const unusable = await page.request.post("/api/exercises/recognize", {
     headers: { Origin: baseURL!, Cookie: cookie },
   });
-  expect(missing.status()).toBe(503);
-  expect(missing.headers()["cache-control"]).toBe("no-store");
-  expect((await missing.json()).error).toContain("não está configurada");
+  expect(unusable.status()).toBe(415);
+  expect(unusable.headers()["cache-control"]).toBe("no-store");
+  expect(unusable.headers()["x-ai-remaining"]).toBeUndefined();
 });

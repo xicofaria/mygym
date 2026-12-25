@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { recognizeMachine } from "../../src/lib/machine-recognition";
+import { recognizeMachine, shortenExplanation } from "../../src/lib/machine-recognition";
 import { readPhoto, RecognitionError } from "../../src/lib/vision-request";
-import { MAX_PHOTO_BYTES } from "../../src/lib/recognition-contract";
+import {
+  MAX_EXPLANATION_LENGTH,
+  MAX_PHOTO_BYTES,
+} from "../../src/lib/recognition-contract";
 
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xd9]);
 const routerEnvelope = (value: unknown, finish_reason = "stop") => ({
@@ -284,7 +287,7 @@ test("tolerates fenced JSON, long explanations and odd confidence casing", async
       }),
   });
   assert.deepEqual(fenced.candidates, valid.candidates);
-  assert.equal(fenced.explanation.length, 400);
+  assert.equal(fenced.explanation.length, MAX_EXPLANATION_LENGTH);
   const shouting = await run(
     envelope({
       candidates: [{ exerciseId: 7, confidence: "HIGH" }],
@@ -345,4 +348,23 @@ test("network aborts propagate and empty catalog never calls provider", async ()
     }),
     { name: "AbortError" },
   );
+});
+
+test("a long explanation ends at a sentence, or at a word with an ellipsis", () => {
+  const shorten = (text: string) => shortenExplanation(text, 60);
+  assert.equal(shorten(" Parece uma prensa. "), "Parece uma prensa.");
+  assert.equal(
+    shorten("Parece uma prensa de pernas. Não foram encontradas outras máquinas parecidas."),
+    "Parece uma prensa de pernas.",
+  );
+  // Neither an abbreviation, nor a decimal, nor a list number ends a sentence.
+  assert.equal(
+    shorten("Serve para vários exercícios, ex. Leg Press ou 2.5 variantes desse movimento"),
+    "Serve para vários exercícios, ex. Leg Press ou 2.5…",
+  );
+  assert.equal(
+    shorten("Pode ser: 1. Leg Press, com os pés na plataforma, 2. Hack squat"),
+    "Pode ser: 1. Leg Press, com os pés na plataforma, 2. Hack…",
+  );
+  assert.equal(shorten("a".repeat(80)), `${"a".repeat(59)}…`);
 });

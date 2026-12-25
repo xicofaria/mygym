@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { ENTERED_DIGITS, decimalInput, fmtUnit } from "@/lib/format";
 import { parseWeight } from "@/lib/decimal";
 import { unitSuggestionSchema } from "@/lib/nutrition";
+import { ReadableError, requestErrorMessage } from "@/lib/action-failure";
+import { requestAnalysis } from "@/lib/ai-request";
+import { AIRemaining, useAIStatus } from "./ai-status";
 import { AIThinking } from "./ai-thinking";
 
 export function DiaryPortion({
@@ -23,6 +26,7 @@ export function DiaryPortion({
   provider: AIProvider;
   onChange: (value: { unitQuantity: number; estimated: boolean }) => void;
 }) {
+  const { available, onSpent } = useAIStatus();
   const [value, setValue] = useState(
     initialQuantity === null ? "" : decimalInput(initialQuantity),
   );
@@ -46,34 +50,25 @@ export function DiaryPortion({
     setBusy(true);
     setNotice("");
     try {
-      const response = await fetch(`/api/calories/products/${productId}/unit`, {
-        method: "POST",
-        signal: AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(130000),
-        ]),
-      });
-      const body = await response.json();
+      const body = await requestAnalysis(
+        `/api/calories/products/${productId}/unit`,
+        {},
+        controller,
+        onSpent,
+      );
       if (current !== generation.current) return;
-      if (!response.ok)
-        throw new Error(
-          typeof body.error === "string"
-            ? body.error
-            : "Não foi possível estimar.",
-        );
       const result = unitSuggestionSchema.parse(body);
       if (result.unit !== unit)
-        throw new Error("Unidade incompatível. Indica o peso manualmente.");
+        throw new ReadableError(
+          "Unidade incompatível. Indica o peso manualmente.",
+        );
       setNotice(result.explanation);
       if (result.quantity === null) return;
       setValue(decimalInput(result.quantity));
       setEstimated(result.estimated);
       onChange({ unitQuantity: result.quantity, estimated: result.estimated });
-    } catch {
-      if (current === generation.current)
-        setNotice(
-          "Não foi possível estimar. Indica o peso aqui ou regista em gramas/ml.",
-        );
+    } catch (e) {
+      if (current === generation.current) setNotice(requestErrorMessage(e));
     } finally {
       if (current === generation.current) setBusy(false);
     }
@@ -129,7 +124,7 @@ export function DiaryPortion({
           />
           Peso aproximado, não pesado
         </label>
-        {mode === "pieces" && (
+        {available && mode === "pieces" && (
           <>
             <p className="my-2 text-xs text-zinc-500">
               A IA recebe apenas nome, marca e tabela do produto via{" "}
@@ -138,6 +133,9 @@ export function DiaryPortion({
                 : "OpenAI"}
               . Não envia fotografias nem o diário. A sugestão é uma estimativa.
             </p>
+            <div className="mb-2 empty:hidden">
+              <AIRemaining />
+            </div>
             <button
               className="btn-ghost"
               type="button"
