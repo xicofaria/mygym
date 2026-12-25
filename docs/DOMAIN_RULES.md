@@ -11,10 +11,12 @@ estão em [AGENTS.md](../AGENTS.md).
 - Legacy exercises have no recorded creator and remain common/read-only; preserve
   their IDs, metadata, decimal sets and plan/template links. Seed missing defaults
   once in the migration without overwriting existing metadata.
-- The base catalogue is defined only by migrations (0011 and 0016: 82 movements), never by
+- The base catalogue is defined only by migrations (0011, 0016 and 0017: 91 movements), never by
   the seed script or runtime metadata. Names are the ones used in Portuguese gyms;
   English names and variants are aliases, and no name or alias repeats across
-  entries. `muscle_group` and the optional `secondary_muscle_group` use
+  entries. Kettlebells and bands are equipment "Outro", with the word in the name: a value of
+  their own in `EQUIPMENT` would change the forms and the AI contract for nothing. Bands have no
+  kg, so they are `reps`. `muscle_group` and the optional `secondary_muscle_group` use
   `MUSCLE_GROUP_SUGGESTIONS`. Rename base entries in place: IDs carry the history.
   A legacy common entry already named like a movement stands in for it: fill only
   what it is missing, never add a second one.
@@ -110,7 +112,8 @@ estão em [AGENTS.md](../AGENTS.md).
 - A `load` weight above 1.5× the best one ever logged in that exercise is asked about
   ("375 kg?", "Corrigir" / "Está certo") on ✓, "Marcar todas", "+ Adicionar série" and
   save. Extra load of `reps` work is asked about ("50 kg de peso extra?") only when it is
-  also more than 10 kg above the best. Without history nothing is asked. The answer goes in the draft
+  also more than 10 kg above the best. Without a load to compare with, the limit is fixed and high (`FIRST_LIMIT_KG`): 60 kg per
+  dumbbell, 150 kg for the upper body, 300 kg for the rest, 80 kg of extra load. The answer goes in the draft
   (`trustedWeights`) and is not asked again up to that weight; it is only a client
   question, the server keeps its limits.
 - "Terminar treino" asks one thing at a time (`workout/questions.ts`), in this order: with any
@@ -225,7 +228,7 @@ estão em [AGENTS.md](../AGENTS.md).
   It ignores accents, hyphens, plurals and connectives ("de", "da"). Everyday muscle
   words ("costas", "quadríceps", "posterior da coxa") live in `MUSCLE_SYNONYMS`, by group
   or movement: as aliases they would repeat across entries and feed AI matching.
-  So do the verbs ("andar", "remar") and the class names ("zumba", "yoga"). Deadlifts
+  So do the verbs ("andar", "remar", "nadar") and the class names ("zumba", "yoga"). Deadlifts
   belong to "Pernas" and are still found by "lombar" and "costas".
   English works the same way: muscle and equipment words ("chest", "calves", "dumbbells"),
   plurals and joined names ("push ups", "pullup"). A complete English word only
@@ -257,7 +260,8 @@ estão em [AGENTS.md](../AGENTS.md).
   exercise later becomes `time`, and vice versa.
 - Migration 0014 classified the base catalogue (5 `cardio`, 1 `time`, 6 `reps`) and made
   private exercises whose group is "Cardio" (any case, trimmed) `cardio`. Every other
-  private exercise stayed `load`. Migration 0016 added 3 `cardio`, 1 `time` and 1 `reps`. New ones start from `suggestMeasure`; the person has
+  private exercise stayed `load`. Migration 0016 added 3 `cardio`, 1 `time` and
+  1 `reps`; 0017 added 1 `cardio` and 4 `reps`. New ones start from `suggestMeasure`; the person has
   the last word, also for AI suggestions, whose contract with the model has no measure.
 - Every screen writes sets with `src/lib/set-text.ts`: ", " between sets, " · " inside one.
 - The muscle group of a private exercise is chosen from a list. Free text saved before

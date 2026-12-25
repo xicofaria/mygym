@@ -6,7 +6,11 @@ import {
   workoutFormReducer,
 } from "../../src/components/workout/form-state";
 import { emptyRow, groupRows } from "../../src/components/workout/set-rows";
-import { findUnlikelyWeight } from "../../src/components/workout/unlikely-weight";
+import {
+  findUnlikelyWeight as find,
+  type TrustedWeights,
+} from "../../src/components/workout/unlikely-weight";
+import type { LastPerformance } from "../../src/lib/last-performance";
 import { isWorkoutDraft } from "../../src/lib/workout-draft";
 
 const session = { workoutId: 1, date: "2026-12-14", summary: "", sets: [] };
@@ -14,6 +18,12 @@ const performance = { 1: { ...session, bestWeight: 36.25 } };
 const load = (weight: string, exerciseId = 1) => [
   { index: 0, row: { ...emptyRow(exerciseId), weight, reps: "8" } },
 ];
+const findUnlikelyWeight = (
+  sets: Parameters<typeof find>[0],
+  performance: LastPerformance,
+  trusted: TrustedWeights,
+  exercise = { muscleGroup: "Peito", equipment: "Barra" },
+) => find(sets, performance, trusted, new Map([[1, exercise], [2, exercise]]));
 
 test("only a weight far above the best one is asked about", () => {
   assert.deepEqual(findUnlikelyWeight(load("375"), performance, {}), {
@@ -25,8 +35,45 @@ test("only a weight far above the best one is asked about", () => {
   });
   assert.equal(findUnlikelyWeight(load("54,375"), performance, {}), null);
   assert.equal(findUnlikelyWeight(load(""), performance, {}), null);
-  // No history.
-  assert.equal(findUnlikelyWeight(load("375", 2), performance, {}), null);
+});
+
+test("without history only what almost nobody lifts is asked about", () => {
+  const asks = (
+    weight: string,
+    muscleGroup: string,
+    equipment = "Máquina",
+    performance: LastPerformance = {},
+  ) =>
+    findUnlikelyWeight(load(weight), performance, {}, { muscleGroup, equipment }) != null;
+  assert.deepEqual(findUnlikelyWeight(load("375"), {}, {}), {
+    index: 0,
+    exerciseId: 1,
+    weight: 375,
+    best: null,
+    extra: false,
+  });
+  for (const group of ["Peito", "peito", "chest", "Dorsal", "Costas"]) {
+    assert.equal(asks("150", group), false, group);
+    assert.equal(asks("175", group), true, group);
+  }
+  // A strong leg press or deadlift goes in; so does a group nobody can place.
+  for (const group of ["Pernas", "Glúteos", "Lombar", "O meu grupo", ""]) {
+    assert.equal(asks("300", group), false, group);
+    assert.equal(asks("375", group), true, group);
+  }
+  assert.equal(asks("60", "Ombros", "Halteres"), false);
+  assert.equal(asks("125", "Pernas", "Halteres"), true);
+  // Logged before, never with load: as good as no history.
+  const empty = { 1: { ...session, bestWeight: 0 } };
+  assert.equal(asks("60", "Peito", "Barra", empty), false);
+  assert.equal(asks("375", "Peito", "Barra", empty), true);
+  // The heaviest one ever, once there is one.
+  const strong = { 1: { ...session, bestWeight: 280 } };
+  assert.equal(asks("400", "Pernas", "Máquina", strong), false);
+  // Said to be right.
+  assert.equal(findUnlikelyWeight(load("375"), {}, { 1: 375 }), null);
+  // An exercise the list no longer has.
+  assert.equal(find(load("200", 9), {}, {}, new Map()), null);
 });
 
 test("extra load is only asked about far above the best and by more than 10 kg", () => {
@@ -41,7 +88,9 @@ test("extra load is only asked about far above the best and by more than 10 kg",
   assert.equal(asks("15", 5), false);
   assert.equal(asks("50", 5), true);
   assert.equal(asks("55", 40), false);
+  // No history.
   assert.equal(asks("50", 0, 2), false);
+  assert.equal(asks("85", 0, 2), true);
 });
 
 test("a weight said to be right is not asked again, a heavier one is", () => {

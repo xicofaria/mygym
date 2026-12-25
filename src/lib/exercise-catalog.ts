@@ -101,12 +101,12 @@ const MUSCLE_SYNONYMS = ([
   },
   {
     movement:
-      /peso morto|deadlift|\brdl\b|femoral|flexao de pernas|leg curl|hamstring/,
+      /peso morto|deadlift|\brdl\b|femoral|flexao de pernas|leg curl|hamstring|good morning/,
     words: "isquiotibiais posterior da coxa",
     english: "hamstrings hamstring",
   },
   // The hips lift it, so its group is "Pernas"; the back still gets tired.
-  { movement: /peso morto|deadlift/, words: "lombar costas" },
+  { movement: /peso morto|deadlift|good morning/, words: "lombar costas" },
   { movement: /\badut|adductor/, words: "interior da coxa", english: "inner thighs thigh" },
   { movement: /hip thrust|elevacao da anca/, words: "ponte" },
   { movement: /puxada|pulldown|pull up|elevacoes na barra|remada/, words: "puxar" },
@@ -118,6 +118,10 @@ const MUSCLE_SYNONYMS = ([
   { movement: /caminhada|passadeira|treadmill/, words: "andar caminhar", english: "walk walking" },
   { movement: /corrida|passadeira|treadmill/, words: "correr", english: "run running" },
   { movement: /bicicleta|\bbike\b/, words: "pedalar", english: "cycling" },
+  { movement: /natacao|swimming/, words: "nadar piscina", english: "swim" },
+  { movement: /elastico|\bband\b/, words: "banda elástica fita resistance" },
+  // The same squat, with whichever of the two weights is free.
+  { movement: /goblet/, words: "kettlebell" },
   {
     movement: /aula de grupo/,
     words: "zumba yoga ioga pilates aeróbica localizada hiit bodypump",

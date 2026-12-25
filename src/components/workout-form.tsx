@@ -312,6 +312,7 @@ export function WorkoutForm({
       sets,
       lastPerformance ?? initialPerformance,
       trusted,
+      new Map(allExercises.map((exercise) => [exercise.id, exercise])),
     );
     if (found) setQuestion({ type: "weight", ...found, resume });
     return found != null;

@@ -95,14 +95,18 @@ export function weightQuestion(
   { weight, best, extra }: UnlikelyWeight,
   exerciseName: string | undefined,
 ): QuestionText {
+  const name = exerciseName ?? "este exercício";
   const record = !extra
-    ? fmtKg(best)
-    : best > 0
+    ? fmtKg(best ?? 0)
+    : best
       ? `+${fmtKg(best)}`
       : "sem peso extra";
   return {
     title: `${fmtKg(weight)}${extra ? " de peso extra" : ""}?`,
-    text: `O teu melhor em ${exerciseName} é ${record}.`,
+    text:
+      best == null
+        ? `É muito peso para ${name}. Vê se falta a vírgula.`
+        : `O teu melhor em ${name} é ${record}.`,
     options: ["Corrigir", "Está certo"],
   };
 }
