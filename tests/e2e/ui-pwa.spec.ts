@@ -104,7 +104,7 @@ test("sem rede, a página offline lista só os rascunhos da conta com sessão", 
   await page.goto("/dashboard");
   await expect(offline).toBeVisible();
   // Only hydrated code shows this notice, so the list had its chance to appear.
-  await expect(page.getByRole("status").filter({ hasText: "Sem ligação ao servidor." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Sem ligação." })).toBeVisible();
   await expect(drafts).toHaveCount(0);
   await context.setOffline(false);
 });

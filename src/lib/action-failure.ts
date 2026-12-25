@@ -4,7 +4,8 @@
  * never blamed on the person's network again.
  */
 
-const NO_CONNECTION = "Sem ligação ao servidor.";
+// Not "à internet": a `fetch` also fails when the network is fine.
+const NO_CONNECTION = "Sem ligação.";
 const NOT_COMPLETED = "Não foi possível concluir.";
 
 /**

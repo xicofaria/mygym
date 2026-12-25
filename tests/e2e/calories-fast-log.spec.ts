@@ -187,6 +187,10 @@ test("a meta de proteína em g/kg guarda gramas e aparece no painel; milhares s�
   await expect(page.getByText("Escreve 2200, sem separador de milhares.", { exact: true })).toBeVisible();
   await expect(kcal).toBeFocused();
   await kcal.fill("2200");
+  // No grams worked out from the current weight: with a lot to lose they are far too high.
+  const note = page.getByText("Para quem treina força", { exact: false });
+  await expect(note).toContainText("Se tens bastante peso a perder, faz a conta com o peso que queres atingir, não com o atual.");
+  await expect(note).not.toContainText("com o teu peso");
   await page.getByRole("combobox", { name: "Meta de proteína (opcional)", exact: true }).selectOption("perKg");
   await page.getByLabel("Proteína (g por kg)", { exact: true }).fill("1,8");
   await expect(page.getByText(/São 144\sg por dia com 80\skg/)).toBeVisible();
