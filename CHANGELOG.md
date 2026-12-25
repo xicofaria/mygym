@@ -5,6 +5,28 @@ O que muda para quem usa a app. Como publicar uma versão:
 
 ## Por publicar
 
+## 1.2.0 — 2026-12-25
+
+### Novo
+
+- **Exercícios:** nove novos: press Arnold, good morning, burpees, natação, dois com kettlebell e três com elástico.
+- **Análises por IA:** quando restam poucas no dia, a app diz quantas antes de gastares uma.
+
+### Melhorado
+
+- **Pesos impossíveis:** a app pergunta também na primeira vez que fazes um exercício, como 375 kg em vez de 37,5.
+- **Bons para começar:** as sugestões explicadas ficam durante os primeiros 12 treinos.
+- **Esforço:** ao abrir «⋯» numa série, as respostas ficam logo à vista.
+- **Fotografar máquina:** explicação mais curta, sem frases cortadas a meio.
+- **Proteína:** a nota já não mostra um valor exagerado a quem tem muito peso a perder.
+- **Sem rede:** o aviso diz só «Sem ligação.».
+
+### Corrigido
+
+- **Editar treino:** já não mostra o descanso e avisa que tirar o ✓ remove a série.
+- **Fotografar alimento:** funciona em iPhones anteriores ao iOS 17.4.
+- Se a IA não estiver disponível, a app deixa de a oferecer.
+
 ## 1.1.2 — 2026-12-25
 
 ### Corrigido

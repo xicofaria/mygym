@@ -898,7 +898,10 @@ export function WorkoutForm({
         )}
       </div>
 
-      <div data-save-bar className="sticky bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-10 -mx-4 border-t border-black/10 bg-background px-4 pt-3 pb-4 dark:border-white/10">
+      <div
+        data-save-bar
+        className="sticky bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-10 -mx-4 border-t border-black/10 bg-background px-4 pt-3 pb-4 dark:border-white/10"
+      >
         {error && (
           <p
             role="alert"

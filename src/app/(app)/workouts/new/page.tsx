@@ -257,34 +257,34 @@ export default async function NewWorkoutPage({
       )}
 
       <AIStatusProvider status={ai}>
-      <WorkoutForm
-        key={`${draftScope}-${repeatedWorkout?.id ?? "new"}-${workoutDate}`}
-        userId={user.id}
-        favoriteIds={favoriteIds}
-        starting={isStarting(savedWorkouts)}
-        aiProvider={aiProvider}
-        exercises={exercises}
-        start={start}
-        initialDate={workoutDate}
-        draftScope={draftScope}
-        lastPerformance={lastPerformance}
-        lastPerformanceDate={workoutDate}
-        plannedWorkoutId={linkedPlan?.id}
-        templateId={activeTemplate?.id}
-        repeatOf={repeatedWorkout?.id}
-        name={
-          activeTemplate?.name ??
-          repeatedWorkout?.title ??
-          (linkedPlan ? planName(linkedPlan) : undefined)
-        }
-        todayHref={
-          linkedPlan && linkedPlan.workoutId == null
-            ? workoutHref(activeTemplate?.id, true)
-            : undefined
-        }
-        templates={templatePills}
-        resuming={resuming}
-      />
+        <WorkoutForm
+          key={`${draftScope}-${repeatedWorkout?.id ?? "new"}-${workoutDate}`}
+          userId={user.id}
+          favoriteIds={favoriteIds}
+          starting={isStarting(savedWorkouts)}
+          aiProvider={aiProvider}
+          exercises={exercises}
+          start={start}
+          initialDate={workoutDate}
+          draftScope={draftScope}
+          lastPerformance={lastPerformance}
+          lastPerformanceDate={workoutDate}
+          plannedWorkoutId={linkedPlan?.id}
+          templateId={activeTemplate?.id}
+          repeatOf={repeatedWorkout?.id}
+          name={
+            activeTemplate?.name ??
+            repeatedWorkout?.title ??
+            (linkedPlan ? planName(linkedPlan) : undefined)
+          }
+          todayHref={
+            linkedPlan && linkedPlan.workoutId == null
+              ? workoutHref(activeTemplate?.id, true)
+              : undefined
+          }
+          templates={templatePills}
+          resuming={resuming}
+        />
       </AIStatusProvider>
 
       {templates.length === 0 && (

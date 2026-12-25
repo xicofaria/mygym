@@ -47,19 +47,19 @@ export default async function EditWorkoutPage({
       />
 
       <AIStatusProvider status={ai}>
-      <WorkoutForm
-        userId={user.id}
-        favoriteIds={favoriteIds}
-        starting={isStarting(savedWorkouts)}
-        aiProvider={aiProvider}
-        workoutId={workout.id}
-        exercises={catalog}
-        initialDate={workout.date}
-        initialNotes={workout.notes}
-        start={{ type: "edit", sets: workout.entries }}
-        lastPerformance={lastPerformance}
-        lastPerformanceDate={workout.date}
-      />
+        <WorkoutForm
+          userId={user.id}
+          favoriteIds={favoriteIds}
+          starting={isStarting(savedWorkouts)}
+          aiProvider={aiProvider}
+          workoutId={workout.id}
+          exercises={catalog}
+          initialDate={workout.date}
+          initialNotes={workout.notes}
+          start={{ type: "edit", sets: workout.entries }}
+          lastPerformance={lastPerformance}
+          lastPerformanceDate={workout.date}
+        />
       </AIStatusProvider>
     </div>
   );
