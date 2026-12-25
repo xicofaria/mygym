@@ -1,3 +1,4 @@
+import { getAIStatus } from "@/lib/ai-queries";
 import { requireUser } from "@/lib/auth";
 import {
   getCalorieData,
@@ -8,6 +9,7 @@ import {
 import { lisbonDateKey } from "@/lib/format";
 import { isDateKey } from "@/lib/workout-calendar";
 import { periodDates } from "@/lib/nutrition";
+import { AIStatusProvider } from "@/components/ai-status";
 import { CaloriesTracker } from "@/components/calories-tracker";
 
 export const metadata = { title: "Calorias" };
@@ -32,27 +34,28 @@ export default async function CaloriesPage({
   const overviewDate = dayOrToday(params.overview);
   const period = params.period === "month" ? "month" : "week";
   const dates = periodDates(overviewDate, period);
-  const [data, overview, weight, frequent] = await Promise.all([
+  const [data, overview, weight, frequent, ai] = await Promise.all([
     getCalorieData(user.id, date, date),
     getDiary(user.id, dates[0], dates.at(-1)!),
     getReferenceWeight(user.id),
     getFrequentFoods(user.id),
+    getAIStatus(user.id),
   ]);
   return (
-    <CaloriesTracker
-      userId={user.id}
-      data={data}
-      frequent={frequent}
-      date={date}
-      today={today}
-      period={period}
-      overview={overview}
-      overviewDate={overviewDate}
-      weight={weight}
-      openGoal={params.setup === "goal"}
-      provider={
-        process.env.AI_PROVIDER === "openrouter" ? "openrouter" : "openai"
-      }
-    />
+    <AIStatusProvider status={ai}>
+      <CaloriesTracker
+        userId={user.id}
+        data={data}
+        frequent={frequent}
+        date={date}
+        today={today}
+        period={period}
+        overview={overview}
+        overviewDate={overviewDate}
+        weight={weight}
+        openGoal={params.setup === "goal"}
+        provider={ai.provider}
+      />
+    </AIStatusProvider>
   );
 }

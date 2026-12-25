@@ -219,6 +219,8 @@ export const workoutTemplateExercises = sqliteTable(
       .references(() => exercises.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
   },
+  // `selectableExercises` looks here once per common exercise.
+  (table) => [index("workout_template_exercises_exercise_idx").on(table.exerciseId)],
 );
 
 export const plannedWorkouts = sqliteTable(

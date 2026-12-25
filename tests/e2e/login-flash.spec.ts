@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Um redirect engolido traz um digest, por isso leria «não foi possível concluir».
-const MENSAGEM_DE_FALHA = /Sem ligação ao servidor|Não foi possível concluir/;
+const MENSAGEM_DE_FALHA = /Sem ligação|Não foi possível concluir/;
 
 /**
  * Um `redirect()` numa server action chega ao cliente como um erro de controlo.

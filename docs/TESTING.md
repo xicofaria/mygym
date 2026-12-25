@@ -6,7 +6,8 @@
 
 - Run `npm run check` for code changes and before committing. Run
   `npm run test:e2e` for authentication, workout or calorie flow changes.
-  E2E uses disposable `e2e.db` and clears both provider keys; tests must never
+  E2E uses disposable `e2e.db`, a made-up key and `tests/e2e/fake-ai-provider.mjs`, which
+  answers instead of the AI providers inside the server; tests must never
   call a billable provider or inherit production database credentials.
 - `tests/e2e/phone.spec.ts` also runs in Safari's engine on an emulated iPhone, in CI
   or with `E2E_IPHONE=1`. It goes through a local HTTPS proxy, because WebKit drops
@@ -15,7 +16,7 @@
   Keep unit test files directly in `tests/unit/`; the npm glob also works with
   Node 20's shell expansion (which does not understand a recursive `**` glob).
   E2E covers persistence/edit/repeat, photo confirmation/fallback, authentication
-  and the absence of a key. Mocked tests do not establish real photo accuracy.
+  and the shared AI quota; the absence of a key is only unit tested. Mocked tests do not establish real photo accuracy.
 - Migration 0002 adds catalogue metadata, private favorites and persistent AI
   quotas. Test upgrades from release 0001 with/without a ledger; preserve IDs,
   decimal sets and explicit plan links. Never edit published 0000/0001 hashes.
@@ -41,6 +42,10 @@
   upgrade from 0015 on a populated database: IDs, names, sets, favourites and private
   exercises stay equal, legacy common entries are not duplicated and running its data
   statements again changes nothing.
+- Migration 0017 adds nine common movements and, as the DDL that data has to ship with, the
+  index on `workout_template_exercises.exercise_id` that `selectableExercises` reads. Test the
+  upgrade from 0016 with private exercises of the same names: they keep every value, and
+  legacy common entries stand in for the new ones.
 - Next/eslint-config-next 16.5.3, postcss 8.5.35, esbuild >=0.28.2 and sharp
   0.35.6 resolve the audited dependency findings; the sharp override tracks the
   libheif/librsvg advisories reached through Next's optional image optimizer and

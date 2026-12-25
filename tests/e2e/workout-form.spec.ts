@@ -94,6 +94,25 @@ test("um peso improvável pergunta uma vez, ao marcar e ao guardar", async ({ pa
   await page.goto("/workouts");
 });
 
+test("um peso improvável também pergunta na primeira vez do exercício", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/workouts/new");
+  await chooseExercise(page);
+  const question = page.getByRole("dialog", { name: "375 kg?" });
+  await weight(page, 1).fill("375");
+  await reps(page, 1).fill("8");
+  await done(page, 1).click();
+  await expect(
+    question.getByText(`É muito peso para ${EXERCISE}. Vê se falta a vírgula.`),
+  ).toBeVisible();
+  await question.getByRole("button", { name: "Corrigir" }).click();
+  await expect(weight(page, 1)).toBeFocused();
+  await weight(page, 1).fill("37,5");
+  await done(page, 1).click();
+  await expect(done(page, 1)).toHaveAttribute("aria-pressed", "true");
+  await expect(question).toHaveCount(0);
+});
+
 test("um dia que ainda não chegou explica-se e não se guarda", async ({ page }) => {
   await registerFreshAccount(page);
   await page.goto("/workouts/new");
@@ -449,11 +468,11 @@ test("ao terminar, o descanso acaba e «voltar» não mostra o treino em branco"
   await expect(rest(page)).toHaveAccessibleName(/^Descanso 1:[12]\d$/);
   await save(page).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
-  const saved = page.url().match(/\d+(?=\/treinei)/)![0];
   await page.goBack();
   await expect(page).toHaveURL(/\/workouts$/);
 
-  await page.goto(`/workouts/${saved}/edit`);
+  await page.goto("/workouts/new");
+  await chooseExercise(page);
   await expect(rest(page)).toHaveAccessibleName("Descanso 1:30");
   await page.waitForTimeout(1200);
   await expect(rest(page)).toHaveAccessibleName("Descanso 1:30");

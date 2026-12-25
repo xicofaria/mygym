@@ -4,7 +4,10 @@
 
 As chaves ficam apenas no servidor: `.env.local` em desenvolvimento ou
 variáveis secretas do alojamento em produção. Nunca usar `NEXT_PUBLIC_`.
-Reiniciar/redeploy após alterações. Sem chave, a seleção manual continua disponível.
+Reiniciar/redeploy após alterações. Sem chave, ou com uma configuração inválida, a app
+não oferece IA: «Fotografar máquina» e a estimativa do peso por unidade não aparecem, e o
+cartão dos alimentos só serve para guardar a fotografia, dizendo que a leitura não está
+disponível. Nunca se diz ao utilizador o que falta no servidor.
 
 ### OpenRouter com DeepSeek V4.1 Flash (configuração utilizada)
 
@@ -97,6 +100,13 @@ uploads inválidos e falta de chave não. Uma configuração inválida impede a 
 mas não bloqueia o formulário manual. Os contadores antigos não são apagados
 automaticamente.
 
+As três rotas de IA devolvem em `x-ai-remaining` as tentativas que restam hoje à conta da
+sessão, também quando a análise falha. O cartão mostra-as antes de analisar só a partir
+de cinco («Restam 5 análises por IA hoje, para máquinas e alimentos.»): acima disso o
+número não muda nenhuma decisão e seria mais uma linha em todos os cartões; cinco ainda
+chegam para uma refeição ou um treino. Cancelar ou esgotar o tempo desconta uma, porque
+o servidor quase de certeza já a contou. Recarregar a página mostra o valor exato.
+
 A quota limita tentativas, não euros. Configurar também um teto de créditos no
 fornecedor e acompanhar despesa/latência. Existe ainda um limite em memória de
 10 pedidos/minuto/conta/instância; manter proteção de tráfego no alojamento.
@@ -115,6 +125,9 @@ Exercícios criados após confirmação ficam privados e só o dono pode editá-
    Nos alimentos, isto aplica-se à primeira fotografia; ver
    [Fotografia e IA](CALORIES.md#fotografia-e-ia).
 4. Rever até três exercícios existentes, ou uma indicação de ausência de correspondência.
+   A explicação é curta: pede-se ao modelo até 160 caracteres e o servidor corta acima de
+   240, no fim de uma frase ou, se não houver, de uma palavra com reticências. O pedido
+   mais curto (2026-12-25) ainda não foi experimentado com o modelo real.
 5. Confirmar: preenche a primeira série totalmente vazia ou acrescenta uma nova.
    As séries preenchidas são preservadas.
 6. Preencher peso/repetições manualmente e guardar normalmente.
@@ -299,7 +312,8 @@ legíveis.
 ## Validação
 
 Testes offline cobrem ambos os adaptadores, uploads, JSON Schema/IDs, erros,
-configuração e concorrência da quota. E2E limpa ambas as chaves e simula a IA,
+configuração e concorrência da quota. E2E usa uma chave inventada e um
+fornecedor simulado dentro do servidor (`tests/e2e/fake-ai-provider.mjs`),
 mas descodifica/re-encode imagens no browser e verifica confirmação e fallback.
 
 Antes de ativar, testar fotografias reais de Leg Press, Lat Pulldown, uma polia

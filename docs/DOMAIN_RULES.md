@@ -11,16 +11,21 @@ estão em [AGENTS.md](../AGENTS.md).
 - Legacy exercises have no recorded creator and remain common/read-only; preserve
   their IDs, metadata, decimal sets and plan/template links. Seed missing defaults
   once in the migration without overwriting existing metadata.
-- The base catalogue is defined only by migrations (0011 and 0016: 82 movements), never by
+- The base catalogue is defined only by migrations (0011, 0016 and 0017: 91 movements), never by
   the seed script or runtime metadata. Names are the ones used in Portuguese gyms;
   English names and variants are aliases, and no name or alias repeats across
-  entries. `muscle_group` and the optional `secondary_muscle_group` use
+  entries. Kettlebells and bands are equipment "Outro", with the word in the name: a value of
+  their own in `EQUIPMENT` would change the forms and the AI contract for nothing. Bands have no
+  kg, so they are `reps`. `muscle_group` and the optional `secondary_muscle_group` use
   `MUSCLE_GROUP_SUGGESTIONS`. Rename base entries in place: IDs carry the history.
   A legacy common entry already named like a movement stands in for it: fill only
   what it is missing, never add a second one.
 - `exercises.description` is one or two short sentences in pt-PT for every base
   entry, including the nine that people added by hand before 0008 (0016 matches them by name): how it is done, then what it trains. Private exercises have none. The
-  exercise page shows it all; the list shows the first sentence, only in "Bons para começar".
+  exercise page shows it all; the lists show the first sentence, only in "Bons para começar".
+- "Bons para começar" is suggested while the account has fewer than 12 saved workouts
+  (`isStarting`), about a month of training, on the exercises page and in the sheet to choose
+  one. It comes after the favourites and the recent ones, and leaves out what those list.
 - Assisted machines (pull-ups, dips) stay out of the base catalogue: their kg are help, so records and 1RM would read backwards.
 - A base exercise can gain a name an account already uses privately. Never merge
   or rename the private one: `selectableExercises` leaves the base entry out of
@@ -110,7 +115,8 @@ estão em [AGENTS.md](../AGENTS.md).
 - A `load` weight above 1.5× the best one ever logged in that exercise is asked about
   ("375 kg?", "Corrigir" / "Está certo") on ✓, "Marcar todas", "+ Adicionar série" and
   save. Extra load of `reps` work is asked about ("50 kg de peso extra?") only when it is
-  also more than 10 kg above the best. Without history nothing is asked. The answer goes in the draft
+  also more than 10 kg above the best. Without a load to compare with, the limit is fixed and high (`FIRST_LIMIT_KG`): 60 kg per
+  dumbbell, 150 kg for the upper body, 300 kg for the rest, 80 kg of extra load. The answer goes in the draft
   (`trustedWeights`) and is not asked again up to that weight; it is only a client
   question, the server keeps its limits.
 - "Terminar treino" asks one thing at a time (`workout/questions.ts`), in this order: with any
@@ -135,7 +141,8 @@ estão em [AGENTS.md](../AGENTS.md).
   are numbered 1..n per exercise and warm-ups show "Aquec." without a number.
 - The interface never says "RIR": it asks "Quantas repetições ainda conseguias
   fazer?" in the options of a working set and shows "Ainda conseguias mais 2
-  repetições" below the row.
+  repetições" below the row. The options open clear of the bar with the save button: the
+  page scrolls by what the bar would cover, and stays still when they already fit.
   Marking a set as warm-up clears it.
 - Nothing in the form submits it: Enter moves to the next field and only the
   save button saves.
@@ -216,7 +223,8 @@ estão em [AGENTS.md](../AGENTS.md).
   saves or mutates workout sets. Use elapsed wall time, not interval counts.
   Confirming a working set starts it (never a warm-up) unless the person turned that off, and only when
   the workout date is today, or yesterday until 6:00 for a session that crossed
-  midnight; on any other date the timer is not shown. The last length chosen is kept
+  midnight; on any other date the timer is not shown. Correcting a saved workout never shows,
+  starts or ends a rest: another workout may be under way. The last length chosen is kept
   per exercise, on this device and account; an exercise without one gets the last
   chosen for any. Vibration only where the browser supports it.
 - A private exercise with the name of a common one is shown as "Nome (meu)" in
@@ -225,7 +233,7 @@ estão em [AGENTS.md](../AGENTS.md).
   It ignores accents, hyphens, plurals and connectives ("de", "da"). Everyday muscle
   words ("costas", "quadríceps", "posterior da coxa") live in `MUSCLE_SYNONYMS`, by group
   or movement: as aliases they would repeat across entries and feed AI matching.
-  So do the verbs ("andar", "remar") and the class names ("zumba", "yoga"). Deadlifts
+  So do the verbs ("andar", "remar", "nadar") and the class names ("zumba", "yoga"). Deadlifts
   belong to "Pernas" and are still found by "lombar" and "costas".
   English works the same way: muscle and equipment words ("chest", "calves", "dumbbells"),
   plurals and joined names ("push ups", "pullup"). A complete English word only
@@ -257,7 +265,8 @@ estão em [AGENTS.md](../AGENTS.md).
   exercise later becomes `time`, and vice versa.
 - Migration 0014 classified the base catalogue (5 `cardio`, 1 `time`, 6 `reps`) and made
   private exercises whose group is "Cardio" (any case, trimmed) `cardio`. Every other
-  private exercise stayed `load`. Migration 0016 added 3 `cardio`, 1 `time` and 1 `reps`. New ones start from `suggestMeasure`; the person has
+  private exercise stayed `load`. Migration 0016 added 3 `cardio`, 1 `time` and
+  1 `reps`; 0017 added 1 `cardio` and 4 `reps`. New ones start from `suggestMeasure`; the person has
   the last word, also for AI suggestions, whose contract with the model has no measure.
 - Every screen writes sets with `src/lib/set-text.ts`: ", " between sets, " · " inside one.
 - The muscle group of a private exercise is chosen from a list. Free text saved before
@@ -399,6 +408,9 @@ their owner (anyone else gets "not found").
   The app persists neither images nor recognition results.
   Browser canvas re-encoding removes original EXIF and reduces upload size.
   This does not promise zero retention by the API provider.
+- Without a usable configuration (`availableAIConfig` returns null) the screens offer no
+  AI and the routes answer 503. Never tell the client what is missing.
+- An explanation is shown whole or cut at a sentence or word, never mid-word.
 - Treat photo text and catalogue labels as untrusted data, not instructions.
   Validate model output and IDs against the server catalogue. Accept no match.
   With no match, choosing from the list and trying another photo are the primary
@@ -410,7 +422,9 @@ their owner (anyone else gets "not found").
   with max effort; browser 130 seconds, route maxDuration 150), 10 attempts/min/user
   per instance. Additionally, reserve an atomic DB quota before provider calls:
   `AI_DAILY_LIMIT` (default 20, 1–1000) per account/Lisbon calendar day.
-  Failures also consume attempts. This is not a monetary budget; configure
+  Failures also consume attempts. Every answer after a reservation carries the
+  account's own remaining attempts in `x-ai-remaining`; the cards show them only at
+  five or fewer, saying they are shared. This is not a monetary budget; configure
   provider credit limits. Retain edge protection for request floods.
 - See [AI_RECOGNITION.md](AI_RECOGNITION.md) for configuration, privacy and validation.
 

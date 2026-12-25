@@ -10,39 +10,26 @@ implementados; contratos e migração estão em [DOMAIN_RULES.md](DOMAIN_RULES.m
 A entrada dos dois fluxos de IA passou a ser o cartão partilhado `AIPhotoPrompt`
 ([arquitetura](ARCHITECTURE.md)); cancelar deixou de apagar a fotografia e uma
 fotografia nova passou a descartar a análise anterior.
+Falhas da IA em português, tentativas que restam no cartão e IA escondida quando não
+está disponível também estão feitas: ver o [guia de IA](AI_RECOGNITION.md#experiência).
 
 ## Próximas alterações
 
-Revisto contra o código em 2026-09-09. Prioridade 1 e 2 é trabalho pequeno e
-independente; 3 e 4 exigem decisão de desenho ou migração antes de começar.
+Revisto contra o código em 2026-09-09; os pontos de IA, em 2026-12-25. As duas exigem
+decisão de desenho ou migração antes de começar.
 
 | Prioridade | Melhoria e evidência atual | Critério de conclusão |
 | --- | --- | --- |
-| 1 | **Mensagens de falha da IA em pt-PT.** Os dois clientes fazem `await response.json()` antes de `response.ok` e mostram `e.message` cru: um 502 HTML da plataforma dá `SyntaxError` inglês, um `ZodError` dá um blob JSON, e o formulário de alimentos não pré-verifica `navigator.onLine` nem distingue timeout de falha de rede. | Corpo lido com tolerância a resposta não-JSON, `safeParse` com texto próprio, pré-verificação de ligação nos dois fluxos, e só mensagens vindas de `body.error` propagadas ao utilizador. |
-| 2 | **Custo de IA visível antes de gastar.** `src/lib/ai-quota.ts:21-30` já obtém `attempts` no `.returning()` mas devolve `boolean`; nenhuma rota o expõe. As 20 tentativas diárias são partilhadas entre máquinas, alimentos e peso por unidade, e nenhuma das três UIs o diz — o limite só aparece depois de gasta a chamada (`api/exercises/recognize/route.ts:82-90`, `api/calories/recognize/route.ts:38-44`). | As rotas devolvem as tentativas restantes e o cartão de IA mostra-as antes do botão de analisar, dizendo que a quota é partilhada. Sem expor contagens de outra conta. |
 | 3 | **Envio semanal recuperável.** `src/app/api/cron/weekly-report/route.ts:43-56` envia sequencialmente, com `catch {}` vazio e sem registo por conta/semana; `sendEmail` (`src/lib/email.ts:38-51`) devolve `false` tanto em timeout como em erro, indistinguível de «talvez enviado». | Registar estado de envio, coordenar execuções concorrentes e retomar falhas; decidir antes do código o que fazer perante resposta incerta do fornecedor. Migração aditiva; testar repetição/interrupção sem emails reais. |
-| 4 | **Exportação pessoal.** `src/app/privacidade/page.tsx:26-31` promete-a ao utilizador; `conta/actions.ts` não a tem e não existe `Content-Disposition` em `src/`. | Exportar treinos, medidas e diário em JSON/CSV a partir de `/conta`, apenas da sessão autenticada, com unidades/datas explícitas e snapshots preservados. Definir primeiro o formato, se as fotografias entram, e o limite para históricos extensos. Depende do item 1, cuja leitura vai reutilizar. |
+| 4 | **Exportação pessoal.** `src/app/privacidade/page.tsx:26-31` promete-a ao utilizador; `conta/actions.ts` não a tem e não existe `Content-Disposition` em `src/`. | Exportar treinos, medidas e diário em JSON/CSV a partir de `/conta`, apenas da sessão autenticada, com unidades/datas explícitas e snapshots preservados. Definir primeiro o formato, se as fotografias entram, e o limite para históricos extensos. |
 
 Pequenas correções para agregar a um destes PR, todas verificadas no código:
 
 - `src/lib/ai-quota.ts` nunca apaga linhas de `ai_usage` (`src/db/schema.ts:114-128`):
   falta a política de limpeza que esta lista já pedia.
-- `src/app/api/calories/products/route.ts:5-12` é o único route handler
-  autenticado sem `hasSameOrigin()`. Não é vulnerabilidade — GET idempotente,
-  cookie `sameSite: "lax"` — mas é uma inconsistência barata de fechar.
-- `calories/use-photo-analysis.ts` e `diary-portion.tsx` usam `AbortSignal.any`, que exige
-  Safari/iOS 17.4+; abaixo disso a análise falha com texto inglês. O fluxo de
-  máquinas usa `setTimeout` manual, compatível em todo o lado.
-- `calories/use-photo-analysis.ts` chama `preparePhoto(file)` duas vezes (análise e
-  miniatura): dois `decode()` do original, até 20 MB, no telemóvel.
-- Nenhum fluxo sabe se existe chave de IA configurada: o cartão aparece sempre e
-  o 503 só chega depois de escolher e analisar, apesar de o servidor já conhecer
-  `getAIConfig().apiKey` e já passar `provider` às páginas.
 - Sem qualquer registo no runtime (`grep console.* src` não devolve nada): erros
   são engolidos em `cron/weekly-report/route.ts:53-55`, `email.ts:49-51` e
   `calories/recognize/route.ts:61-70`. É pré-requisito prático do item 3.
-- `src/lib/text-match.ts` e `openrouter-format.ts` não
-  têm testes unitários apesar de decidirem emparelhamento e formato dos pedidos.
 
 ## Validação da experiência e operação
 

@@ -71,11 +71,11 @@ Melhorias técnicas pendentes: [IMPROVEMENTS.md](IMPROVEMENTS.md).
 ## 6. Ficou da revisão de 24/12/2026
 Quatro revisores novos (dois de UX, dois de PT) viram a 1.1.0 no browser. Nenhum achado
 bloqueava; os de gravidade média foram corrigidos antes de publicar. Falta:
-- [ ] Pratos e produtos portugueses que a tabela usada não tem: pastel de nata, broa, caldo verde, chouriço, alheira, bacalhau à Brás, arroz de pato, feijoada, francesinha, queijo fresco e requeijão. Precisam de outra fonte com licença compatível.
-- [ ] Num exercício sem histórico, um peso impossível (375 kg) entra sem pergunta.
-- [ ] Elevações assistidas na máquina: só com recordes em que menos peso é melhor.
-- [ ] Pesquisas sem resultado: press Arnold, good morning, burpees, kettlebell, natação, elástico.
-- [ ] «Sem ligação ao servidor.» continua a aparecer nos erros de rede.
+- [ ] Pratos e produtos portugueses que a tabela usada não tem: pastel de nata, broa, caldo verde, chouriço, alheira, bacalhau à Brás, arroz de pato, feijoada, francesinha, queijo fresco e requeijão. Precisam de outra fonte com licença compatível. Procurada a 25/12/2026: nenhuma fonte livre os cobre; os cinco pratos (caldo verde, bacalhau à Brás, arroz de pato, feijoada, francesinha) podem ser calculados por receita, como estimativa.
+- [x] Num exercício sem histórico, um peso impossível (375 kg) entra sem pergunta. (1.2.0)
+- [ ] Elevações assistidas na máquina: só com recordes em que menos peso é melhor. Numa versão própria: mexe em recordes, sugestões, gráficos e relatório.
+- [x] Pesquisas sem resultado: press Arnold, good morning, burpees, kettlebell, natação, elástico. (1.2.0)
+- [x] «Sem ligação ao servidor.» continua a aparecer nos erros de rede. (1.2.0)
 - [ ] Experimentar «Terminar treino» e a partilha num iPhone e num Android reais.
 
 ## 7. Revisão de 25/12/2026
@@ -83,17 +83,24 @@ Quatro agentes (dois de UX, dois de PT) usaram a 1.1.1 no browser. O novo desenh
 - [ ] Aplicar a [proposta da 1.5.0](propostas/1.5.0/README.md): a mesma app, com menos coisas.
 
 Erros encontrados, que não dependem do desenho e podem sair antes:
-- [ ] ✔ ×2 Ao escrever o primeiro peso, as linhas sobem debaixo do dedo e o toque seguinte cai noutro botão.
-- [ ] ✔ ×2 Depois de uma paragem longa, sugere a carga antiga sem aviso, e volta a sugeri-la após um regresso mais leve. Proposta: a partir de quatro semanas, peso vazio e «Começa com cerca de metade do peso e sobe se for fácil.»
-- [ ] ✔ A folha de escolher exercício salta ao escrever, guarda a pesquisa anterior e não deixa criar um exercício que não exista.
-- [ ] ✔ Terminar com metade das séries por fazer guarda sem perguntar; «Voltar» mostra depois um treino sem plano em branco.
-- [ ] ✔ Ao subir o peso, as séries seguintes mantêm as repetições antigas.
-- [ ] ✔ ×2 O descanso continua a contar depois de terminar e aparece no treino seguinte.
-- [ ] ✔ A rotina não avisa que falta «Planear».
-- [ ] ✔ A variação do peso no Relatório não é igual à de Corpo.
-- [ ] ✔ ×2 «Trocar» sugere primeiro outros músculos.
-- [ ] ✔ O mesmo músculo aparece como «Costas» e «Dorsal».
-- [ ] Pesquisar «pão com queijo» não mostra nada, embora as partes existam.
+- [x] ✔ ×2 Ao escrever o primeiro peso, as linhas sobem debaixo do dedo e o toque seguinte cai noutro botão. (1.1.2)
+- [x] ✔ ×2 Depois de uma paragem longa, sugere a carga antiga sem aviso, e volta a sugeri-la após um regresso mais leve. Proposta: a partir de quatro semanas, peso vazio e «Começa com cerca de metade do peso e sobe se for fácil.» (1.1.2)
+- [x] ✔ A folha de escolher exercício salta ao escrever, guarda a pesquisa anterior e não deixa criar um exercício que não exista. (1.1.2)
+- [x] ✔ Terminar com metade das séries por fazer guarda sem perguntar; «Voltar» mostra depois um treino sem plano em branco. (1.1.2)
+- [x] ✔ Ao subir o peso, as séries seguintes mantêm as repetições antigas. (1.1.2)
+- [x] ✔ ×2 O descanso continua a contar depois de terminar e aparece no treino seguinte. (1.1.2)
+- [x] ✔ A rotina não avisa que falta «Planear». (1.1.2)
+- [x] ✔ A variação do peso no Relatório não é igual à de Corpo. (1.1.2)
+- [x] ✔ ×2 «Trocar» sugere primeiro outros músculos. (1.1.2)
+- [x] ✔ O mesmo músculo aparece como «Costas» e «Dorsal». (1.1.2)
+- [x] Pesquisar «pão com queijo» não mostra nada, embora as partes existam. (1.1.2)
+
+Encontrados na mesma revisão, fora da lista acima:
+- [x] As respostas sobre o esforço abriam tapadas pela barra de baixo. (1.2.0)
+- [x] Editar um treino guardado mostrava o descanso e um texto que não se aplicava. (1.2.0)
+- [x] As explicações para principiantes desapareciam no segundo dia de treino. (1.2.0)
+- [x] A explicação da IA sobre a máquina aparecia cortada a meio de uma frase. (1.2.0)
+- [x] A nota de proteína mostrava 177–244 g a quem pesa 113 kg. (1.2.0)
 
 ## Não mexer (os revisores elogiaram)
 Alimentos frequentes num toque com «Anular», lista de Treinos, pesquisa de exercícios, «Última vez», cardio sem repetições, recuperação de rascunhos, tendência do peso em cor neutra.

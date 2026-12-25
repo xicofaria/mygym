@@ -19,7 +19,7 @@ export type ExerciseHints = { fields: SetField[]; steps: SetStep[] };
 
 const ONE_DUMBBELL = /goblet|acima da cabeça/i;
 const PER_LEG = /búlgaro|afundo/i;
-const PER_SIDE = /unilateral|kickback/i;
+const PER_SIDE = /unilateral|kickback|passos laterais/i;
 /** Its machine counts floors, which go in the notes. */
 const NO_DISTANCE = /escadas/i;
 

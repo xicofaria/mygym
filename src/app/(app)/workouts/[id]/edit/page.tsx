@@ -1,13 +1,16 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui";
+import { AIStatusProvider } from "@/components/ai-status";
 import { WorkoutForm } from "@/components/workout-form";
+import { getAIStatus } from "@/lib/ai-queries";
 import { requireUser } from "@/lib/auth";
 import {
   getExerciseCatalog,
   getFavoriteExerciseIds,
   getLastPerformanceByExercise,
 } from "@/lib/exercise-queries";
-import { getWorkoutForEdit } from "@/lib/workout-queries";
+import { isStarting } from "@/lib/exercise-list";
+import { countWorkouts, getWorkoutForEdit } from "@/lib/workout-queries";
 import { dateFromKey } from "@/lib/workout-calendar";
 
 export const metadata = { title: "Editar treino" };
@@ -19,15 +22,16 @@ export default async function EditWorkoutPage({
 }) {
   const user = await requireUser();
   const favoriteIds = await getFavoriteExerciseIds();
-  const aiProvider =
-    process.env.AI_PROVIDER?.trim() === "openrouter" ? "openrouter" : "openai";
+  const ai = await getAIStatus(user.id);
+  const aiProvider = ai.provider;
   const { id } = await params;
   const workoutId = Number(id);
   if (!Number.isInteger(workoutId) || workoutId <= 0) notFound();
 
-  const [workout, catalog] = await Promise.all([
+  const [workout, catalog, savedWorkouts] = await Promise.all([
     getWorkoutForEdit(workoutId, user.id),
     getExerciseCatalog(),
+    countWorkouts(user.id),
   ]);
   if (!workout) notFound();
   const lastPerformance = await getLastPerformanceByExercise(user.id, {
@@ -42,18 +46,21 @@ export default async function EditWorkoutPage({
         subtitle="Corrige as séries sem perder o restante histórico."
       />
 
-      <WorkoutForm
-        userId={user.id}
-        favoriteIds={favoriteIds}
-        aiProvider={aiProvider}
-        workoutId={workout.id}
-        exercises={catalog}
-        initialDate={workout.date}
-        initialNotes={workout.notes}
-        start={{ type: "edit", sets: workout.entries }}
-        lastPerformance={lastPerformance}
-        lastPerformanceDate={workout.date}
-      />
+      <AIStatusProvider status={ai}>
+        <WorkoutForm
+          userId={user.id}
+          favoriteIds={favoriteIds}
+          starting={isStarting(savedWorkouts)}
+          aiProvider={aiProvider}
+          workoutId={workout.id}
+          exercises={catalog}
+          initialDate={workout.date}
+          initialNotes={workout.notes}
+          start={{ type: "edit", sets: workout.entries }}
+          lastPerformance={lastPerformance}
+          lastPerformanceDate={workout.date}
+        />
+      </AIStatusProvider>
     </div>
   );
 }

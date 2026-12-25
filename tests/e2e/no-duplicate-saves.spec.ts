@@ -53,7 +53,7 @@ test("registo num toque com a resposta perdida: repetir não duplica e um novo t
   await openSheet(page);
   await meal(page, "Almoço").check({ force: true });
   const request = await loseResponse(page, () => rice.click());
-  await expect(sheet(page).getByRole("alert")).toContainText("Sem ligação ao servidor.");
+  await expect(sheet(page).getByRole("alert")).toContainText("Sem ligação.");
   expect(await eatenToday(email)).toHaveLength(1);
 
   // Closing the sheet does not settle whether it was saved; the meal is corrected.
@@ -96,7 +96,7 @@ test("formulário de consumo com a resposta perdida: repetir com outra quantidad
   const save = page.getByRole("button", { name: "Registar consumo", exact: true });
   await quantity.fill("100");
   const request = await loseResponse(page, () => save.click());
-  await expect(sheet(page).getByRole("alert")).toContainText("Sem ligação ao servidor.");
+  await expect(sheet(page).getByRole("alert")).toContainText("Sem ligação.");
   expect(await eatenToday(email)).toMatchObject([{ quantity: 100 }]);
 
   // Another account sending the same id never reaches this entry.
@@ -132,7 +132,7 @@ async function fillWorkout(page: Page, url = "/workouts/new") {
 }
 async function saveWithoutAnswer(page: Page) {
   const request = await loseResponse(page, () => saveWorkout(page).click());
-  await expect(page.getByRole("alert").filter({ hasText: "Sem ligação ao servidor." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Sem ligação." })).toBeVisible();
   return request;
 }
 

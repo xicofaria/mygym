@@ -52,7 +52,10 @@ da imagem, a chamada e os estados ficam em quem o usa —
 `calories/use-photo-analysis.ts` e `calories/product-photo-section.tsx`. Um terceiro fluxo de IA
 deve reutilizar este cartão (e `photoRecipient()`, a frase sobre quem recebe a
 imagem conforme `AIProvider`) em vez de repetir a marcação, para que a IA se leia
-sempre como o mesmo atalho opcional. O indicador de espera partilhado é
+sempre como o mesmo atalho opcional. A página lê `getAIStatus()` (`ai-queries.ts`) e
+envolve o formulário em `AIStatusProvider` (`components/ai-status.tsx`), que diz aos
+cartões se há IA e quantas análises restam; os pedidos passam por `requestAnalysis()`
+(`ai-request.ts`), que trata do tempo limite e atualiza essa contagem. O indicador de espera partilhado é
 `ai-thinking.tsx`. Na identificação de máquinas, a revisão e criação do exercício
 sugerido pela IA é `suggested-exercise-form.tsx`, que chama `createExercise` via `useAction`.
 
@@ -196,8 +199,8 @@ medidas e sem rascunho local; saltar não exige dados corporais. «Definir meta�
 meta nem aceita um dono fornecido no URL. A verificação de email continua intacta.
 
 **Página Exercícios.** `src/lib/exercise-list.ts` (puro, com testes) decide o que se
-lista: ao abrir, até 5 favoritos e 5 treinados há pouco; sem treinos, sugestões para
-começar; o resto só a pedido. Um filtro junta os grupos que as pessoas veem como um
+lista: ao abrir, até 5 favoritos e 5 treinados há pouco; até aos 12 treinos guardados,
+também sugestões para começar; o resto só a pedido. Um filtro junta os grupos que as pessoas veem como um
 (Costas inclui Lombar) e soma-se à pesquisa; «Outros» só existe se algo ficasse fora.
 A vista vive no URL (`q`, `filtro`, `todos`) e segue para `/exercises/<id>`, para que
 «Voltar» devolva a mesma lista. Cada linha mostra a melhor série da última sessão

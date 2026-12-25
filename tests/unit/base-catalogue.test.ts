@@ -43,6 +43,12 @@ const baseCatalogue = (client: Client) =>
     .where(isNull(exercises.userId))
     .orderBy(asc(exercises.id));
 
+const BANDS = [
+  "Remada com elástico",
+  "Aberturas com elástico",
+  "Passos laterais com elástico",
+];
+
 const plain = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -147,7 +153,7 @@ test("everyday muscle words find their exercises and nothing else", async () => 
     }
 
     // The deadlifts are trained with the legs and still tire the back.
-    const isDeadlift = (name: string) => name.startsWith("Peso morto");
+    const isDeadlift = (name: string) => /^(Peso morto|Good morning)/.test(name);
     for (const [search, groups] of [
       ["costas", ["Dorsal", "Lombar"]],
       ["lombar", ["Lombar"]],
@@ -171,6 +177,26 @@ test("everyday muscle words find their exercises and nothing else", async () => 
       ["yoga", ["Aula de grupo"]],
       ["pilates", ["Aula de grupo"]],
       ["aula", ["Aula de grupo"]],
+      ["press arnold", ["Press Arnold"]],
+      ["arnold", ["Press Arnold"]],
+      ["good morning", ["Good morning"]],
+      ["good mornings", ["Good morning"]],
+      ["burpees", ["Burpees"]],
+      ["burpee", ["Burpees"]],
+      ["kettlebell", ["Agachamento goblet", "Balanço com kettlebell", "Peso morto com kettlebell"]],
+      ["kettlebells", ["Agachamento goblet", "Balanço com kettlebell", "Peso morto com kettlebell"]],
+      ["swing", ["Balanço com kettlebell"]],
+      ["natação", ["Natação"]],
+      ["natacao", ["Natação"]],
+      ["nadar", ["Natação"]],
+      ["piscina", ["Natação"]],
+      ["swimming", ["Natação"]],
+      ["swim", ["Natação"]],
+      ["elástico", BANDS],
+      ["elasticos", BANDS],
+      ["banda elástica", BANDS],
+      ["resistance band", BANDS],
+      ["remada elastico", ["Remada com elástico"]],
       ["ponte", ["Hip thrust", "Hip thrust na máquina"]],
     ] as const)
       assert.deepEqual(names(search), expected, search);
@@ -191,6 +217,8 @@ test("everyday muscle words find their exercises and nothing else", async () => 
       "Curl femoral sentado",
       "Peso morto romeno com halteres",
       "Peso morto sumo",
+      "Good morning",
+      "Peso morto com kettlebell",
     ];
     for (const search of ["isquiotibiais", "isquiotibial", "posterior da coxa"])
       assert.deepEqual(names(search), hamstrings, search);
@@ -237,17 +265,22 @@ test("only cardio, holds and bodyweight work leave the default measure", async (
       "Corrida",
       "Elíptica",
       "Escadas",
+      "Natação",
       "Passadeira",
       "Remo ergómetro",
     ]);
     assert.deepEqual(names.time, ["Prancha", "Prancha lateral"]);
     assert.deepEqual(names.reps, [
+      "Aberturas com elástico",
+      "Burpees",
       "Crunch",
       "Elevação de pernas suspenso",
       "Elevações na barra",
       "Extensão lombar",
       "Flexões de braços",
       "Fundos nas paralelas",
+      "Passos laterais com elástico",
+      "Remada com elástico",
       "Remada invertida",
       "Roda abdominal",
     ]);
@@ -267,6 +300,9 @@ test("an AI proposal for a catalogued machine maps to it, in either language", a
       ["Curl femoral deitado", "Pernas", "Curl femoral deitado"],
       ["Curl femoral sentado", "Pernas", "Curl femoral sentado"],
       ["Leg Extension", "Pernas", "Extensão de pernas"],
+      ["Kettlebell swing", "Glúteos", "Balanço com kettlebell"],
+      ["Remada com halteres", "Dorsal", "Remada unilateral com halter"],
+      ["Aberturas com halteres", "Peito", "Aberturas com halteres"],
     ]) {
       const match = bestCatalogMatch({ name, muscleGroup }, catalogue);
       assert.equal(match?.exercise.name, expected);
@@ -437,7 +473,7 @@ test("every base exercise says how it is done in one or two short sentences", as
   await withDatabase(async (client) => {
     await apply(client, 0);
     const catalogue = await baseCatalogue(client);
-    assert.equal(catalogue.length, 82);
+    assert.equal(catalogue.length, 91);
     for (const { name, description } of catalogue) {
       assert.match(description, /^[A-ZÀ-Ú].*\.$/, name);
       assert.ok(description.length <= 130, name);
@@ -522,5 +558,75 @@ test("1.1 extends a populated catalogue without touching what people have", asyn
       migrations[BEFORE_1_1].sql.filter((part) => part.trim() && !part.includes("ALTER TABLE")),
     );
     assert.deepEqual(await read("SELECT * FROM exercises ORDER BY id"), snapshot);
+  });
+});
+
+/** The state in production before 0017. */
+const BEFORE_1_2 = 17;
+
+test("1.2 adds movements beside private ones with the same name, which keep every value", async () => {
+  await withDatabase(async (client) => {
+    await apply(client, 0, BEFORE_1_2);
+    await client.executeMultiple(`
+      INSERT INTO users(id,email,name,password_hash) VALUES (1,'one@example.test','One','hash'),(2,'two@example.test','Two','hash');
+      INSERT INTO exercises(id,user_id,name,muscle_group,aliases,equipment,measure) VALUES
+        (300,1,'Natação','Cardio','A minha','','cardio'),
+        (301,1,'burpees','','','','load'),
+        (302,2,'Kettlebell swing',NULL,'','Outro','load'),
+        (303,NULL,'Arnold Press','shoulders','','','load'),
+        (304,NULL,'natação','Cardio','Mar','','load');
+      INSERT INTO workouts(id,user_id,date) VALUES (1,1,1788825600);
+      INSERT INTO sets(workout_id,exercise_id,set_number,reps,weight)
+        SELECT 1, id, 1, 12, 2.8 FROM exercises WHERE id IN (300, 301, 304);
+      INSERT INTO workout_templates(id,user_id,name) VALUES (1,1,'Modelo');
+      INSERT INTO workout_template_exercises(template_id,exercise_id,position) VALUES (1,301,0);
+      INSERT INTO exercise_favorites(user_id,exercise_id) VALUES (1,300);
+    `);
+    const read = async (sql: string) =>
+      (await client.execute(sql)).rows.map((row) => ({ ...row }));
+    // Everything but the two legacy entries that stand in for a new one.
+    const untouched = "SELECT * FROM exercises WHERE id NOT IN (303, 304) AND id <= 304 ORDER BY id";
+    const linked = [
+      "SELECT * FROM sets ORDER BY id",
+      "SELECT * FROM workout_template_exercises ORDER BY id",
+      "SELECT * FROM exercise_favorites ORDER BY id",
+    ];
+    const state = async () => [await read(untouched), ...(await Promise.all(linked.map(read)))];
+    const before = await state();
+
+    await apply(client, BEFORE_1_2);
+
+    assert.deepEqual(await state(), before);
+    const after = await drizzle(client).select().from(exercises);
+    const common = after.filter((entry) => entry.userId == null);
+    const legacy = after.find((entry) => entry.id === 303)!;
+    assert.equal(legacy.name, "Arnold Press");
+    assert.equal(legacy.muscleGroup, "shoulders");
+    assert.equal(legacy.equipment, "Halteres");
+    assert.match(legacy.aliases, /^Press Arnold, /);
+    assert.match(legacy.description, /rodas os halteres/);
+    // Logged in repetitions: it stays that way, whatever swimming is now.
+    const swim = after.find((entry) => entry.id === 304)!;
+    assert.equal(swim.measure, "load");
+    assert.equal(swim.aliases, "Mar");
+    for (const name of ["Press Arnold", "Natação"])
+      assert.ok(!common.some((entry) => entry.name === name), name);
+
+    // The private one is offered, and the new one only to who has none.
+    const db = drizzle(client);
+    const offered = async (userId: number) =>
+      (await db.select().from(exercises).where(selectableExercises(userId)))
+        .filter((entry) => entry.name.toLowerCase() === "burpees")
+        .map((entry) => entry.userId);
+    assert.deepEqual(await offered(1), [1]);
+    assert.deepEqual(await offered(2), [null]);
+
+    // The data half finds nothing left to do.
+    const all = "SELECT * FROM exercises ORDER BY id";
+    const snapshot = await read(all);
+    await client.migrate(
+      migrations[BEFORE_1_2].sql.filter((part) => part.trim() && !part.includes("CREATE INDEX")),
+    );
+    assert.deepEqual(await read(all), snapshot);
   });
 });

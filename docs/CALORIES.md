@@ -53,7 +53,9 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
   versão. Na meta diária escolhe-se gramas por dia ou g por kg. O peso
   usado é o último ponto da tendência de 7 dias de Corpo (a última pesagem, se só
   houver uma nesses dias) e aparece junto do resultado, com a data. A referência de
-  1,6–2,2 g/kg é informação geral: não é aplicada nem recomendada.
+  1,6–2,2 g/kg é informação geral: não é aplicada nem recomendada. A nota não a
+  converte em gramas com o peso atual (seriam demasiado altos para quem tem muito
+  peso a perder) e sugere fazer a conta com o peso que se quer atingir.
 - Um dia passado mostra a meta que vigorava nesse dia. O formulário edita sempre a
   meta atual e avisa que guardar só muda de hoje em diante.
 - Só dias explicitamente terminados e dentro do intervalo contam como cumpridos.
@@ -72,7 +74,9 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
 ## Fotografia e IA
 
 Reutiliza `AI_PROVIDER`, as chaves/modelos OpenAI ou OpenRouter e a quota diária
-partilhada com identificação de máquinas. Não requer outra chave.
+partilhada com identificação de máquinas. Não requer outra chave. Quando restam cinco
+análises ou menos, o cartão e a estimativa do peso por unidade dizem quantas. Sem IA
+disponível, o cartão passa a **Fotografia do produto (opcional)** e só guarda a imagem.
 
 1. Criar produto. O formulário abre com o cartão **Não sabes os valores
    nutricionais?**, o mesmo componente (`AIPhotoPrompt`) usado na identificação

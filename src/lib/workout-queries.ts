@@ -125,6 +125,10 @@ export async function getWorkoutMonthCounts(
   return new Map(rows.map((row) => [row.month, row.total]));
 }
 
+export function countWorkouts(userId: number): Promise<number> {
+  return db.$count(workouts, eq(workouts.userId, userId));
+}
+
 /** Exercises the account has logged, for the filter of the history. */
 export async function getLoggedExercises(
   userId: number,
