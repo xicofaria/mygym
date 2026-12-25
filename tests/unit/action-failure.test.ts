@@ -49,7 +49,7 @@ test("the detail of the caller follows either cause", () => {
     const detail = "O rascunho ficou guardado.";
     const offline = failureMessage(new TypeError("Failed to fetch"), detail);
     const server = failureMessage(serverError, detail);
-    assert.ok(offline.startsWith("Sem ligação") && offline.endsWith(detail));
+    assert.ok(offline.startsWith("Sem ligação.") && offline.endsWith(detail));
     assert.ok(!server.includes("ligação") && server.endsWith(detail));
   });
 });

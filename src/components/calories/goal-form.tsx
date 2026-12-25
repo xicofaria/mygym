@@ -269,12 +269,9 @@ export function GoalForm({
           Para quem treina força, a referência habitual é de{" "}
           {fmtNumber(PROTEIN_REFERENCE_PER_KG.min)}–
           {fmtUnit(PROTEIN_REFERENCE_PER_KG.max, "g")} de proteína por kg de peso
-          por dia
-          {weight
-            ? ` (${fmtNumber(proteinGrams(PROTEIN_REFERENCE_PER_KG.min, weight.kg), 0)}–${fmtUnit(proteinGrams(PROTEIN_REFERENCE_PER_KG.max, weight.kg), "g", 0)} com o teu peso)`
-            : ""}
-          . Se tens bastante peso a perder, um valor mais baixo pode chegar. É
-          informação geral, não aconselhamento médico: a meta é tua.
+          por dia. Se tens bastante peso a perder, faz a conta com o peso que
+          queres atingir, não com o atual. É informação geral, não aconselhamento
+          médico: a meta é tua.
         </p>
         {!weight && (
           <p className="text-xs text-zinc-500">

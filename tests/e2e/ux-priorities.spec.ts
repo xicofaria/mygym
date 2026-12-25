@@ -182,7 +182,7 @@ test("eliminação aguarda o servidor, apresenta falha e permite repetir", async
   await remove.click();
   await expect(remove).toBeDisabled();
   release();
-  await expect(page.getByRole("alert").filter({ hasText: "Sem ligação ao servidor. Tenta novamente." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Sem ligação. Tenta novamente." })).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   page.once("dialog", dialog => dialog.accept());
   await remove.click();
@@ -196,7 +196,7 @@ test("falha ao guardar distingue falta de rede de erro do servidor e mantém o r
 
   await page.route("**/workouts/new", route => route.abort());
   await save.click();
-  await expect(page.getByText("Sem ligação ao servidor. O rascunho ficou guardado neste dispositivo.")).toBeVisible();
+  await expect(page.getByText("Sem ligação. O rascunho ficou guardado neste dispositivo.")).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
 
   // The payload Next sends when a Server Action throws in production.

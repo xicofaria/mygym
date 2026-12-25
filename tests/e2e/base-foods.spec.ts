@@ -73,7 +73,7 @@ test("resposta perdida e pedidos simultâneos criam um só produto; valores e no
   await region(page, "Alimentos comuns").getByRole("button", { name: "Pão (média de vários tipos)" }).click();
   await expect(sheet(page)).toContainText(/1 porção = 1 pão, 50\sg\./);
   const request = await loseResponse(page, () => save(page).click());
-  await expect(sheet(page).getByRole("alert").first()).toContainText("Sem ligação ao servidor.");
+  await expect(sheet(page).getByRole("alert").first()).toContainText("Sem ligação.");
   await save(page).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(article(page, "Pão (média de vários tipos)")).toContainText(/1 pão · 50\sg/);
