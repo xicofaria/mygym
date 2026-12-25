@@ -1,4 +1,5 @@
 import { lisbonDateKey } from "./format";
+import { readLocalDraft, writeLocalDraft } from "./local-draft";
 
 export const REST_PRESETS = [60, 90, 120, 180, 300] as const;
 
@@ -142,4 +143,12 @@ export function extendRest(
 
 export function fmtRest(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+export const restKey = (userId: number) => `gym-tracker:rest:user-${userId}`;
+
+/** The workout is over: its last rest must not go on in the next one. */
+export function endRest(storage: Storage, userId: number) {
+  const timer = readLocalDraft(storage, restKey(userId), isRestTimer);
+  if (timer) writeLocalDraft(storage, restKey(userId), resetRest(timer));
 }

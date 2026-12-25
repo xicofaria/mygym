@@ -107,14 +107,22 @@ export function averageBasis(days: number): string {
 
 export const fmtProtein = (grams: number) => fmtUnit(grams, "g", 0);
 
-export function weightChangeText(weight: WeeklyWeightChange): string {
+/** `days` of the report: while the week runs the text names its own window. */
+export function weightChangeText(
+  weight: WeeklyWeightChange,
+  days = 7,
+): string {
+  const running = days < 7;
   if (weight.status === "insufficient") {
+    if (running)
+      return `A tendência aparece aqui com pesagens em pelo menos ${MIN_WEIGH_IN_DAYS} dos últimos 7 dias e ${MIN_WEIGH_IN_DAYS} dos 7 anteriores.`;
     return `A tendência aparece aqui com pesagens em pelo menos ${MIN_WEIGH_IN_DAYS} dias da semana do relatório e outros ${MIN_WEIGH_IN_DAYS} da anterior.`;
   }
-  const average = `média de ${fmtKg(weight.averageKg)}`;
-  if (weight.changeKg === 0) return `${average}, igual à da semana anterior`;
+  const average = `média ${running ? "dos últimos 7 dias, " : "de "}${fmtKg(weight.averageKg)}`;
+  if (weight.changeKg === 0)
+    return `${average}, igual à ${running ? "dos 7 dias anteriores" : "da semana anterior"}`;
   const [direction, sign] = weight.changeKg > 0 ? ["mais", "+"] : ["menos", ""];
-  return `${average}, ${direction} ${fmtKg(Math.abs(weight.changeKg))} do que na semana anterior (${sign}${fmtNumber(weight.changePct)}\u00a0%)`;
+  return `${average}, ${direction} ${fmtKg(Math.abs(weight.changeKg))} do que ${running ? "nos 7 dias anteriores" : "na semana anterior"} (${sign}${fmtNumber(weight.changePct)}\u00a0%)`;
 }
 
 export function weeklyReportEmail(

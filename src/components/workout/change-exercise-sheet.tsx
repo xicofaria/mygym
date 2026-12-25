@@ -2,12 +2,14 @@
 
 import { useRef } from "react";
 import { BottomSheet } from "@/components/bottom-sheet";
+import type { Measure } from "@/lib/exercise-measure";
 
 export type ExerciseChange = {
   indices: number[];
   exerciseId: number;
   from: string;
   to: string;
+  measure: Measure;
   /** The new exercise is logged in another form: the sets cannot move to it. */
   loses: boolean;
 };

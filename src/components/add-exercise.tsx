@@ -41,7 +41,7 @@ export function ExerciseForm({
 }: {
   exercise?: SearchableExercise;
   initialName?: string;
-  onDone: (id?: number) => void;
+  onDone: (id?: number, saved?: { name: string; measure: Measure }) => void;
   onCancel: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -79,7 +79,7 @@ export function ExerciseForm({
       },
       () => {
         router.refresh();
-        onDone(id);
+        onDone(id, { name: name.trim(), measure: shownMeasure });
       },
     );
   }

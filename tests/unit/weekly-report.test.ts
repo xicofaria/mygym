@@ -11,7 +11,9 @@ import {
   loggedDaysBasis,
   waistText,
   weeklyReportEmail,
+  weightChangeText,
 } from "../../src/lib/weekly-report-text";
+import { buildWeightTrend } from "../../src/lib/body-progress";
 
 const base: WeeklyReportInput = {
   fromKey: "2026-08-31",
@@ -355,4 +357,28 @@ test("a waist measurement alone is worth a report", () => {
   const report = calculateWeeklyReport({ ...base, waist: { cm: 90, previous: null } });
   assert.equal(isEmptyWeek(report), false);
   assert.equal(waistText(report.waist!), "90\u00a0cm");
+});
+
+test("while the week runs the weight is that of the last seven days, as in Corpo", () => {
+  const weighIns = [
+    { dateKey: "2026-08-21", kg: 82 },
+    { dateKey: "2026-08-25", kg: 82 },
+    { dateKey: "2026-08-29", kg: 81 },
+    { dateKey: "2026-08-31", kg: 81 },
+    { dateKey: "2026-09-03", kg: 83 },
+  ];
+  const running = calculateWeeklyReport({ ...base, toKey: "2026-09-04", weighIns });
+  const corpo = buildWeightTrend(
+    weighIns.map(({ dateKey, kg }) => ({ date: new Date(dateKey), weightKg: kg })),
+    undefined,
+    new Date("2026-09-03T12:00:00Z"),
+  );
+  assert.deepEqual(running.weight, corpo.weekly);
+  assert.match(
+    weightChangeText(running.weight, running.days),
+    /^média dos últimos 7 dias, 81,7\skg, menos 0,3\skg do que nos 7 dias anteriores/,
+  );
+  // Once it is over, Monday to Sunday against the week before.
+  const over = calculateWeeklyReport({ ...base, weighIns });
+  assert.match(weightChangeText(over.weight, over.days), /mais 0,5\skg do que na semana anterior/);
 });

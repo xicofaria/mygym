@@ -732,6 +732,46 @@ test("a draft from before opens unchanged and takes the next new weight", () => 
   assert.deepEqual(suggested(again), ["65", "65", "65"]);
 });
 
+test("with more weight the next sets suggest no more repetitions than the one above", () => {
+  const form = open(set(65, 8), set(65, 8), set(65, 5), set(65, 8));
+  const plan = () =>
+    form.state.rows.map(({ suggestion }) => `${suggestion?.weight}×${suggestion?.reps}`);
+  form.do({ type: "updateRow", index: 0, patch: { weight: "70", reps: "6" } });
+  assert.deepEqual(plan(), ["65×8", "70×6", "70×5", "70×5"]);
+  // ± says more than the app does.
+  form.do({ type: "adjust", index: 3, field: "reps", delta: 2 });
+  form.do({ type: "updateRow", index: 0, patch: { reps: "4" } });
+  assert.deepEqual(plan(), ["65×8", "70×4", "70×4", "70×7"]);
+  // The planned weight, or less, brings the planned repetitions back.
+  form.do({ type: "updateRow", index: 0, patch: { weight: "60" } });
+  assert.deepEqual(plan(), ["65×8", "60×8", "60×5", "60×7"]);
+});
+
+test("after a long break the weight waits to be typed, once for all sets", () => {
+  const performance: LastPerformance = {
+    1: {
+      workoutId: 1,
+      date: "2026-07-20",
+      summary: "",
+      awayDays: 154,
+      bestWeight: 65,
+      sets: [set(30, 10, "warmup"), set(65, 8), set(65, 8)],
+    },
+  };
+  for (const start of [
+    { type: "template" as const, exerciseIds: [1] },
+    { type: "repeat" as const, sets: performance[1].sets.map((s) => ({ ...s, exerciseId: 1, rir: null })) },
+  ]) {
+    let state = initialWorkoutFormState({ start, date: "2026-12-21", performance });
+    const plan = () => state.rows.map(({ suggestion }) => [suggestion?.weight, suggestion?.reps]);
+    assert.deepEqual(plan(), [["", "10"], ["", "8"], ["", "8"]]);
+    state = workoutFormReducer(state, typeWeight(1, "32,5"));
+    assert.deepEqual(plan(), [["", "10"], ["", "8"], ["32,5", "8"]]);
+    state = workoutFormReducer(state, typeWeight(1, ""));
+    assert.deepEqual(plan()[2], ["", "8"]);
+  }
+});
+
 test("joining an exercise keeps what was done and drops what was only suggested", () => {
   const form = open(set(60, 8), set(60, 8), set(60, 8));
   form.do(

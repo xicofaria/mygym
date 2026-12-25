@@ -89,8 +89,11 @@ estão em [AGENTS.md](../AGENTS.md).
   sessions with nothing but warm-ups. When the best set of that session (weight ×
   repetitions as in Epley) is over 10% below the best of the 6 weeks before it, the
   last normal session is suggested instead and both lines are shown ("mais leve", or
-  "poucas repetições" when its heaviest set was no lighter; "Antes disso"). A third light session in a row is the new normal. Effort (`rir`) is never suggested or copied
+  "poucas repetições" when its heaviest set was no lighter; "Antes disso"). A third light session in a row is the new normal, and so is the first one after a break of 28 days or more. Effort (`rir`) is never suggested or copied
   to the next set.
+- From 28 days without an exercise that had load (`awayDays`), its weight is empty in every set,
+  warm-ups and repeated workouts included; the repetitions stay in grey, and the block says how long
+  ago it was and to start with about half the weight. Correcting a finished workout says nothing.
 - Every suggestion has a `source`. `last` follows the date and the exercise;
   `repeat` (the workout being repeated) and `adjusted` (a suggestion changed
   with ±) follow the exercise only; `own` holds values typed, already saved or
@@ -102,14 +105,16 @@ estão em [AGENTS.md](../AGENTS.md).
   (`workout/carry-weight.ts`), extra load included. It is worked out on every change:
   correcting the set corrects them, clearing it brings their suggestion back. Warm-ups,
   earlier sets, ticked or typed weights and sets planned with another weight never change.
+  When that weight is heavier than the planned one, those sets also suggest no more repetitions
+  than the set above, unless their repetitions were changed with ±.
 - A `load` weight above 1.5× the best one ever logged in that exercise is asked about
   ("375 kg?", "Corrigir" / "Está certo") on ✓, "Marcar todas", "+ Adicionar série" and
   save. Extra load of `reps` work is asked about ("50 kg de peso extra?") only when it is
   also more than 10 kg above the best. Without history nothing is asked. The answer goes in the draft
   (`trustedWeights`) and is not asked again up to that weight; it is only a client
   question, the server keeps its limits.
-- "Terminar treino" asks one thing at a time (`workout/questions.ts`), in this order: with more
-  sets to do than done, "Já acabaste o treino?" (new workouts only); repetitions typed
+- "Terminar treino" asks one thing at a time (`workout/questions.ts`), in this order: with any
+  set to do that is not a warm-up, "Já acabaste o treino?" (new workouts only); repetitions typed
   over an extra load in grey, "fizeste com +5 kg?", once per exercise; an unlikely
   weight. Fields with errors come first, and closing a question saves nothing.
 - A date after today (Europe/Lisbon) shows why under the field and is not sent.
@@ -141,7 +146,10 @@ estão em [AGENTS.md](../AGENTS.md).
   the date does.
 - Disable all set/date/exercise editing during submission. Sets exist
   only for a chosen exercise: "Escolher exercício", "+ Adicionar outro exercício" and
-  "Trocar" open the same sheet as the templates (`template-exercise-sheet.tsx`).
+  "Trocar" open the same sheet as the templates (`template-exercise-sheet.tsx`). Its height is
+  fixed, so the search field stays put, and it always opens with an empty search. A search without
+  results offers to create that exercise, which is then chosen. "Trocar" lists the same
+  muscle group first, favourites and recent ones leading.
   Older drafts lose their blank sets without an exercise, never typed ones.
 - An exercise already in the workout is marked "Já está neste treino", and choosing it
   (list or photo, new or "Trocar") goes to its block and changes nothing. Cardio is the
@@ -149,8 +157,13 @@ estão em [AGENTS.md](../AGENTS.md).
 - One exercise is in use: the last one touched, or the first with something to do
   (`workout/block-in-use.ts`). Only it has ± buttons, and a finished one folds to one
   line once another is in use, never under the finger. What folds above keeps the
-  touched block in place, by hand: Safari has no scroll anchoring.
-- The choice of a template disappears once there are sets started.
+  touched block in place, by hand: Safari has no scroll anchoring. Near the top of the page,
+  where there is nothing to scroll back, it stays open until there is.
+- Nothing above the sets may appear or go away because one was started: the next tap would
+  land on another row. The choice of a template stays there, `inert`, until the page is
+  opened again, and so does "Rascunho recuperado.".
+- Saving or discarding replaces the form in the browser history, so "Voltar" never opens it
+  blank, and ends the rest (`endRest`).
 - Leaving the workout or body form keeps the local draft (the body form has no button
   for it and says nothing); discarding
   modified input requires confirmation. Do not claim preservation when storage fails.
@@ -321,8 +334,9 @@ the client, one per intention to save, unique per account.
   without judging. The waist compares the last measurement of the week with the last one
   before it, whose date is named. Weight compares weekly averages
   through `weeklyWeightChange`, never two isolated weigh-ins, and has no good/bad colour.
-  The report compares calendar weeks; dashboard and Corpo compare the last 7 days with the
-  7 before, so both can differ and each text names its window.
+  Dashboard and Corpo compare the last 7 days with the 7 before. So does the report of the
+  running week, or the same day would show two different changes; a finished week compares
+  Monday to Sunday with the week before. Each text names its window.
 - The email links to `/relatorios?semana=<Monday>`, so it opens the same week later on.
 
 ## Finished workout and sharing

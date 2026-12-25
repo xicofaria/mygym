@@ -16,6 +16,9 @@ const addSet = (page: Page) =>
 const rest = (page: Page) => page.getByRole("button", { name: /^Descanso \d/ });
 const save = (page: Page) => page.getByRole("button", { name: "Terminar treino", exact: true });
 
+/** A last time close enough for its load to be suggested today. */
+const LAST_WEEK = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+
 /** The first session: a warm-up of 20 kg × 10 and two sets at `kg` × 8. */
 async function logSession(page: Page, date: string, kg: string) {
   await page.goto(`/workouts/new?date=${date}`);
@@ -23,7 +26,8 @@ async function logSession(page: Page, date: string, kg: string) {
   await weight(page, 1).fill("20");
   await reps(page, 1).fill("10");
   // From the second session on it is suggested as a warm-up already.
-  if ((await page.getByText("Aquec.", { exact: true }).count()) === 0) {
+  const again = (await page.getByText("Aquec.", { exact: true }).count()) > 0;
+  if (!again) {
     await options(page, 1).click();
     await page.getByRole("button", { name: "Marcar como série de aquecimento" }).click();
     await options(page, 1).click();
@@ -35,20 +39,22 @@ async function logSession(page: Page, date: string, kg: string) {
   await addSet(page).click();
   await done(page, 3).click();
   await save(page).click();
+  // Then the set just added is one more than last time, left undone.
+  if (again) await page.getByRole("button", { name: "Acabei" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
 }
 
 test("a última sessão é sugerida e só fica guardado o que foi feito", async ({ page }) => {
   await registerFreshAccount(page);
-  await logSession(page, "2026-01-05", "60");
+  await logSession(page, LAST_WEEK, "60");
 
   // The catalogue tells the same story as the form: working sets only.
   await page.goto("/exercises");
   await expect(
     page
       .getByRole("article", { name: EXERCISE, exact: true })
-      .getByText(/^Última vez \(05\/01\): 60\skg\s×\s8$/),
+      .getByText(/^Última vez \(\d\d\/\d\d\): 60\skg\s×\s8$/),
   ).toBeVisible();
 
   await page.goto("/workouts/new");
@@ -78,6 +84,7 @@ test("a última sessão é sugerida e só fica guardado o que foi feito", async 
   await expect(page.getByText("1 série por fazer não fica guardada")).toBeVisible();
 
   await save(page).click();
+  await page.getByRole("button", { name: "Acabei" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   const card = await openWorkout(page, /62,5\skg\s×\s7/);
@@ -309,7 +316,7 @@ test("Enter passa ao campo seguinte e nunca guarda; o erro leva ao campo", async
 
 test("aquecimento e esforço ficam guardados por série e podem ser corrigidos", async ({ page }) => {
   await registerFreshAccount(page);
-  await logSession(page, "2026-01-05", "60");
+  await logSession(page, LAST_WEEK, "60");
   await page.getByRole("link", { name: "Editar" }).click();
   // The warm-up takes no number: "série 1" is the first one that counts.
   await expect(weight(page, 1)).toHaveAccessibleName(`Peso (kg) do aquecimento 1 de ${EXERCISE}`);

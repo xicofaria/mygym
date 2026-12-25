@@ -11,6 +11,7 @@ import {
   baseFoodProduct,
   baseFoods,
   findBaseFood,
+  foodParts,
   searchBaseFoods,
 } from "../../src/lib/base-foods";
 import {
@@ -86,6 +87,14 @@ test("search ignores accents and case and matches whole word starts", () => {
   assert.equal(slugs("ovo").includes("polvo-cozido"), false);
   assert.deepEqual(slugs("  "), []);
   assert.deepEqual(slugs("xyz"), []);
+});
+
+test("a meal said as one is split into its foods", () => {
+  assert.deepEqual(slugs("pão com queijo"), []);
+  assert.deepEqual(foodParts("Pão com queijo"), ["pao", "queijo"]);
+  assert.deepEqual(foodParts("bacalhau com batatas"), ["bacalhau", "batata"]);
+  for (const part of foodParts("arroz e ovos")) assert.ok(slugs(part).length > 0, part);
+  assert.deepEqual(foodParts("com"), []);
 });
 
 test("a logged base food becomes an ordinary product with its usual portion", () => {

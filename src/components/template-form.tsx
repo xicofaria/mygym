@@ -14,6 +14,7 @@ import { showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
 import { useUnsavedGuard } from "./calories/use-unsaved-guard";
 import { FormError, FormField, useFieldErrors } from "./form-field";
+import { NewExerciseSheet } from "./new-exercise-sheet";
 import { TemplateExerciseSheet } from "./template-exercise-sheet";
 
 type MoveAction = "up" | "down" | "remove";
@@ -40,13 +41,20 @@ export function TemplateForm({
   recentIds: number[];
 }) {
   const router = useRouter();
-  const exercises = labelOwnDuplicates(catalog);
+  /** Created here, until the refreshed catalogue brings them. */
+  const [created, setCreated] = useState<SearchableExercise[]>([]);
+  const exercises = labelOwnDuplicates([
+    ...catalog,
+    ...created.filter(({ id }) => !catalog.some((ex) => ex.id === id)),
+  ]);
   const initialIds = [...new Set(initialExerciseIds)];
   const [name, setName] = useState(template?.name ?? "");
   const [chosen, setChosen] = useState<number[]>(initialIds);
   const [picking, setPicking] = useState(false);
   /** The exercise about to give its place to another. */
   const [replacing, setReplacing] = useState<number | null>(null);
+  /** Name of an exercise the list does not have, being created over it. */
+  const [creating, setCreating] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const { pending, error, run } = useAction("O que escreveste continua aqui.");
   const fields = useFieldErrors({
@@ -112,10 +120,11 @@ export function TemplateForm({
     );
   }
 
-  function replace(id: number) {
+  /** `name` of one just created, which is not in the list yet. */
+  function replace(id: number, name = nameOf(id)) {
     if (replacing == null) return;
     setChosen(chosen.map((other) => (other === replacing ? id : other)));
-    setAnnouncement(`${nameOf(replacing)} trocado por ${nameOf(id)}.`);
+    setAnnouncement(`${nameOf(replacing)} trocado por ${name}.`);
     focusNext.current = { id, action: "replace" };
     setReplacing(null);
   }
@@ -261,12 +270,13 @@ export function TemplateForm({
 
       {/* Outside the form: Enter in its search must not save the template. */}
       <TemplateExerciseSheet
-        open={picking}
+        open={picking && creating == null}
         exercises={exercises}
         chosen={chosen}
         favoriteIds={favoriteIds}
         recentIds={recentIds}
         onToggle={toggle}
+        onCreate={setCreating}
         onClose={() => setPicking(false)}
       />
       {/* Its own sheet: here one tap answers, and what is already in the
@@ -274,13 +284,27 @@ export function TemplateForm({
           dismissing keeps the dialog, which gives focus back to the name. */}
       <TemplateExerciseSheet
         key={chosen.join()}
-        open={replacing != null}
+        open={replacing != null && creating == null}
         exercises={exercises.filter((ex) => !chosen.includes(ex.id))}
+        insteadOf={exercises.find((ex) => ex.id === replacing)}
         chosen={[]}
         favoriteIds={favoriteIds}
         recentIds={recentIds}
-        onToggle={replace}
+        onToggle={(id) => replace(id)}
+        onCreate={setCreating}
         onClose={() => setReplacing(null)}
+      />
+      <NewExerciseSheet
+        name={creating}
+        onClose={() => setCreating(null)}
+        onCreated={(id, saved) => {
+          setCreating(null);
+          if (id == null || !saved) return;
+          setCreated((current) => [...current, { id, ...saved }]);
+          if (replacing != null) replace(id, saved.name);
+          else toggle(id);
+          showToast(`«${saved.name}» criado.`);
+        }}
       />
     </>
   );

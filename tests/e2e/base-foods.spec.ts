@@ -123,3 +123,13 @@ test("energia calculada aparece como estimativa; editar o produto torna-o só da
   await expect(region(page, "Os teus produtos").getByRole("button", { name: "Vinho da casa" })).toBeVisible();
   await expect(region(page, "Alimentos comuns").getByRole("button", { name: "Vinho tinto" })).toBeVisible();
 });
+
+test("uma refeição escrita como se diz mostra cada alimento", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/calories");
+  await search(page, "pão com queijo");
+  await expect(page.getByText("Regista cada alimento de «pão com queijo» à parte.")).toBeVisible();
+  const common = region(page, "Alimentos comuns");
+  await expect(common.getByRole("button", { name: /^Pão integral/ })).toBeVisible();
+  await expect(common.getByRole("button", { name: /^Queijo mozzarella/ })).toBeVisible();
+});

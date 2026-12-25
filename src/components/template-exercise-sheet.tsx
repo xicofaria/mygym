@@ -6,6 +6,7 @@ import {
   type SearchableExercise,
 } from "@/lib/exercise-catalog";
 import { firstSentence, startersFrom, STARTERS_TITLE } from "@/lib/exercise-list";
+import { formatMuscleGroup } from "@/lib/muscle-groups";
 import { BottomSheet } from "./bottom-sheet";
 
 /**
@@ -20,7 +21,9 @@ export function TemplateExerciseSheet({
   recentIds,
   single = false,
   present = [],
+  insteadOf,
   onToggle,
+  onCreate,
   onClose,
 }: {
   open: boolean;
@@ -32,7 +35,11 @@ export function TemplateExerciseSheet({
   single?: boolean;
   /** Already in the workout: said beside the name, still offered. */
   present?: number[];
+  /** The exercise to replace: others for the same muscle come first. */
+  insteadOf?: SearchableExercise;
   onToggle: (id: number) => void;
+  /** Offered when nothing has the name searched for. */
+  onCreate: (name: string) => void;
   onClose: () => void;
 }) {
   const [search, setSearch] = useState("");
@@ -53,7 +60,16 @@ export function TemplateExerciseSheet({
     recentIds.length > 0
       ? []
       : startersFrom(matching);
-  const sections = [
+  const muscleOf = (ex?: SearchableExercise) =>
+    formatMuscleGroup(ex?.muscleGroup ?? "").toLowerCase();
+  const muscle = muscleOf(insteadOf);
+  const sameMuscle = matching.filter(
+    (ex) => muscle && ex.id !== insteadOf?.id && muscleOf(ex) === muscle,
+  );
+  /** Those the person knows first, and the rest by name as they come. */
+  const known = (ex: SearchableExercise) =>
+    favoriteIds.includes(ex.id) ? 0 : recentIds.includes(ex.id) ? 1 : 2;
+  const usualSections = [
     {
       title: "Favoritos",
       items: matching.filter((ex) => favoriteIds.includes(ex.id)),
@@ -77,13 +93,29 @@ export function TemplateExerciseSheet({
           !starters.includes(ex),
       ),
     },
-  ].filter((section) => section.items.length > 0);
+  ];
+  const sections = (
+    sameMuscle.length > 0
+      ? [
+          {
+            title: "Mesmo músculo",
+            items: sameMuscle.toSorted((a, b) => known(a) - known(b)),
+          },
+          {
+            title: "Todos",
+            items: matching.filter((ex) => !sameMuscle.includes(ex)),
+          },
+        ]
+      : usualSections
+  ).filter((section) => section.items.length > 0);
+  const wanted = search.trim();
 
   return (
     <BottomSheet
       open={open}
       title={single ? "Escolher exercício" : "Escolher exercícios"}
       titleRef={titleRef}
+      tall
       onRequestClose={close}
     >
       <input
@@ -93,12 +125,24 @@ export function TemplateExerciseSheet({
         aria-label="Pesquisar exercício"
         placeholder="Nome, músculo ou equipamento"
         value={search}
+        maxLength={80}
         onChange={(e) => setSearch(e.target.value)}
       />
       {sections.length === 0 && (
-        <p role="status" className="py-6 text-sm text-zinc-500">
-          Sem resultados. Experimenta outro nome.
-        </p>
+        <div className="flex flex-col items-start gap-3 py-6">
+          <p role="status" className="text-sm text-zinc-500">
+            Sem resultados. Experimenta outro nome.
+          </p>
+          {wanted && (
+            <button
+              type="button"
+              className="btn-ghost min-h-12 max-w-full"
+              onClick={() => onCreate(wanted)}
+            >
+              <span className="truncate">+ Criar «{wanted}»</span>
+            </button>
+          )}
+        </div>
       )}
       {sections.map((section) => (
         <section key={section.title} aria-label={section.title}>
@@ -121,7 +165,11 @@ export function TemplateExerciseSheet({
                     aria-label={ex.name}
                     aria-describedby={notes.length > 0 ? notesId : undefined}
                     aria-pressed={single ? undefined : position > 0}
-                    onClick={() => onToggle(ex.id)}
+                    onClick={() => {
+                      // The caller closes it: the next time starts afresh.
+                      if (single) setSearch("");
+                      onToggle(ex.id);
+                    }}
                     className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
                       position > 0
                         ? "bg-indigo-600 text-white"

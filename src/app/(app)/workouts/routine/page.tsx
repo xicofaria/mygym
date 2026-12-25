@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { getRoutine, getWorkoutTemplates } from "@/lib/workout-queries";
+import {
+  getRoutine,
+  getRoutineEnd,
+  getWorkoutTemplates,
+} from "@/lib/workout-queries";
+import { lisbonDateKey } from "@/lib/format";
 import { PageHeader } from "@/components/ui";
 import { RoutineEditor } from "@/components/routine-editor";
 
@@ -8,8 +13,9 @@ export const metadata = { title: "Rotina semanal" };
 
 export default async function RoutinePage() {
   const user = await requireUser();
-  const [routine, templates] = await Promise.all([
+  const [routine, end, templates] = await Promise.all([
     getRoutine(user.id),
+    getRoutineEnd(user.id),
     getWorkoutTemplates(user.id),
   ]);
 
@@ -32,6 +38,7 @@ export default async function RoutinePage() {
 
       <RoutineEditor
         initialRoutine={routine}
+        planned={(end?.lastDate ?? "") >= lisbonDateKey()}
         templates={templates.map(({ id, name }) => ({ id, name }))}
       />
     </div>

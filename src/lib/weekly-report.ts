@@ -304,7 +304,12 @@ export function calculateWeeklyReport(input: WeeklyReportInput): WeeklyReport {
       goalKcal: goal?.kcal ?? null,
       goalProteinG: goal?.proteinG ?? null,
     },
-    weight: weeklyWeightChange(input.weighIns, input.fromKey),
+    // The last seven days up to the end of the report: the whole week once it is
+    // over, and the same days as Corpo and Início while it is running.
+    weight: weeklyWeightChange(
+      input.weighIns,
+      dateKey(addUtcDays(dateFromKey(input.toKey), -7)),
+    ),
     weighInDays: new Set(
       input.weighIns
         .filter((row) => inWindow(row.dateKey, input))

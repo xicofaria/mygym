@@ -11,12 +11,15 @@ export function BottomSheet({
   title,
   titleRef,
   onRequestClose,
+  tall = false,
   children,
 }: {
   open: boolean;
   title: string;
   titleRef: RefObject<HTMLHeadingElement | null>;
   onRequestClose: () => boolean;
+  /** For lists with a search: with fewer results the field must not move. */
+  tall?: boolean;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -39,7 +42,7 @@ export function BottomSheet({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className="bottom-sheet"
+      className={tall ? "bottom-sheet bottom-sheet-tall" : "bottom-sheet"}
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();

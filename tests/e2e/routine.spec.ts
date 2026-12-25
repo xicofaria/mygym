@@ -41,11 +41,21 @@ test("planear a rotina por grupos preenche as semanas, respeita os planos à mã
     page.getByRole("button", { name: new RegExp(`^${dayName}\\s*Peito`) }),
   ).toBeEnabled();
 
+  // Saved is not planned, and both places say so.
+  const missing = page.getByText("Ainda não está no calendário. Toca em Planear.");
+  await expect(missing).toBeVisible();
+  await page.goto("/workouts");
+  await expect(page.getByText("A tua rotina ainda não está no calendário.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Planear 4 semanas" })).toBeVisible();
+  await page.goto("/workouts/routine");
+  await expect(missing).toBeVisible();
+
   const until = `Plano até ${fmtLongDay(inDays(21))}.`;
   await plan(page, `3 treinos planeados. ${until}`);
   await plan(page, `Já estava tudo planeado. ${until}`);
   await page.getByLabel("Semanas a planear").selectOption("8");
   await plan(page, `4 treinos planeados. Plano até ${fmtLongDay(inDays(49))}.`);
+  await expect(missing).toHaveCount(0);
 
   await page.goto(`/workouts?date=${today}`);
   await expect(plans(page)).toHaveCount(1);
@@ -93,6 +103,8 @@ test("um dia da rotina com modelo abre os exercícios, fecha o plano e sobrevive
   await page.getByLabel("Repetições da série 1").first().fill("8");
   await page.getByLabel("Peso (kg) da série 1").first().fill("60");
   await page.getByRole("button", { name: "Terminar treino" }).click();
+  // The other exercise was not done.
+  await page.getByRole("button", { name: "Acabei" }).click();
   await expect(page).toHaveURL(/\/workouts\/\d+\/treinei$/);
   await page.goto("/workouts");
   await page.goto(`/workouts?date=${today}`);

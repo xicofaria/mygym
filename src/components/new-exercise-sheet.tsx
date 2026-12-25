@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ComponentProps } from "react";
 import { ExerciseForm } from "./add-exercise";
 import { BottomSheet } from "./bottom-sheet";
 
@@ -12,7 +12,7 @@ export function NewExerciseSheet({
   /** What the name starts with; null keeps the sheet closed. */
   name: string | null;
   onClose: () => void;
-  onCreated: (id?: number) => void;
+  onCreated: ComponentProps<typeof ExerciseForm>["onDone"];
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dirty = useRef(false);

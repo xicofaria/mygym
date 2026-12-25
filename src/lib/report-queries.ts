@@ -131,7 +131,7 @@ export async function getWeeklyReport(
         and(
           eq(bodyMetrics.userId, userId),
           isNotNull(bodyMetrics.weightKg),
-          gte(bodyMetrics.date, addUtcDays(from, -7)),
+          gte(bodyMetrics.date, addUtcDays(to, -14)),
           lt(bodyMetrics.date, to),
         ),
       )

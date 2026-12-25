@@ -15,6 +15,7 @@ import { EmptyState, PageHeader } from "@/components/ui";
 import { WorkoutForm } from "@/components/workout-form";
 import type { WorkoutStart } from "@/components/workout/form-state";
 import { fmtWeekday, lisbonDateKey } from "@/lib/format";
+import { formatGroupNames } from "@/lib/muscle-groups";
 import { dateFromKey, dateKey, readDateKey } from "@/lib/workout-calendar";
 
 export const metadata = { title: "Registar treino" };
@@ -31,7 +32,7 @@ function readPositiveInteger(
 type Plan = NonNullable<Awaited<ReturnType<typeof getPlannedWorkout>>>;
 
 const planName = (plan: Plan): string | undefined =>
-  plan.template?.name ?? (plan.groups.join(" · ") || undefined);
+  plan.template?.name ?? (formatGroupNames(plan.groups) || undefined);
 
 /** "Plano: Peito · Tríceps", with its day when the workout is of another one. */
 function planText(

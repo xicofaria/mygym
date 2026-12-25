@@ -143,3 +143,18 @@ test("tocar no nome troca o exercício na mesma posição", async ({ page }) => 
     ),
   ).toMatchObject([{ name: PRESS }, { name: BENCH }]);
 });
+
+test("um exercício que falta cria-se sem sair do modelo", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/workouts/templates/new");
+  await page.getByLabel("Nome do modelo").fill("Com um meu");
+  await page.getByRole("button", { name: "+ Adicionar exercício" }).click();
+  const sheet = page.getByRole("dialog", { name: "Escolher exercícios" });
+  await sheet.getByLabel("Pesquisar exercício").fill("Remada do modelo");
+  await sheet.getByRole("button", { name: "+ Criar «Remada do modelo»" }).click();
+  await page.getByRole("button", { name: "Adicionar exercício", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Remada do modelo", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "Concluir (1)" }).click();
+  await page.getByRole("button", { name: "Guardar modelo" }).click();
+  await expect(page.getByText("Modelo guardado.")).toBeVisible();
+});

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { awayText } from "../../src/components/workout/away-text";
 import { latestPerformance, suggestedSets } from "../../src/lib/last-performance";
 
 const row = (
@@ -105,4 +106,37 @@ test("a later session is no last time, but it counts as the best weight", () => 
   assert.equal(latest[1].date, "2026-12-15");
   assert.equal(latest[1].bestWeight, 90);
   assert.deepEqual(latestPerformance(rows, new Date("2026-12-10")), {});
+});
+
+test("after four weeks away the load is not suggested, only the repetitions", () => {
+  const rows = [day("2026-07-20", 85, 6), day("2026-07-13", 85, 5)];
+  const away = (before: string) => latestPerformance(rows, new Date(before));
+  assert.equal(away("2026-08-16")[1].awayDays, undefined);
+  assert.equal(suggestedSets(away("2026-08-16"), 1)?.[0].noWeight, undefined);
+  const back = away("2026-08-17");
+  assert.equal(back[1].awayDays, 28);
+  assert.deepEqual(
+    suggestedSets(back, 1)?.map(({ reps, noWeight }) => [reps, noWeight]),
+    [[6, true]],
+  );
+  // Nothing was lifted, so there is nothing to halve.
+  const bodyweight = latestPerformance([day("2026-07-20", 0)], new Date("2026-12-20"));
+  assert.equal(bodyweight[1].awayDays, undefined);
+});
+
+test("the session of the return is the new start, not a light one", () => {
+  const rows = [day("2026-12-21", 45), day("2026-11-20", 85), day("2026-11-17", 85)];
+  const latest = latestPerformance(rows, new Date("2026-12-24"));
+  assert.equal(latest[1].usual, undefined);
+  assert.equal(suggestedSets(latest, 1)?.[0].weight, 45);
+  // A light week later on is still judged by what came after the return.
+  const later = latestPerformance([day("2026-12-28", 30), ...rows], new Date("2026-12-30"));
+  assert.equal(later[1].usual?.date, "2026-12-21");
+});
+
+test("the time away is said in weeks and then in months", () => {
+  const away = (days: number) => awayText(days).match(/há (.+?)\./)![1].replace("\u00a0", " ");
+  assert.deepEqual([28, 60, 61, 153, 366].map(away), [
+    "4 semanas", "8 semanas", "2 meses", "5 meses", "mais de um ano",
+  ]);
 });

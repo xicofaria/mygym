@@ -1,7 +1,7 @@
 import { parseWeight } from "@/lib/decimal";
 import { fitsMeasure, type Measure, type SetValues } from "@/lib/exercise-measure";
 import { decimalInput, round } from "@/lib/format";
-import type { PerformedSet } from "@/lib/last-performance";
+import type { SuggestedSet } from "@/lib/last-performance";
 import type { SetKind } from "@/lib/workout";
 import {
   BLANK_FIELDS,
@@ -49,6 +49,10 @@ export type WorkoutRow = SetFields & {
     ownWeight?: boolean;
     /** Its weight before `carryWeights` gave it that of a set above. */
     original?: string;
+    /** Its repetitions before `carryWeights` lowered them with the new weight. */
+    originalReps?: string;
+    /** Whether the person set its repetitions with ±. */
+    ownReps?: boolean;
   };
   /**
    * The weight first planned for this set, once its suggestion no longer says
@@ -135,7 +139,7 @@ export function shownValues(row: WorkoutRow): Required<SetFields> {
 export function suggestedRow(
   exerciseId: number,
   measure: Measure,
-  set: PerformedSet,
+  set: SuggestedSet,
   source: "last" | "repeat",
 ): WorkoutRow {
   return {
@@ -147,13 +151,13 @@ export function suggestedRow(
 
 /** None for a set logged in another form: its numbers mean something else. */
 function suggestionFrom(
-  set: PerformedSet,
+  set: SuggestedSet,
   measure: Measure,
   source: "last" | "repeat",
 ): WorkoutRow["suggestion"] {
-  return fitsMeasure(set, measure)
-    ? { ...fieldsFromSet(set, measure), source }
-    : undefined;
+  if (!fitsMeasure(set, measure)) return undefined;
+  const fields = fieldsFromSet(set, measure);
+  return { ...fields, ...(set.noWeight && { weight: "" }), source };
 }
 
 /** A stored set: in its fields, or beside them if the exercise changed form. */
@@ -263,6 +267,7 @@ export function nextRow(row: WorkoutRow): WorkoutRow {
           source: unchanged?.source ?? "own",
           ownWeight: false,
           original: unchanged?.original,
+          originalReps: unchanged?.originalReps,
         },
   };
 }
@@ -299,6 +304,7 @@ export function adjustRow(
             [field]: value,
             source: suggestion.source === "own" ? "own" : "adjusted",
             ownWeight: field === "weight" || hasOwnWeight(row),
+            ...(field === "reps" && { ownReps: true, originalReps: undefined }),
           }
         : suggestion,
   };
@@ -321,7 +327,7 @@ function openRow(
   row: WorkoutRow | undefined,
   exerciseId: number,
   measure: Measure,
-  set: PerformedSet,
+  set: SuggestedSet,
 ): WorkoutRow {
   const suggested = suggestedRow(exerciseId, measure, set, "last");
   return row ? { ...suggested, id: row.id, rir: row.rir, saved: row.saved } : suggested;
@@ -350,7 +356,7 @@ export function dropLastSession(row: WorkoutRow): WorkoutRow {
 export function refreshSession(
   group: readonly WorkoutRow[],
   exerciseId: number,
-  session: readonly PerformedSet[] = [],
+  session: readonly SuggestedSet[] = [],
 ): WorkoutRow[] {
   const measure = measureOf(group[0]);
   const untouched = group.every((row) => isOpen(row) && row.rir == null);
@@ -395,7 +401,7 @@ export function changeExercise(
   previous: readonly WorkoutRow[],
   exerciseId: number,
   measure: Measure,
-  session: readonly PerformedSet[] = [],
+  session: readonly SuggestedSet[] = [],
 ): WorkoutRow[] {
   const group = previous.flatMap((row) => {
     if (row.old) return [];

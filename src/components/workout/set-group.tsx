@@ -12,6 +12,7 @@ import { flushSync } from "react-dom";
 import type { SearchableExercise } from "@/lib/exercise-catalog";
 import { fmtShortDate, plural } from "@/lib/format";
 import type { LastPerformance } from "@/lib/last-performance";
+import { awayText } from "./away-text";
 import { exerciseHints } from "./exercise-hints";
 import type { WorkoutFormAction } from "./form-state";
 import { SetRow } from "./set-row";
@@ -50,6 +51,7 @@ export function SetGroup({
   exercises,
   lastPerformance,
   inUse,
+  keepOpen,
   onUse,
   onConfirm,
   onAddSet,
@@ -70,6 +72,8 @@ export function SetGroup({
   lastPerformance: LastPerformance | null;
   /** The exercise the person is on: the only one with ± buttons. */
   inUse: boolean;
+  /** Folding it now would move the block being touched. */
+  keepOpen: boolean;
   onUse: () => void;
   /** Marks as done the sets with nothing missing and points at the first other. */
   onConfirm: (indices: number[]) => void;
@@ -115,7 +119,7 @@ export function SetGroup({
   const exerciseError =
     error?.field === "exercise" && indices.includes(error.index) ? error : null;
   const exerciseErrorId = `exercise-error-${position}`;
-  const folded = !inUse && unfinished.length === 0;
+  const folded = !inUse && !keepOpen && unfinished.length === 0;
 
   const addRef = useRef<HTMLButtonElement>(null);
   const markAll = !cardio && indices.length > 1 && offersAll;
@@ -246,6 +250,11 @@ export function SetGroup({
               Antes disso ({fmtShortDate(last.usual.date)}): {last.usual.summary}
             </p>
           )}
+          {/* Correcting a workout already done, there is nothing to start. */}
+          {last?.awayDays != null &&
+            !indices.every((index) => rows[index].saved) && (
+              <p className="mt-1 text-sm">{awayText(last.awayDays)}</p>
+            )}
           <div
             // With large text each field has its own title (`set-row.tsx`).
             className="mt-3 grid grid-cols-(--set-columns) items-center gap-1.5 text-xs text-zinc-600 @max-[16rem]:hidden dark:text-zinc-400"

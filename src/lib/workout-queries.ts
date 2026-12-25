@@ -497,8 +497,10 @@ export async function getRoutine(userId: number): Promise<RoutineDay[]> {
   return [...byWeekday.values()].sort((a, b) => a.weekday - b.weekday);
 }
 
-/** Last day with a plan made by the routine, while there is a routine. */
-export async function getRoutineEnd(userId: number): Promise<string | null> {
+/** Last day with a plan made by the routine; null without a routine. */
+export async function getRoutineEnd(
+  userId: number,
+): Promise<{ lastDate: string | null } | null> {
   const [routine, last] = await Promise.all([
     getRoutine(userId),
     db
@@ -514,7 +516,9 @@ export async function getRoutineEnd(userId: number): Promise<string | null> {
       .limit(1)
       .get(),
   ]);
-  return routine.length > 0 && last?.date ? dateKey(last.date) : null;
+  return routine.length > 0
+    ? { lastDate: last?.date ? dateKey(last.date) : null }
+    : null;
 }
 
 /** A single template (scoped to the owner) for pre-filling a new workout. */

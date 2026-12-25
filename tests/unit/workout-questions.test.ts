@@ -12,8 +12,10 @@ const todo = emptyRow(1);
 const done = { ...todo, reps: "8", weight: "60", done: true };
 const run = emptyRow(2, "cardio");
 
-test("finishing is only questioned with more left than done", () => {
-  assert.equal(countLeft([done, todo]), 0);
+test("finishing is questioned while a set that counts is missing", () => {
+  assert.equal(countLeft([done, done]), 0);
+  assert.equal(countLeft([done, done, todo]), 1);
+  assert.equal(countLeft([{ ...todo, kind: "warmup" }, done]), 0);
   assert.equal(countLeft([done, todo, todo]), 2);
   const text = (...rows: (typeof todo)[]) => finishQuestion(rows).text;
   assert.equal(text(done, todo, todo), "Faltam 2 séries. Não ficam guardadas.");
