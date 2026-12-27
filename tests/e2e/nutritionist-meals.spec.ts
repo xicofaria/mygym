@@ -578,6 +578,9 @@ test("«Comi outra coisa» com fotografia volta ao dia, que conta o que foi mesm
 
   await button(page, "Anular").click();
   await expect(toast(page, "Registo anulado.")).toBeVisible();
+  // The toast comes before the new data, and a meal no longer eaten starts closed.
+  await expect(lunch).not.toContainText(EATEN);
+  await expect(eatenToggle(page, "Almoço")).toHaveCount(0);
   await openMeals(page);
   await expect(row(page, /^Peito de frango/)).toHaveCount(1);
   expect(await queryE2e(`SELECT id FROM food_entries WHERE ${OWNED}`, [email])).toEqual([]);
@@ -1030,7 +1033,7 @@ test("um dia impossível não gasta um pedido, e sem pedidos ainda se guardam as
   expect(sent).toHaveLength(0);
 });
 
-test("sem uma meta segura não há refeições, e responder «Sim» apaga o dia", async ({ page }) => {
+test("sem uma meta segura não há refeições novas, e o dia guardado mantém-se", async ({ page }) => {
   const email = await accountWithPlan(page, { preferences: { restrictions: ["milk"], avoid: [] } });
   await page.goto(HREF);
   await compose(page);
@@ -1051,12 +1054,7 @@ test("sem uma meta segura não há refeições, e responder «Sim» apaga o dia"
     "Evitas: leite. Confirma sempre os rótulos.",
   );
 
-  await button(page, "Mudar a meta").click();
-  await button(page, "Sim").click();
-  await expect.poll(() => savedPlan(email)).toBeNull();
-  expect(await queryE2e(`SELECT id FROM nutrition_profiles WHERE ${OWNED}`, [email])).toHaveLength(0);
-  await page.goto(HREF);
-  await expect(page).toHaveURL(new RegExp(`${PLAN}$`));
+  expect(await savedPlan(email)).not.toBeNull();
 });
 
 test("nenhum ecrã das refeições sai da largura a 360 px, com o texto normal ou a 200 %", async ({ page }) => {
