@@ -15,7 +15,8 @@ export async function registerFreshAccount(page: Page): Promise<string> {
 
 /** Direct access to the disposable E2E database. */
 export async function queryE2e(sql: string, args: InArgs = []) {
-  const database = createClient({ url: "file:./e2e.db" });
+  // The app may be writing at this very moment: wait for it instead of failing.
+  const database = createClient({ url: "file:./e2e.db", timeout: 5000 });
   try {
     return (await database.execute({ sql, args })).rows;
   } finally {

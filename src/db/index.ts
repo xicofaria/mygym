@@ -13,7 +13,10 @@ import { getDatabaseConfig } from "@/lib/env";
  */
 const { url, authToken } = getDatabaseConfig();
 
-const client = createClient(authToken ? { url, authToken } : { url });
+// A local file is refused at once while another program uses it, without a wait.
+const client = createClient(
+  authToken ? { url, authToken } : { url, timeout: 5000 },
+);
 
 export const db = drizzle(client, { schema });
 export { schema };

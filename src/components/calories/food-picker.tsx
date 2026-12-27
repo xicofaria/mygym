@@ -7,13 +7,20 @@ import {
   type EntrySnapshot,
   type FoodProduct,
 } from "@/lib/nutrition";
-import { foodParts, searchBaseFoods, type BaseFood } from "@/lib/base-foods";
+import {
+  findBaseFood,
+  foodParts,
+  searchBaseFoods,
+  type BaseFood,
+} from "@/lib/base-foods";
 import { fmtKcal, fmtUnit } from "@/lib/format";
 import { matchesProduct } from "./product-search";
 import { consumedLabel } from "./portion-label";
 
 /** Enough to find the usual one without hiding the other foods of the meal. */
 const FOODS_PER_PART = 4;
+/** «queijo» alone finds dozens. */
+const FIRST_COMMON = 20;
 
 const rowClass =
   "flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-black/10 bg-white px-3 py-2 text-left transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-zinc-900 dark:hover:bg-white/10";
@@ -21,11 +28,14 @@ const rowClass =
 function ChoiceRow({
   name,
   detail,
+  kcal,
   disabled,
   onClick,
 }: {
   name: string;
   detail: string;
+  /** Of the portion in `detail`: what tells one food from the next. */
+  kcal: number;
   disabled: boolean;
   onClick: () => void;
 }) {
@@ -42,11 +52,34 @@ function ChoiceRow({
         </span>
         <span className="block text-xs text-zinc-500">{detail}</span>
       </span>
-      <span aria-hidden="true" className="text-zinc-500">
-        ›
+      <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tabular-nums">
+        {fmtKcal(kcal)}
+        <span aria-hidden="true" className="font-medium text-zinc-500">
+          ›
+        </span>
       </span>
     </button>
   );
+}
+
+const basePortion = ({ portion, unit, nutrients, kcalCalculated }: BaseFood) => ({
+  detail: `${portion.label}, ${fmtUnit(portion.grams, unit)}${kcalCalculated ? " · estimativa" : ""}`,
+  kcal: entryKcal(nutrients, portion.grams),
+});
+/** A built-in food reads the same once it is one of the person's own. */
+function usualPortion(product: FoodProduct) {
+  const base = product.details.baseFood && findBaseFood(product.details.baseFood);
+  if (base) return basePortion(base);
+  return {
+    detail: [
+      product.brand,
+      `100 ${product.unit}`,
+      energyEstimated(product) && "estimativa",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    kcal: product.nutrients.kcal,
+  };
 }
 
 /** First step of the add sheet: log a habit in one tap, or find what to weigh. */
@@ -73,6 +106,7 @@ export function FoodPicker({
   onBarcode: () => void;
 }) {
   const [search, setSearch] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const query = search.trim();
   // Once logged, it is one of the person's own products.
   const owned = new Set(products.map((product) => product.details.baseFood));
@@ -105,6 +139,26 @@ export function FoodPicker({
           common: [...new Set(found.flatMap((part) => part.common))],
         };
   const nothing = isEmpty({ matches, shownFrequent, common });
+  // One dish, and not foods said together: its words are only something alike.
+  const dish = nothing || (parts.length > 0 && !/,|\s(?:com|e)\s/i.test(query));
+  const otherWays = (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        className="btn-ghost min-h-11 flex-1 px-2"
+        onClick={() => onCreate(query)}
+      >
+        Criar ou fotografar
+      </button>
+      <button
+        type="button"
+        className="btn-ghost min-h-11 flex-1 px-2"
+        onClick={onBarcode}
+      >
+        Código de barras
+      </button>
+    </div>
+  );
   return (
     <div className="flex flex-col gap-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
       <input
@@ -115,25 +169,13 @@ export function FoodPicker({
         autoComplete="off"
         enterKeyHint="search"
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setShowAll(false);
+        }}
       />
-      {products.length > 0 || query ? (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className="btn-ghost min-h-11 flex-1 px-2"
-            onClick={() => onCreate(query)}
-          >
-            Criar ou fotografar
-          </button>
-          <button
-            type="button"
-            className="btn-ghost min-h-11 flex-1 px-2"
-            onClick={onBarcode}
-          >
-            Código de barras
-          </button>
-        </div>
+      {query ? null : products.length > 0 ? (
+        otherWays
       ) : (
         <section className="flex flex-col gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900 dark:bg-indigo-950/30">
           <h3 className="font-semibold">O que comeste?</h3>
@@ -156,7 +198,18 @@ export function FoodPicker({
           </button>
         </section>
       )}
-      {parts.length > 1 && !nothing && (
+      {query && dish && (
+        <>
+          <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+            Não temos «{query}».{" "}
+            {nothing
+              ? "Tira uma foto ao prato ou escreve os valores."
+              : "Podes criar, ou escolher algo parecido em baixo."}
+          </p>
+          {otherWays}
+        </>
+      )}
+      {parts.length > 1 && !dish && (
         <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
           Regista cada alimento de «{query}» à parte.
         </p>
@@ -214,13 +267,7 @@ export function FoodPicker({
               <li key={product.id}>
                 <ChoiceRow
                   name={product.name}
-                  detail={[
-                    product.brand,
-                    `${fmtKcal(product.nutrients.kcal)} / 100 ${product.unit}`,
-                    energyEstimated(product) && "estimativa",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {...usualPortion(product)}
                   disabled={pending}
                   onClick={() => onChoose(product)}
                 />
@@ -235,24 +282,30 @@ export function FoodPicker({
             Alimentos comuns
           </h3>
           <ul className="flex flex-col gap-2">
-            {common.map((food) => (
+            {(showAll ? common : common.slice(0, FIRST_COMMON)).map((food) => (
               <li key={food.slug}>
                 <ChoiceRow
                   name={food.name}
-                  detail={`${food.portion.label}, ${fmtUnit(food.portion.grams, food.unit)} · ${fmtKcal(entryKcal(food.nutrients, food.portion.grams))}${food.kcalCalculated ? " · estimativa" : ""}`}
+                  {...basePortion(food)}
                   disabled={pending}
                   onClick={() => onChooseBase(food)}
                 />
               </li>
             ))}
           </ul>
+          {!showAll && common.length > FIRST_COMMON && (
+            <button
+              type="button"
+              className="btn-ghost mt-2 w-full"
+              onClick={() => setShowAll(true)}
+            >
+              Ver mais {common.length - FIRST_COMMON}
+            </button>
+          )}
         </section>
       )}
-      {query && nothing && (
-        <p role="status" className="text-sm text-zinc-500">
-          Nada corresponde a «{query}». Podes criá-lo em «Criar ou fotografar».
-        </p>
-      )}
+      {/* Under the results, which the keyboard leaves little room for. */}
+      {query && !dish && otherWays}
     </div>
   );
 }

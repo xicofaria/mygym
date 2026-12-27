@@ -1,6 +1,6 @@
 "use client";
 import type { AIProvider } from "@/lib/ai-config";
-import { useReducer, useRef, useState } from "react";
+import { useReducer, useRef, useState, type RefObject } from "react";
 import { saveFoodProduct } from "@/app/(app)/calories/actions";
 import {
   emptyNutrients,
@@ -39,12 +39,15 @@ export function FoodProductForm({
   initial,
   userId,
   provider,
+  dirtyRef,
   onSaved,
   onCancel,
 }: {
   initial?: Partial<FoodProduct>;
   userId: number;
   provider: AIProvider;
+  /** The page asks before leaving a form that has something to lose. */
+  dirtyRef: RefObject<boolean>;
   onSaved: (id: number, product: Pick<FoodProduct, "details">) => void;
   onCancel: () => void;
 }) {
@@ -70,7 +73,6 @@ export function FoodProductForm({
   const [notice, setNotice] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const formRef = useRef<HTMLFormElement>(null);
-  const dirtyRef = useRef(false);
   // Values the person typed, or saved before, are never replaced without a tap.
   const typedRef = useRef(Boolean(initial?.nutrients));
   const typedWhileAnalyzingRef = useRef(false);

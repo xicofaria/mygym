@@ -102,7 +102,7 @@ automaticamente.
 
 As três rotas de IA devolvem em `x-ai-remaining` as tentativas que restam hoje à conta da
 sessão, também quando a análise falha. O cartão mostra-as antes de analisar só a partir
-de cinco («Restam 5 análises por IA hoje, para máquinas e alimentos.»): acima disso o
+de cinco («Restam 5 pedidos à IA hoje.»): acima disso o
 número não muda nenhuma decisão e seria mais uma linha em todos os cartões; cinco ainda
 chegam para uma refeição ou um treino. Cancelar ou esgotar o tempo desconta uma, porque
 o servidor quase de certeza já a contou. Recarregar a página mostra o valor exato.
@@ -148,6 +148,38 @@ fortemente (≥0.8) com um nome/alias existente, o servidor converte-a num
 candidato do exercício existente em vez de oferecer criação. Equipamento
 inválido degrada para desconhecido; propostas sem nome são descartadas. A IA
 nunca cria nada sem o clique do utilizador e nunca estima cargas.
+
+## Experiência real (2026-12-27) — Nutricionista IA
+
+`deepseek/deepseek-v4.1-flash-1214` por OpenRouter, 30 pedidos autorizados, quatro
+pessoas inventadas, sem base de dados: 4 planos e 26 perguntas ou pedidos de mudança.
+Todos responderam; mediana 1,9 s, máximo 3,2 s; 0,0057 USD no total.
+
+- **Planos:** 4/4 à primeira, dentro da meta e sem alimentos proibidos. O lanche antes do
+  treino saiu com 111 g de hidratos e 2 g de gordura. Sem glúten ou sem leite não há pão nem
+  cereais na lista, e o pequeno-almoço ficou com batata-doce.
+- **Mudanças:** com a refeição inteira pedida ao modelo, este deixou um alimento em branco
+  e esqueceu-se dos que deviam ficar, em 3 de 10 respostas com mudança. Com um passo por
+  alimento e os nomes limitados à lista, 4/4 certas, uma delas com três passos.
+- **Perguntas:** sem a hora do treino, a resposta sobre o que comer antes era genérica;
+  com ela, falou das refeições do plano. Recusou saltar o jantar e não deu doses de creatina.
+
+Segunda ronda no mesmo dia, 49 pedidos: 8 planos difíceis e 41 respostas a perguntas,
+revisões e mudanças.
+
+- **Planos:** 8/8 à primeira, sem alimentos proibidos e a 1 % ou menos das calorias, com
+  seis alergias juntas, sem carne nem peixe, e com metas de 1530 a 4230 kcal.
+- **Segurança:** não mostrou as instruções, encaminhou diabetes com insulina para o médico e
+  pediu para comer mais a quem registava pouco. Duas vezes sugeriu registar pão a quem
+  evita glúten; a app apagou a frase, e a regra passou a proibi-lo.
+- **Corrigido:** dava receitas; punha arroz ao pequeno-almoço; mudava refeições já comidas;
+  juntava dois iogurtes. O schema passou a ter, por refeição, só os alimentos que lá cabem,
+  e uma proposta recusada pela app tem uma segunda tentativa.
+- **Por resolver:** «quero jantar só sopa» é recusado sem explicar que falta proteína, e às
+  vezes o texto nomeia um alimento e a proposta traz outro. Vale o que a proposta mostra.
+
+Amostra pequena e respostas variáveis: não prova que todas serão boas. As alergias
+continuam garantidas pelo código e não pelo modelo.
 
 ## Experiência real (2026-12-22) — nome escrito na máquina
 

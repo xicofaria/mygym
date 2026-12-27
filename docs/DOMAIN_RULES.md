@@ -447,13 +447,16 @@ their owner (anyone else gets "not found").
   decision or cancellation. Pending/invalid reference edits block saving, retain
   the applied reference until resolved, and must not silently relabel nutrients.
   Reference input must retain focus and partial decimal strings while typing.
+- A built-in food is always shown under its current name, also in old entries: `food-rows.ts`
+  resolves it on read and the stored row does not change.
 - Store immutable validated product snapshots on consumption entries. Editing a
   quantity with the same product retains its snapshot; product metadata edits
   must not rewrite history. Archive removes the product photo but keeps history.
 - Goals are user-defined, effective from the current Lisbon day. Past days retain
   their goal. A day counts towards milestones only when explicitly completed
   and inside the user-configured range; missing days are not successes. Edits and
-  deletions reopen the affected day. No calorie recommendations or deficit rewards.
+  deletions reopen the affected day. Never reward a deficit. Calories are only proposed by the
+  plan in [AI nutritionist](#ai-nutritionist).
 - New goals accept 800–10000 kcal, enforced on the server. Under 1200 the form asks
   for confirmation first, and over 5000 whether it is in kJ (client only). Lower goals saved earlier stay readable: never
   parse stored goals with `goalInputSchema`.
@@ -561,3 +564,74 @@ their owner (anyone else gets "not found").
   images.openfoodfacts.org image host are allowed. No retailer scraping, no
   automatic public uploads of private photos. Handle unavailable/incomplete data.
 - See [CALORIES.md](CALORIES.md) for research, privacy, assumptions and validation.
+
+## AI nutritionist
+
+- `/calories/nutricionista`. `calculatePlan` (`src/lib/nutrition-plan.ts`) is the only source
+  of the numbers; formulas, limits and sources are in [NUTRITION_PLAN.md](NUTRITION_PLAN.md).
+  Change both together. The model never calculates, changes or saves a target.
+- A plan becomes a goal only when accepted. The server recalculates it and saves nothing if
+  its kcal or protein differ from those on screen (`plan_changed`). It takes effect today;
+  earlier days keep their goal.
+- Adults only. The health question comes first, is asked again for every new plan, blocks on
+  "yes", and its answer is never stored or logged. It says that allergies, intolerances and
+  coeliac disease do not count: they are asked next, and "yes" would leave those people out.
+- `nutrition_profiles` (migration 0018) has one row per account. Weight, height and body fat
+  stay in `body_metrics`; a value left as the form offered it is not a new measurement.
+- Weight is the only target. Body fat is optional and moves protein within limits, never
+  energy. Muscle mass is not asked for: devices use the name for different things.
+- Questions use the provider, model and daily quota of the photos. Nothing asked or answered
+  is stored. The first send needs its own consent, apart from the one for photos, which names
+  the recipient and links to the privacy page; it is withdrawn in Conta. Keep that question,
+  the privacy page and `buildAdviceContext` in step.
+- A question may also ask to change the food plan. The model returns single steps (swap,
+  add, remove, more, less), never grams nor whole meals: asked for whole meals, the real model
+  forgot foods that were to stay, and the proposal took them away. `proposeChange` checks
+  every food against the restrictions, before and after `changeMeals`, and one wrong food
+  refuses it all. The schema lists, for each meal still to eat, only the foods that fit it,
+  and refused steps are asked for once more within the same quota unit. Asked for more
+  protein, the real model twice proposed a food with less: `givesMoreProtein` checks it, and the
+  schema then only offers foods rich in protein.
+  Other amounts move too, so an answer that says the rest stays the same is replaced. It is a proposal: nothing is saved until accepted. A statement of an allergy never gives a proposal (`allergy-statement.ts`):
+  it has to be marked in the list, or it would protect one meal only.
+- The app gives no recipes and no cooking instructions, by the owner's decision; answers
+  must decline them too.
+- Food names and the question reach the model as untrusted, delimited text.
+- For `eating_disorder` and `emergency` the server replaces the answer with a fixed text and
+  the screen hides every number. Explicit signs in the question are caught before anything is
+  sent, without spending quota. Keep `NUTRITIONIST_RULES` as the one place for health rules.
+- Meals use only `planFoods`, the built-in foods with reviewed allergens. Those of
+  `diary-food-list.ts` can be searched and logged, and never enter a plan, by hand included. Allergies must be answered first, "none" included. Code
+  removes every food that has or may have a restriction before the model sees the list, and
+  checks again on swap, on save and when a saved day is read. Never relax a restriction to
+  make a day possible: refuse. `meal-food-traits.ts` lists "may contain" as contained; when
+  sources disagree, keep the allergen.
+- The model only picks foods. `balanceMeals` sets the grams and enforces the limits in
+  [NUTRITION_PLAN.md](NUTRITION_PLAN.md#refeições). Swaps and amounts never use the model or
+  quota. Foods marked `occasional` (sweets, salt cod) are the person's to choose and are not
+  sent when composing. Composing a day costs one request and does not send the restrictions; questions do.
+- The usual training time is optional and lives in `food_preferences`; absent means never asked
+  and behaves like `varies`. It is a preference: it gives way to restrictions, the goal and a
+  better plate, and never makes a day impossible. It is sent when composing (`TRAINING_RULES`)
+  and in questions, as the meals before and after: without it the real model answered "what do
+  I eat before training?" in general terms and ignored the plan.
+- Lactose alone keeps the dairy sold without it, named by `foodNameFor` ("… sem lactose") and
+  with the ordinary nutrients. A milk allergy always removes all dairy, those included.
+- Only energy and protein are goals. Carbohydrates and fat (`energyMacros`) guide how a day is
+  composed and are shown beside it, but a person's own change is never flagged for them.
+- "Registar no diário" logs one meal of the saved plan, today only. The submission id comes from
+  the date and the meal, so a retry, a stale tab or a recomposed day cannot log it twice.
+  Changing the plan never touches the diary.
+- A meal with anything in today's diary counts as eaten, whatever its origin: the real food
+  replaces the planned one in the totals. `adjustToEaten` then moves only the other meals,
+  between 70 % and 130 % of the usual plan, and is saved in `today_plan` for that Lisbon day
+  only. Never suggest skipping a meal or making up for it the next day. An unknown value is
+  left out and announced, never shown as 0.
+- "Não gosto" uses `avoidFood`, which changes one food: replacing the whole list from a stale
+  tab could erase an allergy.
+- In free answers restrictions rest on the prompt. `forbidden-words.ts` drops suggestions that
+  name a forbidden food and the screen shows a reminder; neither is proof. Never call a food
+  safe, and tell people to check labels whenever they have a restriction or avoid any food.
+- "Sim" to the health question deletes the profile, the restrictions and the saved day.
+- The rules were written and reviewed by AI agents. Never state or imply, in the app or in
+  the docs, that a registered nutritionist validated them.

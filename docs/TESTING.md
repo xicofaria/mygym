@@ -46,6 +46,10 @@
   index on `workout_template_exercises.exercise_id` that `selectableExercises` reads. Test the
   upgrade from 0016 with private exercises of the same names: they keep every value, and
   legacy common entries stand in for the new ones.
+- Migration 0018 only creates `nutrition_profiles` and `meal_plans` (with today's version). Test the upgrade from 0017
+  on a populated database: nothing else changes, and deleting an account removes both.
+- `tests/fixtures/reviewed-allergens.json` is the independent allergen review. A failure there
+  means an allergen was removed from a food: fix the table, not the fixture.
 - Next/eslint-config-next 16.5.3, postcss 8.5.35, esbuild >=0.28.2 and sharp
   0.35.6 resolve the audited dependency findings; the sharp override tracks the
   libheif/librsvg advisories reached through Next's optional image optimizer and

@@ -104,3 +104,15 @@ Encontrados na mesma revisão, fora da lista acima:
 
 ## Não mexer (os revisores elogiaram)
 Alimentos frequentes num toque com «Anular», lista de Treinos, pesquisa de exercícios, «Última vez», cardio sem repetições, recuperação de rascunhos, tendência do peso em cor neutra.
+
+## Testes da 1.3.0 com contas inventadas (27/12/2026)
+
+Feitos por dois agentes de IA, no papel de personal trainer e de nutricionista. O que ficou por fazer:
+
+- [ ] «Peixe-espada» mostra espadarte, que é outro peixe, sem dizer que não o temos.
+- [ ] No diário, lembrar as alergias marcadas ao registar um alimento que as pode ter.
+- [ ] Em «Ajustar o dia» por excesso, cortar o azeite antes da batata ou do arroz.
+- [ ] Pequenos-almoços mais habituais para quem não pode comer pão nem laticínios.
+- [ ] Juntar skyr, proteína em pó e pastel de nata aos alimentos comuns.
+- [ ] Sugerir subir a carga quando todas as séries saem como planeado.
+- [ ] Confirmar com a IA real a última correção do pedido «mais proteína».

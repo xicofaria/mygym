@@ -52,15 +52,25 @@ Mais pormenores: [máquinas](docs/AI_RECOGNITION.md) e [alimentos](docs/CALORIES
 
 ## Nutrição
 
-- **Alimentos comuns:** 114 alimentos com a porção habitual, sem criar o produto.
+- **Alimentos comuns:** mais de 800 alimentos com a porção habitual, sem criar o produto.
 - **Diário por refeição**, com calorias, proteína, hidratos e gorduras do dia.
 - **Metas** de energia e de proteína, em gramas ou por quilo de peso. Abaixo de
   1200 kcal a app pede confirmação; o mínimo é 800 kcal.
 - **Registo rápido:** os alimentos frequentes entram num toque, com «Anular».
 - **Produtos:** os teus, ou do Open Food Facts por nome e código de barras.
 - **Evolução** por semana e mês, com a média dos dias terminados.
+- **Nutricionista IA:** dizes se queres perder peso, ganhar músculo ou ganhar peso, e a
+  tua meta. A app calcula as calorias, a proteína, os hidratos e as gorduras por dia; as
+  calorias e a proteína só passam a ser a tua meta se aceitares. Depois podes fazer perguntas ou pedir a revisão dos últimos 14 dias.
+- **Plano alimentar:** a IA escolhe um dia de refeições à medida da meta, sem os alimentos a
+  que és alérgico ou que não queres. Se disseres quando costumas treinar, mostra o que comer
+  antes e depois. Trocas alimentos e mudas quantidades à mão, ou pedes a mudança por
+  palavras. Registas cada refeição no diário num toque; se comeste outra coisa, o plano de
+  hoje conta com isso.
 
-A app não calcula as tuas necessidades nem recomenda dietas.
+O plano é uma estimativa para adultos saudáveis, calculada por
+[regras documentadas](docs/NUTRITION_PLAN.md) que nenhum nutricionista validou. A IA
+explica, não altera a meta, e não substitui um profissional de saúde.
 
 ## Treino e corpo
 

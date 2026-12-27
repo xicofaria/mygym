@@ -5,7 +5,7 @@ import { loseResponse, resend } from "./lost-response";
 // Every test uses its own new account, so nothing reaches the shared seed data.
 test.use({ viewport: { width: 390, height: 844 } });
 
-const RICE = "Arroz branco, cozido sem sal";
+const RICE = "Arroz branco cozido";
 const owner = "user_id = (SELECT id FROM users WHERE email = ?)";
 const products = (email: string) =>
   queryE2e(`SELECT name, nutrients, json_extract(details, '$.baseFood') AS base FROM food_products WHERE ${owner} ORDER BY id`, [email]);
@@ -25,7 +25,7 @@ test("conta nova: pesquisar arroz, registar, repetir sem duplicar o produto e ed
   await page.goto("/calories");
   await search(page, "arroz");
   const rice = region(page, "Alimentos comuns").getByRole("button", { name: RICE });
-  await expect(rice).toContainText(/1 porção, 150\sg · 218\skcal/);
+  await expect(rice).toContainText(/1 porção, 150\sg\s*218\skcal/);
   await expect(page.locator("body")).not.toContainText(/ciqual|anses/i);
 
   // Choosing and closing leaves nothing behind.
@@ -70,13 +70,13 @@ test("resposta perdida e pedidos simultâneos criam um só produto; valores e no
   const email = await registerFreshAccount(page);
   await page.goto("/calories");
   await search(page, "pao");
-  await region(page, "Alimentos comuns").getByRole("button", { name: "Pão (média de vários tipos)" }).click();
+  await region(page, "Alimentos comuns").getByRole("button", { name: /^Pão\s*1 pão/ }).click();
   await expect(sheet(page)).toContainText(/1 porção = 1 pão, 50\sg\./);
   const request = await loseResponse(page, () => save(page).click());
   await expect(sheet(page).getByRole("alert").first()).toContainText("Sem ligação.");
   await save(page).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(article(page, "Pão (média de vários tipos)")).toContainText(/1 pão · 50\sg/);
+  await expect(article(page, "Pão")).toContainText(/1 pão · 50\sg/);
   expect(await entries(email)).toHaveLength(1);
   expect(await products(email)).toHaveLength(1);
 
@@ -96,14 +96,42 @@ test("resposta perdida e pedidos simultâneos criam um só produto; valores e no
   expect(await entries(email)).toHaveLength(6);
 });
 
+test("uma pesquisa larga começa curta, e «Ver mais» mostra o resto", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/calories");
+  await search(page, "queijo");
+  const common = region(page, "Alimentos comuns");
+  await expect(common.getByRole("listitem")).toHaveCount(20);
+  await common.getByRole("button", { name: /^Ver mais \d+$/ }).click();
+  expect(await common.getByRole("listitem").count()).toBeGreaterThan(40);
+  await sheet(page).getByRole("searchbox", { name: "Pesquisar alimentos", exact: true }).fill("pizza");
+  await expect(common.getByRole("button", { name: /^Pizza margherita/ })).toBeVisible();
+  await expect(common.getByRole("button", { name: /^Ver mais/ })).toHaveCount(0);
+});
+
+test("um prato que não existe diz-se, e cria-se dali; alimentos ditos juntos continuam a separar-se", async ({ page }) => {
+  await registerFreshAccount(page);
+  await page.goto("/calories");
+  await search(page, "francesinha");
+  const field = sheet(page).getByRole("searchbox", { name: "Pesquisar alimentos", exact: true });
+  await expect(sheet(page).getByRole("status")).toHaveText("Não temos «francesinha». Tira uma foto ao prato ou escreve os valores.");
+  await field.fill("pastel de nata");
+  await expect(sheet(page).getByRole("status")).toHaveText("Não temos «pastel de nata». Podes criar, ou escolher algo parecido em baixo.");
+  await field.fill("pão com queijo");
+  await expect(sheet(page).getByRole("status")).toHaveText("Regista cada alimento de «pão com queijo» à parte.");
+  await field.fill("francesinha");
+  await sheet(page).getByRole("button", { name: "Criar ou fotografar", exact: true }).click();
+  await expect(page.getByLabel("Nome do alimento", { exact: true })).toHaveValue("francesinha");
+});
+
 test("energia calculada aparece como estimativa; editar o produto torna-o só da pessoa, sem aviso de kJ", async ({ page }) => {
   const email = await registerFreshAccount(page);
   await page.goto("/calories");
   await search(page, "amendoas");
-  await expect(region(page, "Alimentos comuns").getByRole("button", { name: "Amêndoas com pele" })).toContainText("estimativa");
-  await region(page, "Alimentos comuns").getByRole("button", { name: "Amêndoas com pele" }).click();
+  await expect(region(page, "Alimentos comuns").getByRole("button", { name: /^Amêndoas\s*1 punhado/ })).toContainText("estimativa");
+  await region(page, "Alimentos comuns").getByRole("button", { name: /^Amêndoas\s*1 punhado/ }).click();
   await save(page).click();
-  await expect(article(page, "Amêndoas com pele")).toContainText("estimativa");
+  await expect(article(page, "Amêndoas")).toContainText("estimativa");
   await search(page, "vinho");
   await region(page, "Alimentos comuns").getByRole("button", { name: "Vinho tinto" }).click();
   await save(page).click();

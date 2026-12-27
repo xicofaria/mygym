@@ -1,12 +1,18 @@
 "use server";
 
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { calorieGoals, foodDays, foodEntries, foodProducts } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
-import { baseFoodProduct, findBaseFood, type BaseFood } from "@/lib/base-foods";
+import { findBaseFood } from "@/lib/base-foods";
+import {
+  completeDayAgain,
+  ownBaseFood,
+  reopenDay,
+  type Transaction,
+} from "@/lib/food-diary-writes";
 import {
   emptyProductDetails,
   applyDiaryPortion,
@@ -83,8 +89,6 @@ export async function archiveFoodProduct(id: unknown) {
   refresh();
   return { error: null };
 }
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 function findActiveProduct(tx: Transaction, userId: number, id: number) {
   return tx
     .select()
@@ -96,36 +100,6 @@ function findActiveProduct(tx: Transaction, userId: number, id: number) {
         eq(foodProducts.archived, false),
       ),
     )
-    .get();
-}
-
-/**
- * The account's copy of a built-in food, created the first time it is logged.
- * Write transactions run one at a time, so two at once cannot both create it.
- */
-async function ownBaseFood(tx: Transaction, userId: number, food: BaseFood) {
-  const existing = await tx
-    .select()
-    .from(foodProducts)
-    .where(
-      and(
-        eq(foodProducts.userId, userId),
-        eq(foodProducts.archived, false),
-        sql`json_extract(${foodProducts.details}, '$.baseFood') = ${food.slug}`,
-      ),
-    )
-    .get();
-  if (existing) return existing;
-  const { nutrients, details, ...fields } = baseFoodProduct(food);
-  return tx
-    .insert(foodProducts)
-    .values({
-      ...fields,
-      userId,
-      nutrients: JSON.stringify(nutrients),
-      details: JSON.stringify(details),
-    })
-    .returning()
     .get();
 }
 
@@ -154,23 +128,6 @@ async function findSubmitted(
       ),
     )
     .get();
-}
-
-/** Any change to a day invalidates its completion. True when it was completed. */
-async function reopenDay(tx: Transaction, userId: number, date: string) {
-  const day = await tx
-    .select({ completed: foodDays.completed })
-    .from(foodDays)
-    .where(and(eq(foodDays.userId, userId), eq(foodDays.date, date)))
-    .get();
-  await tx
-    .insert(foodDays)
-    .values({ userId, date, completed: false })
-    .onConflictDoUpdate({
-      target: [foodDays.userId, foodDays.date],
-      set: { completed: false },
-    });
-  return day?.completed ?? false;
 }
 
 async function removeEntry(tx: Transaction, userId: number, id: number) {
@@ -355,24 +312,8 @@ export async function undoFoodEntry(input: unknown) {
   const { id, completeDay } = parsed.data;
   await db.transaction(async (tx) => {
     const removed = await removeEntry(tx, user.id, id);
-    if (!removed || !completeDay) return;
-    const other = await tx
-      .select({ id: foodEntries.id })
-      .from(foodEntries)
-      .where(
-        and(
-          eq(foodEntries.userId, user.id),
-          eq(foodEntries.date, removed.date),
-        ),
-      )
-      .get();
-    if (other)
-      await tx
-        .update(foodDays)
-        .set({ completed: true })
-        .where(
-          and(eq(foodDays.userId, user.id), eq(foodDays.date, removed.date)),
-        );
+    if (removed && completeDay)
+      await completeDayAgain(tx, user.id, removed.date);
   });
   refresh();
   return { error: null };

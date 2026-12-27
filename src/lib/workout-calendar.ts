@@ -141,7 +141,8 @@ export function buildWorkoutCalendar(
     calendarWeeks.push({
       startDate: dateKey(weekStart),
       monthStart:
-        weekIndex === 0 ? days[0]?.date ?? null : (firstOfMonth?.date ?? null),
+        // The month that starts in the first week wins, or its name would never show.
+        firstOfMonth?.date ?? (weekIndex === 0 ? (days[0]?.date ?? null) : null),
       days,
     });
   }

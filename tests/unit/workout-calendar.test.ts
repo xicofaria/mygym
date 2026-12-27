@@ -53,6 +53,12 @@ test("builds Monday-based weeks and counts only visible, non-future workouts", (
   assert.equal(calendar.weeks[1]?.monthStart, "2026-08-01");
 });
 
+test("a month that starts in the first week is named", () => {
+  const calendar = buildWorkoutCalendar([], new Date("2026-01-14T12:00:00Z"), 3);
+  assert.equal(calendar.weeks[0]?.startDate, "2025-12-29");
+  assert.equal(calendar.weeks[0]?.monthStart, "2026-01-01");
+});
+
 test("caps visual intensity at four workouts", () => {
   const date = dateFromKey("2026-07-29");
   const calendar = buildWorkoutCalendar(
