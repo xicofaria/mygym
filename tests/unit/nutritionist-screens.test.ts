@@ -220,8 +220,8 @@ test("only one notice, and arriving is not a swing of the scale", () => {
 
 test("going back is one screen at a time and keeps what was typed", () => {
   const start = initialScreenState(draftFrom(null, measures(81.7), TODAY), false);
-  let state = screenReducer(start, { type: "answer", excluded: false });
-  state = screenReducer(state, { type: "edit", change: { targetWeightKg: "75" } });
+  assert.equal(start.screen, "form");
+  let state = screenReducer(start, { type: "edit", change: { targetWeightKg: "75" } });
   const values = nutritionProfileInputSchema.parse(
     draftInput(draftFrom(profile, measures(81.7), TODAY)),
   );
@@ -232,9 +232,5 @@ test("going back is one screen at a time and keeps what was typed", () => {
   assert.equal(state.screen, "form");
   assert.equal(state.draft.targetWeightKg, "75");
   assert.equal(state.draft.pace, "standard");
-  state = screenReducer(state, { type: "back" });
-  assert.equal(state.screen, "health");
-  state = screenReducer(state, { type: "answer", excluded: true });
-  assert.equal(state.screen, "stop");
-  assert.equal(state.draft.targetWeightKg, "75");
+  assert.equal(state.dirty, true);
 });

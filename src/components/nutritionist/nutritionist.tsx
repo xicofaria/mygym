@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useReducer, useRef } from "react";
-import { deleteNutritionProfile } from "@/app/(app)/calories/nutricionista/actions";
 import { MEALS_HREF } from "@/components/calories/add-request";
 import { useSheetHistory } from "@/components/calories/use-sheet-history";
 import { useUnsavedGuard } from "@/components/calories/use-unsaved-guard";
@@ -14,15 +13,17 @@ import { planInputFor } from "@/lib/nutrition-profile-input";
 import { NUTRITIONIST_NAME } from "@/lib/nutritionist-contract";
 import type { NutritionistPageData } from "@/lib/nutritionist-queries";
 import { showToast } from "@/lib/toast";
-import { useAction } from "@/lib/use-action";
 import { BackAction } from "./back-action";
-import { HealthQuestion, NoPlan } from "./health-question";
 import { HomeScreen } from "./home-screen";
 import { PlanPreview } from "./plan-preview";
 import { refusalOf } from "./plan-text";
 import { draftFrom } from "./profile-draft";
 import { ProfileForm } from "./profile-form";
-import { initialScreenState, screenReducer } from "./screen-state";
+import {
+  initialScreenState,
+  screenReducer,
+  type ScreenAction,
+} from "./screen-state";
 
 const LEAVE = "Sair e descartar o que escreveste?";
 
@@ -54,31 +55,32 @@ export function Nutritionist({
   );
   const { draft, values, refusal } = state;
   // Forgotten in another tab: without a profile there is no plan to show.
-  const screen = state.screen === "home" && !profile ? "health" : state.screen;
-  const forget = useAction(
-    "O plano anterior não foi apagado: muda a resposta e tenta novamente.",
-  );
+  const screen = state.screen === "home" && !profile ? "form" : state.screen;
 
   // One entry serves every step over the first screen: a step that is not the
   // last one "stays", which the hook turns into a new entry.
   const history = useSheetHistory(() => {
-    if (screen === "health") {
+    // Under a remade form is the plan in force; a first form is the page itself.
+    if (screen === "form") {
       if (state.dirty && !window.confirm(LEAVE)) return false;
       dispatch({ type: "home" });
       return true;
     }
     dispatch({ type: "back" });
-    // Under the form is the health question, and under it the plan when remade.
-    return screen === "form" && !profile;
+    return !profile;
   });
-  const atRoot =
-    screen === "home" || screen === "stop" || (screen === "health" && !profile);
+  const atRoot = screen === "home" || (screen === "form" && !profile);
+
+  /** From the plan to the form, which has no entry of its own the first time. */
+  function toForm(action: ScreenAction) {
+    if (profile) dispatch(action);
+    else void history.leave().then(() => dispatch(action));
+  }
 
   const dirtyRef = useRef(false);
   useEffect(() => {
-    // Nobody who was just told to seek help is asked to confirm a phone call.
-    dirtyRef.current = state.dirty && screen !== "stop";
-  }, [state.dirty, screen]);
+    dirtyRef.current = state.dirty;
+  }, [state.dirty]);
   useUnsavedGuard(dirtyRef, LEAVE);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -94,21 +96,12 @@ export function Nutritionist({
     return () => cancelAnimationFrame(frame);
   }, [screen]);
 
-  function answerHealth(excluded: boolean) {
-    dispatch({ type: "answer", excluded });
-    if (!excluded) history.enter();
-    // Otherwise the next visit would open on the plan, with the AI below it.
-    // The entry goes first: the router drops what is pending when history moves.
-    else if (profile)
-      void history.leave().then(() => forget.run(deleteNutritionProfile));
-  }
-
   function finish() {
     // The entry goes first: the router drops a refresh that history interrupts.
     void history.leave().then(() => {
       // Next's own `popstate` listener may still have to run.
       setTimeout(() =>
-        // Together, or a first goal would flash the health question again.
+        // Together, or a first goal would flash the empty form again.
         startTransition(() => {
           dispatch({ type: "saved" });
           // The goal is only half of what the person came for.
@@ -160,19 +153,10 @@ export function Nutritionist({
             }}
           />
         )}
-        {screen === "health" && (
-          <HealthQuestion firstVisit={!profile} onAnswer={answerHealth} />
-        )}
-        {screen === "stop" && (
-          <NoPlan
-            hasGoal={goal !== null}
-            error={forget.error}
-            onChangeAnswer={() => {
-              // Still there when it could not be deleted.
-              if (profile) history.enter();
-              dispatch({ type: "ask-health" });
-            }}
-          />
+        {screen === "form" && !profile && (
+          <p className="text-sm">
+            Dizes a tua meta e fazemos o teu plano alimentar.
+          </p>
         )}
         {screen === "form" && (
           <ProfileForm
@@ -183,7 +167,10 @@ export function Nutritionist({
             todayKey={todayKey}
             onEdit={(change) => dispatch({ type: "edit", change })}
             onRefuse={(reason) => dispatch({ type: "refuse", refusal: reason })}
-            onPlan={(form) => dispatch({ type: "show-plan", values: form })}
+            onPlan={(form) => {
+              if (!profile) history.enter();
+              dispatch({ type: "show-plan", values: form });
+            }}
           />
         )}
         {screen === "plan" && values && plan && (
@@ -195,9 +182,9 @@ export function Nutritionist({
             onPace={(pace) => dispatch({ type: "pace", pace })}
             onRevise={(revised) => dispatch({ type: "revise", plan: revised })}
             onRefuse={(reason) =>
-              dispatch({ type: "refuse", refusal: refusalOf(reason, values) })
+              toForm({ type: "refuse", refusal: refusalOf(reason, values) })
             }
-            onEdit={() => dispatch({ type: "back" })}
+            onEdit={() => toForm({ type: "back" })}
             onSaved={finish}
           />
         )}

@@ -64,10 +64,7 @@ export function PlanPreview({
         });
         if (result.error === null) return result;
         if (result.reason === "plan_changed") onRevise(result.plan);
-        else if (
-          result.reason !== "invalid" &&
-          result.reason !== "health_exclusion"
-        )
+        else if (result.reason !== "invalid")
           onRefuse(result.reason);
         return result;
       },
