@@ -1,8 +1,10 @@
 import type { foodEntries, foodProducts } from "@/db/schema";
+import { findBaseFood } from "./base-foods";
 import {
   emptyProductDetails,
   entrySnapshotSchema,
   productSchema,
+  type EntrySnapshot,
   type FoodEntry,
 } from "./nutrition";
 
@@ -18,13 +20,28 @@ type ProductRow = Pick<
   | "imageUrl"
 >;
 
+const LACTOSE_FREE = " sem lactose";
+
+/**
+ * A built-in food reads as it is called today, so that a name corrected in the list is
+ * also corrected in what was already logged. One edited by the person has no `baseFood`.
+ */
+function withCurrentName<T extends Pick<EntrySnapshot, "name" | "details">>(food: T): T {
+  const name = findBaseFood(food.details.baseFood ?? "")?.name;
+  if (!name) return food;
+  // Chosen when it was logged: the list only has the ordinary dairy.
+  return food.name.endsWith(LACTOSE_FREE) ? food : { ...food, name };
+}
+
 /** Validated product from its stored row; anything else in the row is dropped. */
 export function storedProduct(row: ProductRow) {
-  return productSchema.parse({
-    ...row,
-    nutrients: JSON.parse(row.nutrients),
-    details: { ...emptyProductDetails, ...JSON.parse(row.details) },
-  });
+  return withCurrentName(
+    productSchema.parse({
+      ...row,
+      nutrients: JSON.parse(row.nutrients),
+      details: { ...emptyProductDetails, ...JSON.parse(row.details) },
+    }),
+  );
 }
 
 /**
@@ -58,6 +75,6 @@ export function storedEntry(
     date: row.date,
     meal: row.meal,
     quantity: row.quantity,
-    snapshot: entrySnapshotSchema.parse(JSON.parse(row.snapshot)),
+    snapshot: withCurrentName(entrySnapshotSchema.parse(JSON.parse(row.snapshot))),
   };
 }

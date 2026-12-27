@@ -8,6 +8,12 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import { MEASURES } from "../lib/exercise-measure";
+import {
+  ACTIVITY_LEVELS,
+  OBJECTIVES,
+  PACES,
+  SEXES,
+} from "../lib/nutrition-plan-types";
 
 /**
  * Data model for private accounts with a common exercise catalogue.
@@ -487,3 +493,51 @@ export const foodDays = sqliteTable(
     uniqueIndex("food_days_user_date_unique").on(table.userId, table.date),
   ],
 );
+
+/**
+ * What the nutrition plan is calculated from, one row per account. Weight, height
+ * and body fat stay in `body_metrics`; the accepted numbers in `calorie_goals`.
+ */
+export const nutritionProfiles = sqliteTable("nutrition_profiles", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** Only because the energy equations differ. */
+  sex: text("sex", { enum: SEXES }).notNull(),
+  /** `YYYY-MM-DD`: an age would silently go out of date. */
+  birthDate: text("birth_date").notNull(),
+  activity: text("activity", { enum: ACTIVITY_LEVELS }).notNull(),
+  objective: text("objective", { enum: OBJECTIVES }).notNull(),
+  pace: text("pace", { enum: PACES }).notNull(),
+  targetWeightKg: real("target_weight_kg").notNull(),
+  /**
+   * `FoodPreferences` as JSON, with the usual training time when answered. Null
+   * until asked, which is not "no allergies".
+   */
+  foodPreferences: text("food_preferences"),
+  updatedAt: integer("updated_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+});
+
+/** The day of meals in use, one per account; a new one replaces it. */
+export const mealPlans = sqliteTable("meal_plans", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** `MealPlan` as JSON: slugs and grams only, nutrients come from the catalogue. */
+  plan: text("plan").notNull(),
+  /**
+   * The day as adjusted to what was really eaten, only valid on `todayKey`: a
+   * pizza today must not change what is proposed tomorrow.
+   */
+  todayPlan: text("today_plan"),
+  todayKey: text("today_key"),
+  updatedAt: integer("updated_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+});

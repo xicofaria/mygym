@@ -57,14 +57,14 @@ export function AddFoodSheet({
   const { editing } = draft;
   const ready = Boolean(derived.chosen);
   // The search field is not focused on opening: its keyboard would cover the
-  // one-tap list. A new quantity is the only thing left to type, so that one is.
+  // one-tap list. Nor is a quantity that already has the usual portion: the
+  // keyboard would cover the button that logs it.
   useEffect(() => {
     if (!step) return;
-    if (step === "quantity" && ready && !editing) {
+    if (step === "quantity" && ready && !quantityRef.current?.value)
       quantityRef.current?.focus();
-      quantityRef.current?.select();
-    } else titleRef.current?.focus();
-  }, [step, ready, editing]);
+    else titleRef.current?.focus();
+  }, [step, ready]);
 
   return (
     <BottomSheet

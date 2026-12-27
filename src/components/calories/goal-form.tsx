@@ -24,6 +24,11 @@ import {
   proteinGrams,
   type ReferenceWeight,
 } from "@/lib/protein-goal";
+import { NUTRITIONIST_NAME } from "@/lib/nutritionist-contract";
+
+/** The feature's name in the middle of a sentence. */
+const NUTRITIONIST_INLINE =
+  NUTRITIONIST_NAME[0].toLowerCase() + NUTRITIONIST_NAME.slice(1);
 
 type ProteinMode = NonNullable<GoalInput["protein"]>["mode"];
 
@@ -197,8 +202,11 @@ export function GoalForm({
           </label>
           {errorText("kcal")}
           <p className="mt-1 text-xs text-zinc-500">
-            Não sabes que número pôr? Regista uma semana normal sem meta e usa a
-            média como ponto de partida.
+            Não sabes que número pôr? Pede ao{" "}
+            <Link href="/calories/nutricionista" className="underline">
+              {NUTRITIONIST_INLINE}
+            </Link>
+            .
           </p>
         </div>
         <div>

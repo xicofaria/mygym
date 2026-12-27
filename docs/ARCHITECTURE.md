@@ -59,6 +59,23 @@ cartões se há IA e quantas análises restam; os pedidos passam por `requestAna
 `ai-thinking.tsx`. Na identificação de máquinas, a revisão e criação do exercício
 sugerido pela IA é `suggested-exercise-form.tsx`, que chama `createExercise` via `useAction`.
 
+**Nutricionista IA.** `/calories/nutricionista` junta um cálculo sem IA e perguntas à IA.
+`nutrition-plan.ts` calcula o plano no browser e no servidor; `nutrition-profile-input.ts`
+valida o formulário; `nutritionist-queries.ts` lê o perfil e os dados do pedido;
+`nutritionist-advice.ts` monta o pedido e valida a resposta, com o transporte de
+`vision-request.ts`; `nutritionist-referral.ts` guarda os textos fixos de segurança. O que o
+browser precisa de conhecer está em `nutritionist-contract.ts`.
+
+As refeições vivem em `/calories/nutricionista/refeicoes`. `meal-food-traits.ts` diz os
+alergénios, o papel e as porções de cada alimento base; `meal-plan.ts` filtra, acerta
+quantidades e propõe trocas, no browser e no servidor; `meal-plan-ai.ts` pede à IA só a
+escolha dos alimentos; `meal-plan-input.ts` valida o que entra; `meal-actions.ts` guarda.
+`forbidden-words.ts` retira das respostas livres as sugestões com alimentos proibidos.
+`plan-meal-log.ts` passa uma refeição guardada para o diário, com as escritas partilhadas de
+`food-diary-writes.ts`. `eaten-meals.ts` lê o que já se comeu hoje e `meal-plan-store.ts` guarda
+o plano normal e a versão só de hoje. `nutritionist-plan-change.ts` transforma a resposta a uma
+pergunta numa proposta de mudança, que só é guardada quando a pessoa aceita.
+
 **Numbers, dates and plurals.** Everything shown to people goes through
 `src/lib/format.ts`: `fmtKg`/`fmtVolume`/`fmtKcal`/`fmtUnit`/`fmtNumber`, `fmtSet`
 ("62,5 kg × 8"), `fmtDate` and friends, and `plural`. Prefilled decimal fields use

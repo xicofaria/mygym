@@ -29,8 +29,8 @@ identificados. Não confundir zero com ausência de informação. Num alimento c
 ## Metas e cálculos
 
 - A pessoa define a sua meta calórica e uma margem percentual (0–30%).
-  A app não calcula necessidades energéticas nem recomenda uma dieta: a ajuda junto
-  do campo sugere registar uma semana sem meta e partir da média.
+  Quem não sabe que número pôr pode usar o **Nutricionista IA**, que calcula um plano e o
+  aplica como meta só depois de aceite. Cálculo: [NUTRITION_PLAN.md](NUTRITION_PLAN.md).
 - O mínimo é 800 kcal, também no servidor. Abaixo de 1200, o formulário pergunta antes
   de guardar («Rever meta» / «Guardar mesmo assim»). Metas antigas mais baixas
   continuam a ler-se, mas não se podem voltar a guardar. Acima de 5000, pergunta se o
@@ -107,8 +107,8 @@ Escolher uma fotografia nova descarta a análise anterior — correspondências,
 proveniência e a caixa de revisão — para que nunca se guarde a tabela de uma
 imagem com a fotografia de outra. Escolher a fotografia leva o ecrã até ao aviso e ao
 botão de analisar; um erro da análise aparece junto dele, não no fim do formulário. O aviso antes de analisar diz
-que nome, marca e código de barras seguem para o
-Open Food Facts.
+que a foto é enviada à IA e que as próximas seguem logo que são escolhidas; não
+menciona a pesquisa no Open Food Facts.
 
 O modo rótulo pede apenas dados legíveis e admite ausência de correspondência.
 Se a foto só mostrar a frente da embalagem, pode pedir uma foto da tabela.
@@ -276,9 +276,19 @@ precisão visual da IA.
 
 ## Alimentos base
 
-`src/lib/base-foods.ts` tem 114 alimentos comuns, só de leitura e iguais para todas as
+`src/lib/base-foods.ts` tem 831 alimentos comuns, só de leitura e iguais para todas as
 contas, com valores por 100 g de parte edível. Aparecem em **Alimentos comuns** ao
-pesquisar em «Adicionar comida», mesmo sem produtos próprios.
+pesquisar em «Adicionar comida», mesmo sem produtos próprios. Há dois grupos:
+
+- 117 em `base-food-list.ts`, com alergénios revistos: são os únicos que podem entrar num
+  plano alimentar. Na pesquisa aparecem primeiro.
+- 714 em `diary-food-list.ts`, só para pesquisar e registar. Ninguém reviu os seus alergénios.
+  Para um deles passar a entrar no plano, muda de ficheiro e ganha uma linha em
+  `meal-food-traits.ts`.
+
+A pesquisa aceita plurais e mostra primeiro o próprio alimento, depois as suas variedades e no
+fim os substitutos vegetais. Mostra os primeiros 20 alimentos comuns; «Ver mais» mostra os
+restantes.
 
 - Escolher um prepara 1 porção habitual («1 pão, 50 g»); pode mudar-se o número de
   porções ou registar em gramas. Fechar sem registar não guarda nada.
@@ -301,6 +311,8 @@ pesquisar em «Adicionar comida», mesmo sem produtos próprios.
 - **Versão:** a Anses publicou a CIQUAL 2025, que substitui esta. O repositório
   oficial estava em manutenção na data da consulta e não foi possível confirmar a
   licença nem descarregar os dados; fica por atualizar.
+- **Edição mais recente:** os valores do pão sem glúten e das tortitas de arroz e de milho foram
+  lidos em <https://ciqual.anses.fr> a 2026-12-27 e estão em `base-food-nutrients-newer.json`; o gerador não lhes toca.
 - **Outras fontes:** as condições da tabela portuguesa (INSA/PortFIR) não puderam ser
   confirmadas (sítio inacessível), por isso não foi usada. A USDA FoodData Central é
   CC0, mas os hidratos incluem a fibra, ao contrário dos rótulos europeus.
@@ -317,6 +329,29 @@ O que é da fonte está em `base-food-nutrients.json`, com o código e o nome or
 O que é escolha nossa está em `base-food-list.ts`: nomes, sinónimos e porções caseiras,
 que são pesos aproximados. A CIQUAL não dá densidades, por isso as bebidas também
 estão em gramas.
+
+Os nomes são os que se dizem à mesa ou no supermercado, sem vírgulas. «Cozido»,
+«grelhado», «assado» ou «cru» só ficam quando mudam o peso ou as kcal: arroz, massa,
+batata, leguminosas secas, carne e peixe. O que o nome não diz e a fonte mediu:
+
+| Nome na app | O que a fonte mediu |
+| --- | --- |
+| Atum ao natural, Atum em óleo, Sardinhas em azeite, Milho doce | de lata, sem o líquido; o óleo do atum é de girassol |
+| Peito de frango grelhado | sem pele, cozinhado, sem indicar como |
+| Bife de peru grelhado | assado no forno |
+| Pescada cozida | estufada: tem um pouco mais de gordura do que a cozida em água |
+| Sardinhas assadas | grelhadas |
+| Frango assado | com pele; sem ela tem menos kcal |
+| Lombo de porco assado | porco assado, sem indicar a peça; tem 4,3 g de gordura por 100 g |
+| Carne picada magra de vaca | 10% de gordura, antes de cozinhar |
+| Pão de centeio | centeio e trigo |
+| Ovo, Clara de ovo | crus; o ovo cozido tem quase as mesmas kcal |
+| Brócolos, Couve, Espinafres, Curgete, Abóbora, Feijão-verde, Ervilhas, Favas | cozidos |
+| Uvas | brancas |
+| Puré de batata | com leite e manteiga |
+| Refrigerante de cola com açúcar | cola comum, sem marca |
+
+Um produto já registado mantém o nome com que foi guardado.
 
 Para regenerar os nutrientes depois de mudar a lista:
 

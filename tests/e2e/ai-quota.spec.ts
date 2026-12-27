@@ -11,7 +11,7 @@ const choose = (page: Page, label: string) =>
     .getByLabel(label)
     .setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: photo });
 const left = (count: number) =>
-  `${count === 1 ? "Resta 1 análise" : `Restam ${count} análises`} por IA hoje, para máquinas e alimentos.`;
+  `${count === 1 ? "Resta 1 pedido" : `Restam ${count} pedidos`} à IA hoje.`;
 
 async function setAttempts(email: string, attempts: number) {
   const day = new Intl.DateTimeFormat("en-CA", {
@@ -50,7 +50,7 @@ test("as análises que restam só aparecem quando são poucas e contam para máq
   await openPhotoCard(page);
   const machine = page.getByRole("region", { name: "Identificação por fotografia" });
   await expect(machine).toBeVisible();
-  await expect(machine.getByText("por IA hoje")).toHaveCount(0);
+  await expect(machine.getByText("à IA hoje")).toHaveCount(0);
   await choose(page, "Escolher fotografia da máquina");
   await machine.getByRole("button", { name: "Analisar fotografia" }).click();
   await expect(machine.getByText(left(5), { exact: true })).toBeVisible();
@@ -81,7 +81,7 @@ test("as análises que restam só aparecem quando são poucas e contam para máq
   await analyze.click();
   await expect(food.getByText(left(1), { exact: true })).toBeVisible();
   await analyze.click();
-  await expect(food.getByText("Já usaste as análises por IA de hoje")).toBeVisible();
+  await expect(food.getByText("Já usaste os pedidos à IA de hoje")).toBeVisible();
   await analyze.click();
   await expect(food.getByRole("alert")).toContainText("Limite diário de IA atingido.");
 });

@@ -8,9 +8,11 @@ Autor: Anses, Agence nationale de sécurité sanitaire de l'alimentation,
 Dados: https://doi.org/10.5281/zenodo.4770202
 Licença: Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)
          https://creativecommons.org/licenses/by/4.0/
-Consulta: 2026-12-24
+Consulta: 2026-12-24 e 2026-12-27
+         Três alimentos (pão sem glúten, tortitas de arroz e de milho) foram
+         consultados na edição mais recente, em https://ciqual.anses.fr
 
-Alterações feitas neste projeto: seleção de 114 alimentos, nomes e sinónimos em
+Alterações feitas neste projeto: seleção de 831 alimentos, nomes e sinónimos em
 português, porções caseiras aproximadas, tratamento dos valores em falta e
 energia calculada nos alimentos em que a fonte não a indica. Os pormenores estão
 em docs/CALORIES.md.

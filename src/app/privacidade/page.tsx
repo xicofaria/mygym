@@ -18,6 +18,28 @@ export default function PrivacyPage() {
           catálogo são privadas da tua conta.
         </p>
         <p>
+          O nome, a marca e o código de barras lidos na fotografia de um produto
+          são pesquisados no Open Food Facts, sem dados da tua conta.
+        </p>
+        <p>
+          Se usares o Nutricionista IA, guardamos o sexo, a data de nascimento,
+          a atividade, o objetivo e a meta de peso. Se pedires um plano alimentar,
+          guardamos também as alergias, os alimentos a evitar, quando costumas
+          treinar e o teu dia de refeições. A resposta à pergunta de saúde não é
+          guardada.
+        </p>
+        <p>
+          Só enviamos dados ao fornecedor de IA depois de aceitares, e nunca o
+          teu nome nem email. Numa pergunta seguem a pergunta, a idade aproximada, o
+          objetivo, a meta, o plano de calorias, o peso, as alergias, os
+          alimentos a evitar, quando costumas treinar e a alimentação dos últimos
+          14 dias. Se tiveres um
+          plano alimentar, seguem também as refeições do plano, quais já comeste
+          hoje e os alimentos que podes comer. Para fazer o plano alimentar
+          seguem só o objetivo, a meta, quando costumas treinar e os alimentos que
+          podes comer. A app não guarda as perguntas nem as respostas.
+        </p>
+        <p>
           Não vendemos dados pessoais nem os usamos para publicidade. Fornecedores
           externos (alojamento, base de dados, email, fornecedor de IA) processam
           dados apenas para operar o serviço.

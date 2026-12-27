@@ -990,6 +990,77 @@ test("routine templates arrive empty beside existing routines and plans", async 
   });
 });
 
+test("the nutrition profile arrives empty beside existing measurements and goals", async () => {
+  await withTemporaryDatabase(async ({ url }) => {
+    const client = createClient({ url });
+    try {
+      for (let index = 0; index < 18; index += 1)
+        await client.migrate(migrationStatements(index));
+      await client.batch(
+        [
+          "INSERT INTO users (id, email, name, password_hash) VALUES (1, 'one@example.test', 'One', 'hash'), (2, 'two@example.test', 'Two', 'hash')",
+          "INSERT INTO body_metrics (id, user_id, date, weight_kg, height_cm, body_fat_pct, notes) VALUES (7, 1, 1700092800, 72.55, 168, 0, 'Em jejum'), (9, 2, 1700179200, NULL, NULL, 21.5, NULL)",
+          "INSERT INTO calorie_goals (id, user_id, effective_from, kcal, tolerance, protein_g, protein_per_kg) VALUES (5, 1, '2026-01-01', 2150.5, 7, 130, 1.8)",
+        ],
+        "write",
+      );
+      const read = async (table: string) =>
+        (await client.execute(`SELECT * FROM ${table} ORDER BY id`)).rows.map(
+          (row) => ({ ...row }),
+        );
+      const metrics = await read("body_metrics");
+      const goals = await read("calorie_goals");
+      assert.deepEqual(
+        await migrateDatabase({ url, migrationsFolder: MIGRATIONS_FOLDER }),
+        {
+          initialState: "known-without-ledger",
+          migrationsApplied: MIGRATION_COUNT - 18,
+          ledgerImported: true,
+        },
+      );
+      assert.deepEqual(await read("body_metrics"), metrics);
+      assert.deepEqual(await read("calorie_goals"), goals);
+      assert.deepEqual(await read("nutrition_profiles"), []);
+      assert.deepEqual(await read("meal_plans"), []);
+
+      const addProfile = (user: number) =>
+        client.execute(
+          `INSERT INTO nutrition_profiles (user_id, sex, birth_date, activity, objective, pace, target_weight_kg) VALUES (${user}, 'female', '1990-02-28', 'light', 'lose_fat', 'gentle', 64)`,
+        );
+      await addProfile(1);
+      await addProfile(2);
+      await assert.rejects(addProfile(1), /UNIQUE/);
+      // Null, because an account that was never asked did not say "none".
+      assert.deepEqual(
+        (await read("nutrition_profiles")).map((row) => row.food_preferences),
+        [null, null],
+      );
+      const addMeals = (user: number) =>
+        client.execute(
+          `INSERT INTO meal_plans (user_id, plan) VALUES (${user}, '{"items":[]}')`,
+        );
+      await addMeals(1);
+      await addMeals(2);
+      await assert.rejects(addMeals(1), /UNIQUE/);
+      // A day of meals starts without a version adjusted to today.
+      assert.deepEqual(
+        (await read("meal_plans")).map((row) => [row.today_plan, row.today_key]),
+        [[null, null], [null, null]],
+      );
+      await client.execute("PRAGMA foreign_keys = ON");
+      await client.execute("DELETE FROM users WHERE id = 1");
+      for (const table of ["nutrition_profiles", "meal_plans"])
+        assert.deepEqual((await read(table)).map((row) => row.user_id), [2]);
+      assert.equal(
+        (await client.execute("PRAGMA foreign_key_check")).rows.length,
+        0,
+      );
+    } finally {
+      client.close();
+    }
+  });
+});
+
 test("exige token antes de tentar contactar uma base libSQL remota", async () => {
   await assert.rejects(
     migrateDatabase({

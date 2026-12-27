@@ -77,6 +77,7 @@ Ler apenas as referências aplicáveis; os contratos da área alterada são obri
 | Treinos, decimais, séries, rascunhos, temporizador | [Contratos: Workout input](docs/DOMAIN_RULES.md#workout-input) |
 | Fotografias de máquinas, fornecedores, limites e privacidade | [Contratos: Machine photo recognition](docs/DOMAIN_RULES.md#machine-photo-recognition) e [guia de IA](docs/AI_RECOGNITION.md) |
 | Calorias, snapshots, conversões, fotografias e Open Food Facts | [Contratos: Calorie tracker](docs/DOMAIN_RULES.md#calorie-tracker) e [guia de calorias](docs/CALORIES.md) |
+| Nutricionista IA: plano, perguntas e segurança | [Contratos: AI nutritionist](docs/DOMAIN_RULES.md#ai-nutritionist) e [cálculo do plano](docs/NUTRITION_PLAN.md) |
 | Testes, migrações e dependências | [Regras de validação](docs/TESTING.md) |
 | Entrega, segurança e recuperação | [DevSecOps](docs/DEVSECOPS.md), [segurança](SECURITY.md), [backups](docs/BACKUP_RESTORE.md) |
 

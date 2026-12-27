@@ -42,25 +42,30 @@ export function Toaster() {
       {toast && (
         <div
           key={toast.id}
-          className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900"
+          className="pointer-events-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-semibold text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900"
         >
-          {!failure && (
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2.4}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m5 12.5 4.5 4.5L19 7.5" />
-            </svg>
-          )}
-          <p className="line-clamp-3 min-w-0 break-words">
-            {failure || toast.message}
-          </p>
+          {/* A long action goes under the message, which would lose its end. */}
+          <div
+            className={`flex min-w-0 items-center gap-2 ${toast.action ? "flex-[1_1_14rem]" : ""}`}
+          >
+            {!failure && (
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12.5 4.5 4.5L19 7.5" />
+              </svg>
+            )}
+            <p className="line-clamp-3 min-w-0 break-words">
+              {failure || toast.message}
+            </p>
+          </div>
           {toast.action && (
             <button
               type="button"

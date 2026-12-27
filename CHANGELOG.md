@@ -3,7 +3,26 @@
 O que muda para quem usa a app. Como publicar uma versão:
 [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 
-## Por publicar
+## 1.3.0 — 2026-12-27
+
+### Novo
+
+- **Nutricionista IA:** em Calorias, dizes se queres perder peso, ganhar músculo ou ganhar peso e a app calcula as calorias, a proteína, os hidratos e as gorduras de cada dia. Só passa a ser a tua meta se aceitares.
+- **Plano alimentar:** dizes as tuas alergias e o que não queres comer, e a IA faz um dia de refeições à medida da meta. Trocas alimentos e mudas quantidades sem gastar pedidos à IA. Com intolerância à lactose, propõe laticínios sem lactose; sem glúten, propõe pão sem glúten e tortitas de arroz ou milho. Confirma sempre os rótulos.
+- **Hora do treino:** dizes quando costumas treinar, e o plano mostra o que comer antes e depois.
+- **Adicionar alimento:** pesquisas um alimento e junta-lo a uma refeição do plano, ou tiras o que não queres.
+- **Pedir mudanças:** escreve o que queres, como «Troca o peixe do jantar por frango» ou «Quero mais arroz ao almoço». Vês a mudança antes de a aceitares.
+- **Registar no diário:** cada refeição do plano passa para o diário de hoje num toque, com «Anular».
+- **Comi outra coisa:** fotografas ou pesquisas o que comeste, e o plano de hoje conta com isso. Podes ajustar as refeições que faltam; amanhã volta o plano normal.
+- **Perguntas:** pede ideias ou a revisão dos últimos 14 dias. Perguntas e mudanças usam a mesma IA das fotografias e contam para o mesmo limite diário.
+
+### Melhorado
+
+- **Mais alimentos para pesquisar:** são agora mais de 800, com pratos, sopas, pizzas, sobremesas, molhos e bebidas. A pesquisa aceita plurais, como «ovos», e mostra as calorias à direita.
+- **Adicionar comida:** quando não temos um prato, a app diz como o criar ou fotografar. O teclado já não tapa «Registar consumo».
+- **Alimentos comuns:** nomes mais simples, como «Banana» em vez de «Banana, crua», e quantidades como se dizem: «2 porções», «1 copo e meio».
+- **Calendário do Início:** o nome do mês já aparece quando o mês começa na primeira semana.
+- **Fotografar alimento:** o ecrã diz que também podes fotografar o prato, e o aviso antes da primeira análise é mais curto.
 
 ## 1.2.0 — 2026-12-25
 

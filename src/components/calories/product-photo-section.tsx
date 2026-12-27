@@ -62,9 +62,8 @@ export function ProductPhotoSection({
   }, [error]);
   const privacy = (
     <>
-      Ao analisar, a IA identifica o nome, a marca e o código de barras, que
-      seguem para o Open Food Facts à procura de correspondências. Evita incluir pessoas. A foto reduzida só
-      fica no teu catálogo quando guardares o produto.
+      A foto é enviada à IA e só fica no teu catálogo se guardares o produto.
+      Evita incluir pessoas.
     </>
   );
   return (
@@ -76,7 +75,7 @@ export function ProductPhotoSection({
               regionLabel: "Preenchimento por fotografia",
               title: "Não sabes os valores nutricionais?",
               description:
-                "Fotografa o rótulo do produto. A IA preenche a tabela nutricional e tu confirmas antes de guardar.",
+                "Fotografa o que comeste ou o rótulo. A IA preenche os valores e tu confirmas antes de guardar.",
             }
           : {
               regionLabel: "Fotografia do produto",
@@ -92,8 +91,8 @@ export function ProductPhotoSection({
       >
         {available && (
           <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
-            O rótulo dá os valores mais fiáveis. Podes ignorar a IA e preencher a
-            tabela à mão nos campos abaixo.
+            Com o rótulo, os valores são mais certos. Também podes preencher tudo à
+            mão em baixo.
           </p>
         )}
         {available && consented && (
@@ -172,8 +171,7 @@ export function ProductPhotoSection({
             </label>
             {!consented && (
               <p className="my-2 text-xs text-zinc-600 dark:text-zinc-400">
-                {privacy} Só perguntamos na primeira vez: depois, cada foto é
-                analisada logo que a escolheres.
+                {privacy} As próximas são analisadas logo que as escolheres.
               </p>
             )}
             <button

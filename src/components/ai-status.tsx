@@ -44,15 +44,15 @@ export function AIStatusProvider({
   );
 }
 
-/** Says how many analyses are left, only once they are few. */
+/** Says how many requests are left, only once they are few. */
 export function AIRemaining() {
   const { available, remaining } = useAIStatus();
   if (!available || remaining > FEW_LEFT) return null;
   return (
     <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
       {remaining === 0
-        ? "Já usaste as análises por IA de hoje, para máquinas e alimentos. Amanhã há mais."
-        : `${remaining === 1 ? "Resta" : "Restam"} ${plural(remaining, "análise", "análises")} por IA hoje, para máquinas e alimentos.`}
+        ? "Já usaste os pedidos à IA de hoje. Amanhã há mais."
+        : `${remaining === 1 ? "Resta" : "Restam"} ${plural(remaining, "pedido", "pedidos")} à IA hoje.`}
     </p>
   );
 }

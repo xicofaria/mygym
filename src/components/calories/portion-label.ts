@@ -1,5 +1,6 @@
 import { findBaseFood } from "@/lib/base-foods";
 import { fmtNumber, fmtUnit } from "@/lib/format";
+import { portionText } from "@/lib/household-portion";
 import type { EntrySnapshot, PortionMode } from "@/lib/nutrition";
 
 const names: Record<PortionMode, [one: string, many: string]> = {
@@ -14,14 +15,12 @@ export function countLabel(mode: PortionMode, amount: number): string {
   return `${shown} ${names[mode][shown === "1" ? 0 : 1]}`;
 }
 
-/** "1 pão" or "3 × ovo" for a built-in food counted in its usual portion. */
+/** "1 pão" or "3 ovos" for a built-in food counted in its usual portion. */
 function usualPortion({ portion, details }: EntrySnapshot): string | null {
   if (portion?.mode !== "serving" || !details.baseFood) return null;
   const label = findBaseFood(details.baseFood)?.portion.label;
   if (!label || label === countLabel("serving", 1)) return null;
-  return portion.amount === 1
-    ? label
-    : `${fmtNumber(portion.amount, 2)} × ${label.replace(/^1 /, "")}`;
+  return portionText(label, portion.amount);
 }
 
 /** "2 unidades · 260 g", or only the weight when that is how it was entered. */

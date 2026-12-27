@@ -6,7 +6,9 @@
  * node --import tsx scripts/generate-base-foods.ts <ciqual.csv>
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { baseFoodChoices } from "../src/lib/base-food-list";
+import { planFoodChoices } from "../src/lib/base-food-list";
+import { diaryFoodChoices } from "../src/lib/diary-food-list";
+import newerFoods from "../src/lib/base-food-nutrients-newer.json";
 
 const columns = {
   code: "alim_code",
@@ -75,7 +77,10 @@ const index = Object.fromEntries(
 ) as Record<Column, number>;
 const byCode = new Map(rows.map((row) => [row[index.code], row]));
 
-const foods = baseFoodChoices.map(({ ciqual, slug }) => {
+// Read one by one from a later edition: see docs/CALORIES.md.
+const newer = new Set(newerFoods.map(({ ciqual }) => ciqual));
+const choices = [...planFoodChoices, ...diaryFoodChoices].filter(({ ciqual }) => !newer.has(ciqual));
+const foods = choices.map(({ ciqual, slug }) => {
   const row = byCode.get(String(ciqual));
   if (!row) throw new Error(`${slug}: ${ciqual} is not in the source`);
   const read = (column: Column) => amount(row[index[column]], column);

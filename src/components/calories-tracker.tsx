@@ -8,6 +8,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   archiveFoodProduct,
@@ -36,10 +37,13 @@ import {
   lisbonDateKey,
   lisbonHour,
 } from "@/lib/format";
+import { NUTRITIONIST_NAME } from "@/lib/nutritionist-contract";
 import type { ReferenceWeight } from "@/lib/protein-goal";
 import { holdToast, releaseToast, showToast } from "@/lib/toast";
 import { useAction } from "@/lib/use-action";
 import { FoodProductForm } from "./food-product-form";
+import { PageHeader } from "./ui";
+import { MEALS_HREF, readAddRequest } from "./calories/add-request";
 import { AddFoodSheet, type SheetStep } from "./calories/add-food-sheet";
 import { DayNav, PeriodNav } from "./calories/day-nav";
 import { DaySummary } from "./calories/day-summary";
@@ -109,6 +113,9 @@ export function CaloriesTracker({
   const lookupForDiaryRef = useRef(false);
   const [draft, dispatch] = useEntryDraft();
   const [sheet, setSheet] = useState<SheetStep | null>(null);
+  /** Set when the day of meals sent the person here for one of its meals. */
+  const [returnMeal, setReturnMeal] = useState<Meal | null>(null);
+  const productDirtyRef = useRef(false);
   const submitOnce = useSubmissionIds(data);
   const goalDetailsRef = useRef<HTMLDetailsElement>(null);
   const goalFieldRef = useRef<HTMLInputElement>(null);
@@ -121,7 +128,10 @@ export function CaloriesTracker({
   const mealMemoryRef = useRef<{ basis: string; meal: Meal } | null>(null);
   const dirtyRef = useRef(false);
   const { editing } = draft;
-  const history = useSheetHistory(() => requestCloseSheet(true));
+  const history = useSheetHistory(() =>
+    // The entry outlives the sheet only on the way back to the day of meals.
+    sheet ? requestCloseSheet(true) : reopenPicker(),
+  );
 
   const today = useLisbonToday(renderedToday, (newDay) => {
     if (date !== renderedToday) return router.refresh();
@@ -158,9 +168,13 @@ export function CaloriesTracker({
   }, [openGoal]);
   const openRequested = useEffectEvent(() => {
     const url = new URL(window.location.href);
-    url.searchParams.delete("add");
+    const { meal: asked, returns } = readAddRequest(url.searchParams);
+    for (const name of ["add", "meal", "back"]) url.searchParams.delete(name);
+    if (asked) rememberMeal(asked);
+    const meal = asked ?? currentMeal();
+    if (returns) setReturnMeal(meal);
     setTab("diary");
-    dispatch({ type: "start", meal: currentMeal() });
+    dispatch({ type: "start", meal });
     setError("");
     returnFocusRef.current = addButtonRef.current;
     setSheet("pick");
@@ -229,12 +243,15 @@ export function CaloriesTracker({
   }
   function save(
     action: () => Promise<{ error?: string | null }>,
-    after?: () => void | Promise<void>,
+    /** Resolves to true when it leaves the page, which a refresh would undo. */
+    after?: () => void | Promise<boolean>,
   ) {
     if (writingRef.current) return;
     writingRef.current = true;
     run(action, () => {
-      void Promise.resolve(after?.()).then(() => router.refresh());
+      void Promise.resolve(after?.()).then((left) => {
+        if (!left) router.refresh();
+      });
     });
   }
 
@@ -249,6 +266,7 @@ export function CaloriesTracker({
     return { basis: live ? `${date} ${suggestion}` : date, suggestion };
   }
   function currentMeal(): Meal {
+    if (returnMeal) return returnMeal;
     const { basis, suggestion } = mealBasis();
     const memory = mealMemoryRef.current;
     return memory?.basis === basis ? memory.meal : suggestion;
@@ -263,9 +281,41 @@ export function CaloriesTracker({
     history.enter();
     setSheet(step);
   }
-  function closeSheet() {
+  /** True when it goes back to the day of meals. */
+  function closeSheet(): Promise<boolean> {
     setSheet(null);
-    return history.leave();
+    return history.leave().then(() => {
+      if (returnMeal) returnToMeals();
+      return returnMeal !== null;
+    });
+  }
+  function returnToMeals() {
+    // Next's own `popstate` listener may run after ours, and drops a navigation
+    // that is already pending.
+    setTimeout(() => router.replace(MEALS_HREF));
+  }
+  /** For another screen of the same path, which ends in the sheet again. */
+  function setSheetAside() {
+    returnFocusRef.current = null;
+    setSheet(null);
+    if (!returnMeal) void history.leave();
+  }
+  /** One step back from the product form or the barcode. False stays there. */
+  function reopenPicker(): false {
+    if (
+      productDirtyRef.current &&
+      !window.confirm("Descartar as alterações deste produto?")
+    )
+      return false;
+    productDirtyRef.current = false;
+    lookupForDiaryRef.current = false;
+    setEditor(null);
+    setBarcodeOpen(false);
+    setTab("diary");
+    setError("");
+    returnFocusRef.current = addButtonRef.current;
+    setSheet("pick");
+    return false;
   }
   function startEntry() {
     // Still on the day that was today when the page was rendered.
@@ -287,8 +337,11 @@ export function CaloriesTracker({
     )
       return false;
     setError("");
-    if (alreadyBack) setSheet(null);
-    else void closeSheet();
+    if (!alreadyBack) void closeSheet();
+    else {
+      setSheet(null);
+      if (returnMeal) returnToMeals();
+    }
     return true;
   }
 
@@ -298,8 +351,11 @@ export function CaloriesTracker({
     created: { id: number; reopened: boolean },
   ) {
     rememberMeal(meal);
+    const text = returnMeal
+      ? `${name} no diário.`
+      : `Registado em ${meal}${date === lisbonDateKey() ? "" : ` de ${fmtDate(date)}`}: ${name}.`;
     showToast(
-      `Registado em ${meal}${date === lisbonDateKey() ? "" : ` de ${fmtDate(date)}`}: ${name}.${created.reopened ? " Dia reaberto." : ""}`,
+      `${text}${created.reopened ? " Dia reaberto." : ""}`,
       {
         label: "Anular",
         done: "Registo anulado.",
@@ -456,12 +512,15 @@ export function CaloriesTracker({
   }
   return (
     <div aria-busy={busy} className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-xl font-bold">Calorias</h1>
-        <p className="text-sm text-zinc-500">
-          O teu diário alimentar. As tuas metas.
-        </p>
-      </header>
+      <PageHeader
+        title="Calorias"
+        subtitle="O teu diário alimentar."
+        action={
+          <Link href="/calories/nutricionista" className="btn-ghost">
+            {NUTRITIONIST_NAME}
+          </Link>
+        }
+      />
       <div className="flex gap-1 border-b border-black/10 dark:border-white/10">
         {[
           ["diary", "Diário"],
@@ -477,6 +536,11 @@ export function CaloriesTracker({
               setTab(value);
               setError("");
               lookupForDiaryRef.current = false;
+              if (returnMeal) {
+                // Staying in Calorias is now what the person chose.
+                setReturnMeal(null);
+                void history.leave();
+              }
             }}
           >
             {label}
@@ -559,6 +623,7 @@ export function CaloriesTracker({
         onStep={setSheet}
         onMeal={(meal) => {
           if (!editing) rememberMeal(meal);
+          if (returnMeal) setReturnMeal(meal as Meal);
           dispatch({ type: "meal", value: meal });
         }}
         onLog={logFrequent}
@@ -568,13 +633,11 @@ export function CaloriesTracker({
             removeEntry(editing);
         }}
         onCreate={(name) => {
-          returnFocusRef.current = null;
-          void closeSheet();
+          setSheetAside();
           openProduct(name ? { name } : {}, "diary", null);
         }}
         onBarcode={() => {
-          returnFocusRef.current = null;
-          void closeSheet();
+          setSheetAside();
           lookupForDiaryRef.current = true;
           setTab("products");
           openBarcode();
@@ -598,7 +661,8 @@ export function CaloriesTracker({
                 }
                 router.refresh();
               }}
-              onCancel={closeProduct}
+              dirtyRef={productDirtyRef}
+              onCancel={returnMeal ? reopenPicker : closeProduct}
             />
           ) : (
             <ProductCatalogue
