@@ -4,7 +4,7 @@ import type { Refusal } from "./plan-text";
 import type { ProfileDraft } from "./profile-draft";
 
 /** `home` is the plan in force; the others make or remake one. */
-export type Screen = "home" | "health" | "stop" | "form" | "plan";
+export type Screen = "home" | "form" | "plan";
 
 export type ScreenState = {
   screen: Screen;
@@ -20,8 +20,6 @@ export type ScreenState = {
 
 export type ScreenAction =
   | { type: "redo"; draft: ProfileDraft }
-  | { type: "ask-health" }
-  | { type: "answer"; excluded: boolean }
   | { type: "edit"; change: Partial<ProfileDraft> }
   | { type: "refuse"; refusal: Refusal }
   | { type: "show-plan"; values: NutritionProfileInput }
@@ -36,7 +34,7 @@ export function initialScreenState(
   hasProfile: boolean,
 ): ScreenState {
   return {
-    screen: hasProfile ? "home" : "health",
+    screen: hasProfile ? "home" : "form",
     draft,
     dirty: false,
     refusal: null,
@@ -51,11 +49,7 @@ export function screenReducer(
 ): ScreenState {
   switch (action.type) {
     case "redo":
-      return { ...initialScreenState(action.draft, true), screen: "health" };
-    case "ask-health":
-      return { ...state, screen: "health" };
-    case "answer":
-      return { ...state, screen: action.excluded ? "stop" : "form" };
+      return { ...initialScreenState(action.draft, true), screen: "form" };
     case "edit":
       return {
         ...state,
@@ -85,7 +79,7 @@ export function screenReducer(
     case "revise":
       return { ...state, revised: action.plan };
     case "back":
-      return { ...state, screen: state.screen === "plan" ? "form" : "health" };
+      return { ...state, screen: "form" };
     case "home":
       return { ...state, screen: "home", dirty: false };
     case "saved":

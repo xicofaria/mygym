@@ -81,7 +81,6 @@ export function birthDateKey(day: string, month: string, year: string): string {
 export function draftInput(draft: ProfileDraft) {
   return {
     // This form only opens after a "Não".
-    healthExclusion: "no",
     sex: draft.sex,
     birthDate: birthDateKey(draft.birthDay, draft.birthMonth, draft.birthYear),
     heightCm: draft.heightCm,

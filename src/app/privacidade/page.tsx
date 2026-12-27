@@ -25,8 +25,7 @@ export default function PrivacyPage() {
           Se usares o Nutricionista IA, guardamos o sexo, a data de nascimento,
           a atividade, o objetivo e a meta de peso. Se pedires um plano alimentar,
           guardamos também as alergias, os alimentos a evitar, quando costumas
-          treinar e o teu dia de refeições. A resposta à pergunta de saúde não é
-          guardada.
+          treinar e o teu dia de refeições.
         </p>
         <p>
           Só enviamos dados ao fornecedor de IA depois de aceitares, e nunca o

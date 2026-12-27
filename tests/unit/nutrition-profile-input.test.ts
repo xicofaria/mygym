@@ -7,13 +7,10 @@ import {
   latestMeasures,
   nutritionProfileInputSchema,
   nutritionProfileRules,
-  planInputFor,
-  profileOf,
   saveNutritionPlanSchema,
 } from "../../src/lib/nutrition-profile-input";
 
 const form = {
-  healthExclusion: "no",
   sex: "female",
   birthDate: "1990-02-28",
   heightCm: "1,68",
@@ -45,7 +42,6 @@ test("the form is read with decimal commas and metres, and blanks as null", () =
 test("the schema and the messages on the fields refuse the same values", () => {
   assert.deepEqual(errors(), {});
   for (const [key, value] of [
-    ["healthExclusion", ""],
     ["sex", "other"],
     ["birthDate", ""],
     ["birthDate", "1990-02-30"],
@@ -66,14 +62,6 @@ test("the schema and the messages on the fields refuse the same values", () => {
     if (value !== "other")
       assert.deepEqual(Object.keys(errors({ [key]: value })), [key], `${key}=${value}`);
   }
-});
-
-test("the health question is required and its answer never reaches the profile", () => {
-  assert.equal(parse({ healthExclusion: undefined }).success, false);
-  assert.equal(parse({ healthExclusion: "talvez" }).success, false);
-  const parsed = parse().data!;
-  assert.ok(!("healthExclusion" in profileOf(parsed)));
-  assert.ok(!("healthExclusion" in planInputFor(parsed, parsed, "2026-12-26")));
 });
 
 test("accepted numbers are part of the request", () => {

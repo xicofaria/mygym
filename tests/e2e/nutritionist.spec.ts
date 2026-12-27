@@ -125,8 +125,7 @@ async function fillForm(page: Page, form: Form) {
 }
 async function openForm(page: Page) {
   await page.goto(HREF);
-  await button(page, "Não").click();
-  await expect(heading(page, "O teu objetivo")).toBeFocused();
+  await expect(heading(page, "O teu objetivo")).toBeVisible();
 }
 /** Accepts the goal, which leads to the food plan, and comes back from there. */
 async function acceptGoal(page: Page) {
@@ -155,8 +154,6 @@ test("só com o peso chega-se a um plano, que passa a ser a meta de Calorias", a
   await expect(page).toHaveURL(new RegExp(`${HREF}$`));
   await expect(page).toHaveTitle(/^Nutricionista IA/);
   await expect(page.getByText("Dizes a tua meta e fazemos o teu plano alimentar.")).toBeVisible();
-  await expect(page.getByText("Não precisas de dizer qual. A resposta não fica guardada.")).toBeVisible();
-  await button(page, "Não").click();
 
   // Nothing else is asked before the objective, which changes what the rest means.
   await expect(field(page, "Peso atual (kg)")).toHaveCount(0);
@@ -233,7 +230,6 @@ test("da primeira resposta chega-se ao plano alimentar, sem passar por outro ecr
 
   // With a plan, a new goal comes back here and says what no longer fits.
   await button(page, "Mudar a meta").click();
-  await button(page, "Não").click();
   await fillForm(page, { objective: "Músculo", target: "81,7" });
   await button(page, "Ver a minha meta").click();
   await button(page, "Usar esta meta").click();
@@ -368,40 +364,6 @@ test("um peso longe do último pede confirmação antes de mostrar o plano", asy
   await expect(planCard(page)).toBeVisible();
 });
 
-test("responder «Sim» não dá plano nem IA, e esquece o plano que havia", async ({ page }) => {
-  const email = await accountWithPlan(page);
-  const sent = advicePosts(page);
-  await page.goto(HREF);
-  await button(page, "Mudar a meta").click();
-  await expect(heading(page, "Alguma destas situações é a tua?")).toBeFocused();
-  await button(page, "Não").click();
-  await field(page, "Meta de peso (kg)").fill("77");
-  await page.goBack();
-  await button(page, "Sim").click();
-
-  await expect(heading(page, "Fala com quem te acompanha")).toBeFocused();
-  await expect(page.getByText("A tua meta atual continua em Calorias. Revê-a com essa pessoa.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "SNS 24: 808 24 24 24", exact: true })).toHaveAttribute("href", "tel:808242424");
-  await expect(button(page, "Enviar")).toHaveCount(0);
-  await expect.poll(async () => (await profiles(email)).length).toBe(0);
-  expect(await goals(email)).toEqual([[today(), 2480, 143]]);
-  expect(await measurements(email)).toHaveLength(1);
-
-  await button(page, "Mudar resposta").click();
-  await button(page, "Não").click();
-  await expect(field(page, "Meta de peso (kg)")).toHaveValue("77");
-  await page.goBack();
-  await button(page, "Sim").click();
-  // Asking for help is never held back by a question about unsaved values.
-  await page.getByRole("link", { name: "Voltar a Calorias", exact: true }).click();
-  await expect(page).toHaveURL(/\/calories$/);
-
-  await page.goto(HREF);
-  await expect(heading(page, "Alguma destas situações é a tua?")).toBeVisible();
-  await expect(goalCard(page)).toHaveCount(0);
-  expect(sent).toHaveLength(0);
-});
-
 test("voltar recua um ecrã de cada vez e sair avisa antes de perder o que foi escrito", async ({ page }) => {
   await registerFreshAccount(page);
   await openForm(page);
@@ -409,19 +371,18 @@ test("voltar recua um ecrã de cada vez e sair avisa antes de perder o que foi e
   await button(page, "Ver a minha meta").click();
   await expect(planCard(page)).toBeVisible();
   await page.goBack();
+  await expect(heading(page, "O teu objetivo")).toBeFocused();
   await expect(field(page, "Meta de peso (kg)")).toHaveValue("75");
-  await page.goBack();
-  await expect(heading(page, "Alguma destas situações é a tua?")).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`${HREF}$`));
-  await button(page, "Não").click();
-  await expect(field(page, "Meta de peso (kg)")).toHaveValue("75");
   await button(page, "Ver a minha meta").click();
   await button(page, "Alterar dados").click();
   await expect(field(page, "Ano")).toHaveValue(yearFor(36));
 
   // The page's own «Voltar» takes the same single step.
+  await button(page, "Ver a minha meta").click();
+  await expect(planCard(page)).toBeVisible();
   await button(page, "Voltar").click();
-  await expect(heading(page, "Alguma destas situações é a tua?")).toBeFocused();
+  await expect(heading(page, "O teu objetivo")).toBeFocused();
   const leave = page.getByRole("link", { name: "Voltar", exact: true });
   let asked = "";
   page.once("dialog", (dialog) => {
@@ -430,7 +391,7 @@ test("voltar recua um ecrã de cada vez e sair avisa antes de perder o que foi e
   });
   await leave.click();
   expect(asked).toBe("Sair e descartar o que escreveste?");
-  await expect(heading(page, "Alguma destas situações é a tua?")).toBeVisible();
+  await expect(field(page, "Meta de peso (kg)")).toHaveValue("75");
   page.once("dialog", (dialog) => void dialog.accept());
   await leave.click();
   await expect(page).toHaveURL(/\/calories$/);
@@ -439,22 +400,23 @@ test("voltar recua um ecrã de cada vez e sair avisa antes de perder o que foi e
 test("de «Mudar a meta» volta-se ao plano, e não a Calorias", async ({ page }) => {
   await accountWithPlan(page);
   await page.goto(HREF);
-  const question = heading(page, "Alguma destas situações é a tua?");
+  const target = field(page, "Meta de peso (kg)");
   for (const back of [() => button(page, "Voltar").click(), () => page.goBack()]) {
     await button(page, "Mudar a meta").click();
-    await expect(question).toBeFocused();
+    await expect(heading(page, "O teu objetivo")).toBeFocused();
     await back();
     await expect(goalCard(page)).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`${HREF}$`));
 
     await button(page, "Mudar a meta").click();
-    await button(page, "Não").click();
-    await field(page, "Meta de peso (kg)").fill("77");
+    await target.fill("77");
+    await button(page, "Ver a minha meta").click();
+    await expect(planCard(page)).toBeVisible();
     await back();
-    await expect(question).toBeFocused();
+    await expect(target).toHaveValue("77");
     page.once("dialog", (dialog) => void dialog.dismiss());
     await back();
-    await expect(question).toBeVisible();
+    await expect(target).toHaveValue("77");
     page.once("dialog", (dialog) => void dialog.accept());
     await back();
     await expect(goalCard(page)).toBeVisible();
@@ -729,12 +691,8 @@ test("nenhum ecrã sai da largura a 360 px, com o texto normal ou a 200 %", asyn
   await expect(page.getByRole("link", { name: "Nutricionista IA", exact: true })).toBeVisible();
   await fits("calorias");
   await page.goto(HREF);
-  await expect(heading(page, "Alguma destas situações é a tua?")).toBeVisible();
-  await fits("pergunta de saúde");
-  await button(page, "Sim").click();
-  await fits("sem plano");
-  await button(page, "Mudar resposta").click();
-  await button(page, "Não").click();
+  await expect(heading(page, "O teu objetivo")).toBeVisible();
+  await fits("objetivo");
   await button(page, "Músculo").click();
   await button(page, "Sei").click();
   await button(page, "Ver a minha meta").click();

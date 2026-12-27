@@ -2,12 +2,10 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { db } from "@/db";
 import {
   bodyMetrics,
   calorieGoals,
-  mealPlans,
   nutritionProfiles,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -16,7 +14,6 @@ import { goalInputSchema } from "@/lib/nutrition";
 import { calculatePlan } from "@/lib/nutrition-plan";
 import type { NutritionPlan, PlanRefusal } from "@/lib/nutrition-plan-types";
 import {
-  HEALTH_ANSWERS,
   changedMeasures,
   latestMeasures,
   planInputFor,
@@ -28,13 +25,9 @@ import { dateFromKey, dateKey } from "@/lib/workout-calendar";
 
 export type SaveNutritionPlanResult =
   | { error: null }
-  | { error: string; reason: "invalid" | "health_exclusion" | PlanRefusal }
+  | { error: string; reason: "invalid" | PlanRefusal }
   /** Nothing was saved: `plan` is what would be, for the person to accept. */
   | { error: string; reason: "plan_changed"; plan: NutritionPlan };
-
-const healthSchema = z.object({
-  form: z.object({ healthExclusion: z.enum(HEALTH_ANSWERS) }),
-});
 
 function refresh() {
   for (const path of [
@@ -51,13 +44,6 @@ export async function saveNutritionPlan(
   input: unknown,
 ): Promise<SaveNutritionPlanResult> {
   const user = await requireUser();
-  // Before the rest of the form: a "yes" ends here, whatever else is missing.
-  if (healthSchema.safeParse(input).data?.form.healthExclusion === "yes")
-    return {
-      error:
-        "Neste caso, o plano deve ser feito com um profissional de saúde. Nada foi guardado.",
-      reason: "health_exclusion",
-    };
   const parsed = saveNutritionPlanSchema.safeParse(input);
   if (!parsed.success)
     return { error: "Verifica os dados introduzidos.", reason: "invalid" };
@@ -128,19 +114,6 @@ export async function saveNutritionPlan(
         target: [calorieGoals.userId, calorieGoals.effectiveFrom],
         set: goal,
       });
-  });
-  refresh();
-  return { error: null };
-}
-
-/** Forgets the profile, the allergies and the meals; goal and measurements stay. */
-export async function deleteNutritionProfile(): Promise<{ error: null }> {
-  const user = await requireUser();
-  await db.transaction(async (tx) => {
-    await tx.delete(mealPlans).where(eq(mealPlans.userId, user.id));
-    await tx
-      .delete(nutritionProfiles)
-      .where(eq(nutritionProfiles.userId, user.id));
   });
   refresh();
   return { error: null };

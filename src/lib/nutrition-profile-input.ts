@@ -17,9 +17,6 @@ import {
 import { referenceWeight } from "./protein-goal";
 import { dateKey, isCurrentOrPastDateKey } from "./workout-calendar";
 
-/** Answer to the health question. It only decides; it is never stored or logged. */
-export const HEALTH_ANSWERS = ["yes", "no"] as const;
-
 /** Kept in `body_metrics`. */
 const BODY_KEYS = ["weightKg", "heightCm", "bodyFatPct"] as const;
 type BodyKey = (typeof BODY_KEYS)[number];
@@ -53,7 +50,6 @@ const body = bodyMetricInputSchema.shape;
  * Parsing its own output changes nothing, so the form may send either.
  */
 export const nutritionProfileInputSchema = z.object({
-  healthExclusion: z.enum(HEALTH_ANSWERS),
   sex: z.enum(SEXES),
   birthDate: z.string().refine(isBirthDate),
   heightCm: body.heightCm.pipe(z.number()),
@@ -82,7 +78,6 @@ const choice = required("Escolhe uma opção.");
 
 /** The same limits as the schema, as one message per field in form order. */
 export const nutritionProfileRules: Record<string, FieldRule> = {
-  healthExclusion: required("Responde a esta pergunta para continuar."),
   sex: choice,
   birthDate: required("Indica a tua data de nascimento.", (value) => {
     if (value > toDateInputValue()) return "A data não pode ser futura.";

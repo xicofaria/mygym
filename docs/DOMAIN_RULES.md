@@ -573,9 +573,8 @@ their owner (anyone else gets "not found").
 - A plan becomes a goal only when accepted. The server recalculates it and saves nothing if
   its kcal or protein differ from those on screen (`plan_changed`). It takes effect today;
   earlier days keep their goal.
-- Adults only. The health question comes first, is asked again for every new plan, blocks on
-  "yes", and its answer is never stored or logged. It says that allergies, intolerances and
-  coeliac disease do not count: they are asked next, and "yes" would leave those people out.
+- Adults only. There is no health question before the form, by the owner's decision (1.3.1).
+  The limits of `calculatePlan` and the referrals in answers stay.
 - `nutrition_profiles` (migration 0018) has one row per account. Weight, height and body fat
   stay in `body_metrics`; a value left as the form offered it is not a new measurement.
 - Weight is the only target. Body fat is optional and moves protein within limits, never
@@ -632,6 +631,5 @@ their owner (anyone else gets "not found").
 - In free answers restrictions rest on the prompt. `forbidden-words.ts` drops suggestions that
   name a forbidden food and the screen shows a reminder; neither is proof. Never call a food
   safe, and tell people to check labels whenever they have a restriction or avoid any food.
-- "Sim" to the health question deletes the profile, the restrictions and the saved day.
 - The rules were written and reviewed by AI agents. Never state or imply, in the app or in
   the docs, that a registered nutritionist validated them.

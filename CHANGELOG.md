@@ -3,6 +3,12 @@
 O que muda para quem usa a app. Como publicar uma versão:
 [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 
+## 1.3.1 — 2026-12-27
+
+### Melhorado
+
+- **Nutricionista IA:** começas logo pelo teu objetivo, sem a pergunta de saúde antes.
+
 ## 1.3.0 — 2026-12-27
 
 ### Novo
