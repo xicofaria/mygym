@@ -13,6 +13,13 @@ updates:
         dependency-type: production
       development-dependencies:
         dependency-type: development
+    # Next's lint plugins accept neither yet: see docs/TESTING.md. Security
+    # updates are not affected.
+    ignore:
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -22,3 +29,7 @@ updates:
       time: "06:15"
       timezone: Europe/Lisbon
     open-pull-requests-limit: 5
+    groups:
+      # init and analyze refuse to run with different versions.
+      codeql:
+        patterns: ["github/codeql-action/*"]

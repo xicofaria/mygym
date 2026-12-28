@@ -48,6 +48,7 @@ import {
   initialMealsState,
   mealsReducer,
 } from "../../src/components/nutritionist/meals/meals-state";
+import { nextMeals } from "../../src/components/nutritionist/meals/next-meals";
 import { planChanges } from "../../src/components/nutritionist/meals/plan-changes";
 import { baseFoods } from "../../src/lib/base-foods";
 import {
@@ -520,6 +521,16 @@ test("the meal to eat is the one of this hour, or the next one still to eat", ()
   const noSnacks = { items: plan.items.filter(({ meal }) => meal !== "Lanches") };
   assert.equal(mealToEat(noSnacks, {}, "Lanches"), "Jantar");
   assert.equal(mealToEat(plan, { Jantar: eatenMeal(700) }, "Jantar"), null);
+});
+
+test("the card on Início has the next meal ready for every hour", () => {
+  const next = nextMeals(REAL_DAY, { Almoço: eatenMeal(700) });
+  assert.equal(next["Pequeno-almoço"]?.title, "Próxima refeição: pequeno-almoço");
+  // Lunch is in the diary, so at lunch time it is already the snack.
+  assert.equal(next.Almoço?.title, "Próxima refeição: lanches");
+  assert.equal(next.Jantar?.foods, mealFoodsText("Jantar", REAL_DAY, {}));
+  assert.match(next.Jantar?.kcal ?? "", /^\d+\u00a0kcal$/);
+  assert.equal(nextMeals(REAL_DAY, { Jantar: eatenMeal(700) }).Jantar, null);
 });
 
 test("a proposal goes where a change by hand goes, and stays today's when made for today", () => {

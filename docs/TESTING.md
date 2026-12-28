@@ -89,8 +89,10 @@ no registry, pelo que esta exceção deve ser revista na próxima atualização 
 ## Compatibilidade das atualizações — dezembro de 2026
 
 Atualizados Next/eslint-config-next 16.5.3, React/React DOM 19.3.1, Playwright
-1.66.1, CodeQL 4.39.3, setup-node 7.1.0, upload-artifact 7.0.2 e
+1.66.1, CodeQL 4.39.7, setup-node 7.2.0, upload-artifact 7.0.2 e
 dependency-review-action 5.0.1. TypeScript 7.1.2 e ESLint 10.17.0 continuam
 adiados: `eslint-config-next@16.5.3` e `typescript-eslint@8.77.0` declaram
 `typescript <6.1.0`; `eslint-plugin-import`, `eslint-plugin-react` e
-`eslint-plugin-jsx-a11y` só aceitam ESLint até 9.
+`eslint-plugin-jsx-a11y` só aceitam ESLint até 9. O Dependabot ignora por isso as versões principais
+novas dos dois (`.github/dependabot.yml`): retirar essa exceção quando o Next as aceitar.
+O CodeQL 4.39.7 corrige a GHSA-r4rr-x8p7-qv2x; `init` e `analyze` têm de mudar juntos.

@@ -75,6 +75,9 @@ escolha dos alimentos; `meal-plan-input.ts` valida o que entra; `meal-actions.ts
 `food-diary-writes.ts`. `eaten-meals.ts` lê o que já se comeu hoje e `meal-plan-store.ts` guarda
 o plano normal e a versão só de hoje. `nutritionist-plan-change.ts` transforma a resposta a uma
 pergunta numa proposta de mudança, que só é guardada quando a pessoa aceita.
+O cartão do Início (`nutritionist/home-card.tsx`) lê os mesmos dados e calcula no servidor a
+próxima refeição para cada hora (`meals/next-meals.ts`), para o browser não carregar a lista de
+alimentos.
 
 **Numbers, dates and plurals.** Everything shown to people goes through
 `src/lib/format.ts`: `fmtKg`/`fmtVolume`/`fmtKcal`/`fmtUnit`/`fmtNumber`, `fmtSet`

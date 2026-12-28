@@ -3,6 +3,12 @@
 O que muda para quem usa a app. Como publicar uma versão:
 [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 
+## 1.3.2 — 2026-12-28
+
+### Novo
+
+- **Nutricionista IA no Início:** um cartão leva-te a fazer o teu plano alimentar. Com o plano feito, mostra a próxima refeição e abre-a num toque.
+
 ## 1.3.1 — 2026-12-27
 
 ### Melhorado

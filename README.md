@@ -65,7 +65,8 @@ Mais pormenores: [máquinas](docs/AI_RECOGNITION.md) e [alimentos](docs/CALORIES
 - **Plano alimentar:** a IA escolhe um dia de refeições à medida da meta, sem os alimentos a
   que és alérgico ou que não queres. Se disseres quando costumas treinar, mostra o que comer
   antes e depois. Trocas alimentos e mudas quantidades à mão, ou pedes a mudança por
-  palavras. Registas cada refeição no diário num toque; se comeste outra coisa, o plano de
+  palavras. O Início mostra a próxima refeição.
+  Registas cada refeição no diário num toque; se comeste outra coisa, o plano de
   hoje conta com isso.
 
 O plano é uma estimativa para adultos saudáveis, calculada por

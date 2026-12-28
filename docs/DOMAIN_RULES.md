@@ -573,6 +573,9 @@ their owner (anyone else gets "not found").
 - A plan becomes a goal only when accepted. The server recalculates it and saves nothing if
   its kcal or protein differ from those on screen (`plan_changed`). It takes effect today;
   earlier days keep their goal.
+- Início has one card for it (`home-card.tsx`), by the owner's decision (1.3.2) and instead of
+  a tab: the invitation without a plan, then the next meal by the clock. It never names foods
+  while one of them is blocked, and invites nobody whose data asks for a professional.
 - Adults only. There is no health question before the form, by the owner's decision (1.3.1).
   The limits of `calculatePlan` and the referrals in answers stay.
 - `nutrition_profiles` (migration 0018) has one row per account. Weight, height and body fat
