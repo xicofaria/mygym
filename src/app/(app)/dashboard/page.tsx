@@ -8,6 +8,7 @@ import { WeeklyWeight } from "@/components/weight-trend";
 import { WeekCard } from "@/components/week-card";
 import { WorkoutCalendar } from "@/components/workout-calendar";
 import { GettingStarted } from "@/components/getting-started";
+import { NutritionistHomeCard } from "@/components/nutritionist/home-card";
 import { TodayNutrition } from "@/components/today-nutrition";
 import { TodayWorkout } from "@/components/today-workout";
 import { ResumeWorkout } from "@/components/resume-workout";
@@ -58,6 +59,7 @@ export default async function DashboardPage() {
               <TodayNutrition userId={me.id} />
             </div>
           </section>
+          <NutritionistHomeCard userId={me.id} />
           <WeekCard week={data.week} />
 
           {/* Two columns, or one when the text is enlarged. */}

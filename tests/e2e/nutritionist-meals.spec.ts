@@ -537,6 +537,45 @@ async function accountWithDay(page: Page) {
 const adjust = (page: Page) => dayCard(page).getByRole("button", { name: "Ajustar o dia", exact: true });
 const TODAY_ONLY = "Só para hoje. Amanhã volta o teu dia normal.";
 
+test("o cartão do Início convida a fazer o plano e depois mostra a próxima refeição", async ({ page }) => {
+  const at = (hour: string) => page.clock.setFixedTime(new Date(`${today()}T${hour}:00Z`));
+  const link = (name: string | RegExp) => page.getByRole("main").getByRole("link", { name });
+  const invitation = link("Nutricionista IA Faz o teu plano alimentar.");
+  await registerFreshAccount(page);
+  await invitation.click();
+  await expect(page).toHaveURL(new RegExp(`${PLAN}$`));
+  await expect(page.getByRole("heading", { name: "O teu objetivo", exact: true })).toBeVisible();
+
+  await page.context().clearCookies();
+  const email = await accountWithDay(page);
+  await at("13:00");
+  await page.goto("/dashboard");
+  await expect(invitation).toHaveCount(0);
+  await expect(link(/^Próxima refeição: almoço \d+\skcal /)).toBeVisible();
+  // The installed app stays open: the next meal moves on without a reload.
+  await at("20:30");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const dinner = link(/^Próxima refeição: jantar \d+\skcal Salmão grelhado, /);
+  await dinner.click();
+  await expect(page).toHaveURL(new RegExp(`${HREF}$`));
+  await button(page, "Registar Jantar no diário").click();
+  await expect(eatenToggle(page, "Jantar")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(link("O teu plano alimentar Vê as refeições do dia.")).toBeVisible();
+
+  // A food that is no longer allowed is never named as something to eat.
+  await queryE2e(`DELETE FROM food_entries WHERE ${OWNED}`, [email]);
+  await queryE2e(`UPDATE nutrition_profiles SET food_preferences = ? WHERE ${OWNED}`, [JSON.stringify({ restrictions: ["fish"], avoid: [] }), email]);
+  await page.reload();
+  await expect(link("O teu plano alimentar Há alimentos a trocar.")).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Salmão");
+
+  // A goal that is not safe to follow is not turned into meals here either.
+  await queryE2e(`UPDATE calorie_goals SET kcal = 1600 WHERE ${OWNED}`, [email]);
+  await page.reload();
+  await expect(link("Nutricionista IA Vê o teu objetivo e a tua meta.")).toHaveAttribute("href", PLAN);
+});
+
 test("«Comi outra coisa» com fotografia volta ao dia, que conta o que foi mesmo comido", async ({ page }) => {
   const email = await accountWithDay(page);
   const usual = await savedPlan(email);
